@@ -130,6 +130,8 @@ This header is worth more than the extension itself: it makes ports predictable,
 
 ## 6. Open questions
 
+*The first three groups below are decided: see section 8.*
+
 **Who is it for?**
 - Just the two of us, for trainees in a course, or for the retro community? That decides how much
   setup help, documentation and Windows support is needed.
@@ -170,23 +172,44 @@ This header is worth more than the extension itself: it makes ports predictable,
 
 Small enough to finish, big enough to tell whether it is worth more:
 
-1. `retrokit.json` in three kits: **Atari XL, C64, CPC** (the best-tested ones, with real hardware
-   behind them).
-2. An extension that reads those files, shows the machine picker, runs `make` and `make shot` per
-   machine and shows the screenshots in one panel.
-3. Test project: **Retro Game Battle** (it already has the core/platform split and a hands-free
-   test).
+1. `retrokit.json` in **all eight kits** (decision 3): the drafts in [kits/](kits/README.md) become
+   the kits' own files once the required fields are fixed.
+2. An extension that reads those files, runs `make check` per kit, shows the machine picker, runs
+   `make` and `make shot` per machine and shows the screenshots in one panel.
+3. Test projects: **Retro Game Battle** (four machines, hands-free test) and **Quest of the Four**
+   (eight clients on one core).
 
 If that feels good in daily use, next would come:
 
-- the machine layer header (section 5) as a real file, with the existing ports moved onto it;
+- the machine layer header ([platform/](platform/README.md), draft 1) agreed, and the existing
+  ports moved onto it;
 - a project template for new software and "add machine" from a kit template;
 - the test and result table in the panel;
 - an MCP-based debug view, then help with AI porting.
 
-## 8. What we should decide first
+## 8. Decisions (2026-12-17)
 
-1. Who is it for (section 6, first question)?
-2. C only for the start: yes or no?
-3. The minimum `retrokit.json` fields.
-4. Who drafts the machine layer header, from the existing `platform.c` files?
+1. **Who it is for:** first for the two of us, in daily use. The goal is the **retro community**: it
+   will be public in the end. So from the start: English only, no names of private projects in
+   the extension, kits that work from their public repositories, and Windows (WSL2) and macOS in
+   mind even while it is built and tested on Linux.
+2. **Languages:** **C and assembler.** C projects get the full model (shared core + machine layer,
+   porting help). Assembler projects get build, run, shot, check and MCP per machine, but no
+   porting: assembler is per CPU (6502, Z80, 68000, 8086).
+3. **What makes a kit importable:** the **8 required fields** below; everything else in the drafts
+   is optional. All eight kits have them now, so all eight are importable from the start.
+
+   | Field | Required content |
+   |---|---|
+   | `retrokit` | the format version |
+   | `kit` | the repository name |
+   | `machine` | the machine name from NAMING.md |
+   | `name` | the display name |
+   | `setup` | the setup script(s) |
+   | `program` | `formats` and `give_as` (today: `PROGRAM=`) |
+   | `commands` | `check`, `build`, `run`, `shot` |
+   | `shot` | `outputs` and `shot_ms` (today: `SHOT_MS=`) |
+
+4. **The machine layer header:** drafted by Claude from the platform files of Retro Game Battle
+   (four machines) and Quest of the Four (eight clients), for the two of us to review:
+   [platform/](platform/README.md).

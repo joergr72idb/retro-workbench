@@ -9,6 +9,10 @@ Every path in a file is relative to the kit folder.
 
 ## The fields
 
+**Required** (decision 3 in [CONCEPT.md](../CONCEPT.md), 2026-12-17): `retrokit`, `kit`, `machine`, `name`,
+`setup`, `program` (`formats`, `give_as`), `commands` (`check`, `build`, `run`, `shot`), `shot` (`outputs`,
+`shot_ms`). Everything else is optional. All eight drafts have the required fields.
+
 | Field | Meaning |
 |---|---|
 | `retrokit` | format version |
@@ -87,3 +91,24 @@ decide before the format is fixed:
 
 Point 2 is solved for the run length; a common starting point and milliseconds inside `KEYS` would
 need changes in the kits' key tools (the QL's inside sQLux), so they stay open.
+
+## Tested with real projects (2026-12-17)
+
+Two programs drove the kits through the common variables, on this computer (Linux):
+
+| Machine | Retro Game Battle: hands-free test, `PROGRAM=` + `SHOT_MS=` | Quest of the Four: `make shot`, `PROGRAM=` (5 clients) + `SHOT_MS` |
+|---|---|---|
+| Atari XL | PASS, PASS (normal, back-to-back) | client start screen |
+| C64 | PASS, PASS | client start screen |
+| CPC | PASS, PASS | client start screen |
+| Apple II | PASS, PASS | client start screen |
+| PC | - | client start screen |
+| Atari ST | - | client start screen (the client converts `SHOT_MS` itself) |
+| QL | - | game screen with its own test server (converts `SHOT_MS` itself) |
+| ZX Spectrum | - | client start screen (converts `SHOT_MS` itself) |
+
+The hands-free test plays a match against a bot on every machine and checks the server log (moves
+arrived, the match ended). Quest's shots only check that each client starts: no Quest server was
+running, so all but the QL show "no connection". Retro Game Battle a35bdf0/82094c8, Quest of the
+Four 08a523c/94782bc.
+
