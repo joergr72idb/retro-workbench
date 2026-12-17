@@ -65,17 +65,18 @@ decide before the format is fixed:
    screen as text, very useful for automatic checks) and `shot.wav`. The Atari also writes the
    whole run as `shot.avi`. The Apple II writes `shot.txt`, `shot.wav` and FujiNet's log
    `shot.fujinet.log`.
-5. **MCP servers differ in transport.** *Decided (9): stdio everywhere (a bridge for the CPC).* Atari, C64 and Apple II: own Python servers over
-   stdio, after `make mcp`. CPC: the emulator's own server over HTTP on port 6129. The extension must support
-   both.
+5. ~~**MCP servers differ in transport.**~~ **Solved 2026-12-17 (decision 9):** all kits speak MCP over stdio.
+   The CPC kit's `tools/cpc_mcp.py` (CPC e1c43d9) bridges to the emulator's own server over HTTP on port
+   6129; it starts without the emulator and asks for `make mcp`. The extension needs only stdio.
 6. ~~**There is no setup check target.**~~ **Solved 2026-12-17:** all eight kits have `make check`
    (Atari XL 9150afd, C64 19ccd34, CPC 08523d1, Apple II 3f8aff2, Atari ST c9c1898, PC 0d0cda7,
    QL 09f6faa, ZX Spectrum f5db122). It lists every tool, ROM and system program as `ok`, `MISSING`
    (with the command that fixes it) or `optional`, and fails when something required is missing.
    The drafts call it as `commands.check`; `setup.ready_when` is gone.
-7. **Clean-up after a shot differs.** *Decided (9): `make shot` cleans up itself.* C64 and CPC need a `make stop` afterwards (FujiNet-PC or the
-   test web server keep running); the Atari kit stops its FujiNet-PC itself; the Apple II shot runs its FujiNet inside the shot
-   program and needs nothing afterwards (`commands.stop` is `null`).
+7. ~~**Clean-up after a shot differs.**~~ **Solved 2026-12-17 (decision 9):** `make shot` cleans up itself in
+   every kit (`shot.after` is `null` everywhere). The C64 shot (C64 41c1b71) stops the FujiNet-PC it started, the CPC
+   shot (CPC e1c43d9) the test web server; one that was running before keeps running. Checked with RGB's
+   hands-free test (normal and `--b2b`, all PASS) and the Quest clients.
 8. **The CPC shot needs a desktop session** (hidden emulator window); the Atari, C64 and Apple II
    shots run fully headless.
 9. **Fixed ports:** the Apple II kit's ports (1985, 64001) and the PC kit's (1987, 8012, 12345) cannot

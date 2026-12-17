@@ -42,7 +42,8 @@
     "fps": 50,
     "frames_mean": "whole run: atari800 quits at the end of the key script",
     "keys": ["wait N", "type TEXT", "key NAME [N]", "joy DIR [N]", "joy1 DIR [N]"],
-    "needs": ["ffmpeg"]
+    "needs": ["ffmpeg"],
+    "after": null
   },
   "mcp": { "name": "atari-xl", "transport": "stdio", "command": "python3 tools/xl_mcp.py", "started_by": "make mcp" },
   "ports": {

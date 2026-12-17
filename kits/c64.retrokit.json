@@ -41,7 +41,7 @@
     "frames_mean": "wall clock from the start (VICE runs at real speed)",
     "keys": ["wait N", "type TEXT", "key NAME", "press NAME[+NAME] [N]", "joy DIR [N]", "joy1 DIR [N]"],
     "needs": [],
-    "after": "make stop (shot leaves FujiNet-PC running)"
+    "after": null
   },
   "mcp": { "name": "c64", "transport": "stdio", "command": "python3 tools/c64_mcp.py", "started_by": "make mcp" },
   "ports": {

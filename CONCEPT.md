@@ -228,9 +228,10 @@ If that feels good in daily use, next would come:
 9. **Kit differences to remove** (changes in all eight kits, like `PROGRAM=`, `make check` and
    `SHOT_MS=` were):
    - **MCP over stdio everywhere:** a stdio bridge for the CPC kit, whose emulator speaks HTTP.
+     *Done 2026-12-17.*
    - **`shot.txt` in every kit:** the text screen as plain text after `make shot` (missing in Atari
      XL, CPC, Atari ST, QL).
-   - **`make shot` cleans up itself:** no `make stop` afterwards (C64, CPC).
+   - **`make shot` cleans up itself:** no `make stop` afterwards (C64, CPC). *Done 2026-12-17.*
    - **A common key script core:** `wait` (in milliseconds), `type`, `key` (RETURN, SPACE, ESC,
      cursor keys), `joy` (up, down, left, right, fire) with the same meaning in all eight key tools.
 
