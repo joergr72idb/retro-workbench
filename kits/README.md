@@ -53,7 +53,7 @@ decide before the format is fixed:
    inside `KEYS` (`step MS`, `until MS TEXT`). A common unit (milliseconds from the program start?)
    would need a change in five kits. Fine for people,
    confusing for a tool that runs the same test on all machines. Field `shot.frames_mean` records it.
-3. **Key scripts are similar, not the same.** Atari XL, C64, CPC and Apple II have `wait`, `type`, `key`, `joy`. The Atari has
+3. **Key scripts are similar, not the same.** *Decided (9): a common core in all eight kits.* Atari XL, C64, CPC and Apple II have `wait`, `type`, `key`, `joy`. The Atari has
    `joy1` and key hold times. The C64 has `press` (keyboard matrix) and `joy1`. The CPC has
    `joy` only for joystick 0. The Apple II has `joy` (paddles as a joystick) and `button` instead of
    fire. A shared core set (`wait`, `type`, `key`, `joy`) works on those four; fire differs
@@ -61,11 +61,11 @@ decide before the format is fixed:
    are further apart: QL and ZX have `wait`/`type`/`key` but no joystick; the PC has `type`, `step`,
    `until` and 86Box's own commands; the Atari ST takes a plain list of characters and scan codes,
    all sent at half of `SECONDS`.
-4. **Shot results differ.** All write `build/shot.png`. The C64 also writes `shot.txt` (the text
+4. **Shot results differ.** *Decided (9): `shot.txt` in every kit.* All write `build/shot.png`. The C64 also writes `shot.txt` (the text
    screen as text, very useful for automatic checks) and `shot.wav`. The Atari also writes the
    whole run as `shot.avi`. The Apple II writes `shot.txt`, `shot.wav` and FujiNet's log
    `shot.fujinet.log`.
-5. **MCP servers differ in transport.** Atari, C64 and Apple II: own Python servers over
+5. **MCP servers differ in transport.** *Decided (9): stdio everywhere (a bridge for the CPC).* Atari, C64 and Apple II: own Python servers over
    stdio, after `make mcp`. CPC: the emulator's own server over HTTP on port 6129. The extension must support
    both.
 6. ~~**There is no setup check target.**~~ **Solved 2026-12-17:** all eight kits have `make check`
@@ -73,7 +73,7 @@ decide before the format is fixed:
    QL 09f6faa, ZX Spectrum f5db122). It lists every tool, ROM and system program as `ok`, `MISSING`
    (with the command that fixes it) or `optional`, and fails when something required is missing.
    The drafts call it as `commands.check`; `setup.ready_when` is gone.
-7. **Clean-up after a shot differs.** C64 and CPC need a `make stop` afterwards (FujiNet-PC or the
+7. **Clean-up after a shot differs.** *Decided (9): `make shot` cleans up itself.* C64 and CPC need a `make stop` afterwards (FujiNet-PC or the
    test web server keep running); the Atari kit stops its FujiNet-PC itself; the Apple II shot runs its FujiNet inside the shot
    program and needs nothing afterwards (`commands.stop` is `null`).
 8. **The CPC shot needs a desktop session** (hidden emulator window); the Atari, C64 and Apple II

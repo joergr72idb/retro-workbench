@@ -130,7 +130,7 @@ This header is worth more than the extension itself: it makes ports predictable,
 
 ## 6. Open questions
 
-*Decided in section 8: "Who is it for?", "Which languages?" and "What makes a kit importable?".*
+*All questions below are decided now: see section 8 (decisions 1-9). The name stays Retro Workbench.*
 
 **Who is it for?**
 - Just the two of us, for trainees in a course, or for the retro community? That decides how much
@@ -175,7 +175,8 @@ Small enough to finish, big enough to tell whether it is worth more:
 1. `retrokit.json` in **all eight kits** (decision 3): the drafts in [kits/](kits/README.md) become
    the kits' own files once the required fields are fixed.
 2. An extension that reads those files, runs `make check` per kit, shows the machine picker, runs
-   `make` and `make shot` per machine and shows the screenshots in one panel.
+   `make` and `make shot` per machine and shows the screenshots in one panel, and connects to a
+   running emulator through the kit's MCP server (decision 6).
 3. Test projects: **Retro Game Battle** (four machines, hands-free test) and **Quest of the Four**
    (eight clients on one core).
 
@@ -185,7 +186,7 @@ If that feels good in daily use, next would come:
   ports moved onto it;
 - a project template for new software and "add machine" from a kit template;
 - the test and result table in the panel;
-- an MCP-based debug view, then help with AI porting.
+- a debug view on the MCP connection (breakpoints, memory) - AI stays outside (decision 7).
 
 ## 8. Decisions (2026-12-17)
 
@@ -213,3 +214,23 @@ If that feels good in daily use, next would come:
 4. **The machine layer header:** drafted by Claude from the platform files of Retro Game Battle
    (four machines) and Quest of the Four (eight clients), for the two of us to review:
    [platform/](platform/README.md).
+5. **Where the kits run:** **natively** - Linux, macOS (four kits so far), Windows through **WSL2**.
+   No containers: the extension calls `make` in the kit folder.
+6. **How the extension talks to the kits:** **make and MCP from the start.** `make` for check,
+   build, run and shot; the kits' MCP servers for driving and debugging a running emulator (keys,
+   screen, memory, breakpoints) in the first version already. So all eight MCP servers have to
+   speak the same transport (decision 9).
+7. **AI:** **not built in.** The extension is the dashboard; any agent (Claude Code or another) uses
+   the same kits through `make` and MCP. No AI vendor is tied in.
+8. **Licence and publishing:** **GPL-3.0**, like the kits' FujiNet parts, Retro Game Battle and Quest
+   of the Four. The repository goes **public once the MVP works**. Private kits (PC, QL, ZX
+   Spectrum) join when they are made public; until then the public extension finds fewer kits.
+9. **Kit differences to remove** (changes in all eight kits, like `PROGRAM=`, `make check` and
+   `SHOT_MS=` were):
+   - **MCP over stdio everywhere:** a stdio bridge for the CPC kit, whose emulator speaks HTTP.
+   - **`shot.txt` in every kit:** the text screen as plain text after `make shot` (missing in Atari
+     XL, CPC, Atari ST, QL).
+   - **`make shot` cleans up itself:** no `make stop` afterwards (C64, CPC).
+   - **A common key script core:** `wait` (in milliseconds), `type`, `key` (RETURN, SPACE, ESC,
+     cursor keys), `joy` (up, down, left, right, fire) with the same meaning in all eight key tools.
+
