@@ -223,14 +223,14 @@ If that feels good in daily use, next would come:
 7. **AI:** **not built in.** The extension is the dashboard; any agent (Claude Code or another) uses
    the same kits through `make` and MCP. No AI vendor is tied in.
 8. **Licence and publishing:** **GPL-3.0**, like the kits' FujiNet parts, Retro Game Battle and Quest
-   of the Four. The repository goes **public once the MVP works**. Private kits (PC, QL, ZX
-   Spectrum) join when they are made public; until then the public extension finds fewer kits.
+   of the Four. The repository goes **public once the MVP works**. All eight kits are public
+   (checked 2026-12-17), so the public extension finds all of them.
 9. **Kit differences to remove** (changes in all eight kits, like `PROGRAM=`, `make check` and
    `SHOT_MS=` were):
    - **MCP over stdio everywhere:** a stdio bridge for the CPC kit, whose emulator speaks HTTP.
      *Done 2026-12-17.*
    - **`shot.txt` in every kit:** the text screen as plain text after `make shot` (missing in Atari
-     XL, CPC, Atari ST, QL).
+     XL, CPC, Atari ST, QL). *Done 2026-12-17.*
    - **`make shot` cleans up itself:** no `make stop` afterwards (C64, CPC). *Done 2026-12-17.*
    - **A common key script core:** `wait` (in milliseconds), `type`, `key` (RETURN, SPACE, ESC,
      cursor keys), `joy` (up, down, left, right, fire) with the same meaning in all eight key tools.

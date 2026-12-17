@@ -38,7 +38,7 @@
     "stop":  "make stop"
   },
   "shot": {
-    "outputs": ["build/shot.png"],
+    "outputs": ["build/shot.png", "build/shot.txt"],
     "shot_ms": { "variable": "SHOT_MS", "since": "ce72fcb", "becomes": "FRAMES = ms x 50 / 1000" },
     "fps": 50,
     "frames_mean": "real time, counted from CMD",

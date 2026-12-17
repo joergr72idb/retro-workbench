@@ -37,7 +37,7 @@
     "stop":  "make stop"
   },
   "shot": {
-    "outputs": ["build/shot.png", "build/shot.avi"],
+    "outputs": ["build/shot.png", "build/shot.txt", "build/shot.avi"],
     "shot_ms": { "variable": "SHOT_MS", "since": "6a10503", "becomes": "FRAMES = ms x 50 / 1000" },
     "fps": 50,
     "frames_mean": "whole run: atari800 quits at the end of the key script",

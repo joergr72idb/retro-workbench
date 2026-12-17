@@ -38,7 +38,7 @@
     "stop":  null
   },
   "shot": {
-    "outputs": ["build/shot.png"],
+    "outputs": ["build/shot.png", "build/shot.txt"],
     "shot_ms": { "variable": "SHOT_MS", "since": "994bd61", "becomes": "SECONDS = ms / 1000, rounded up" },
     "fps": 50,
     "frames_mean": "no frames: SECONDS of wall clock (default 8); EmuTOS boots in about 5 s",

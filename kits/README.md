@@ -61,10 +61,13 @@ decide before the format is fixed:
    are further apart: QL and ZX have `wait`/`type`/`key` but no joystick; the PC has `type`, `step`,
    `until` and 86Box's own commands; the Atari ST takes a plain list of characters and scan codes,
    all sent at half of `SECONDS`.
-4. **Shot results differ.** *Decided (9): `shot.txt` in every kit.* All write `build/shot.png`. The C64 also writes `shot.txt` (the text
-   screen as text, very useful for automatic checks) and `shot.wav`. The Atari also writes the
-   whole run as `shot.avi`. The Apple II writes `shot.txt`, `shot.wav` and FujiNet's log
-   `shot.fujinet.log`.
+4. **Shot results differ.** *Partly solved 2026-12-17 (decision 9):* every kit writes `build/shot.png`
+   and `build/shot.txt` (the text screen as plain text: ASCII, inverse as normal, graphics as `#`).
+   Atari XL (bcf8b31) reads it from memory (the display list), CPC (a526dc0), Atari ST (4e807a6)
+   and QL (02e39f0) from the screenshot with the machine's ROM font, as their screens are bitmaps;
+   the ST reads only the text console's grid (GEM text: `#`). Still different: the extras - the C64
+   writes `shot.wav`, the Atari the whole run as `shot.avi`, the Apple II `shot.wav` and FujiNet's log
+   `shot.fujinet.log`, the ZX Spectrum `shot.scr`.
 5. ~~**MCP servers differ in transport.**~~ **Solved 2026-12-17 (decision 9):** all kits speak MCP over stdio.
    The CPC kit's `tools/cpc_mcp.py` (CPC e1c43d9) bridges to the emulator's own server over HTTP on port
    6129; it starts without the emulator and asks for `make mcp`. The extension needs only stdio.

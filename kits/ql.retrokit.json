@@ -36,7 +36,7 @@
     "stop":  null
   },
   "shot": {
-    "outputs": ["build/shot.png", "build/shot-NAME.png (shot NAME in KEYS)", "build/shot.peek (PEEK=addr:len)"],
+    "outputs": ["build/shot.png", "build/shot.txt", "build/shot-NAME.png (shot NAME in KEYS)", "build/shot.peek (PEEK=addr:len)"],
     "shot_ms": { "variable": "SHOT_MS", "since": "bdd6f4d", "becomes": "FRAMES = ms x 50 / 1000" },
     "fps": 50,
     "frames_mean": "emulated frames from power-on (default 500); the QL boots in about 100",
