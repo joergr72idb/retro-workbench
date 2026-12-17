@@ -172,8 +172,8 @@ This header is worth more than the extension itself: it makes ports predictable,
 
 Small enough to finish, big enough to tell whether it is worth more:
 
-1. `retrokit.json` in **all eight kits** (decision 3): the drafts in [kits/](kits/README.md) become
-   the kits' own files once the required fields are fixed.
+1. `retrokit.json` in **all eight kits** (decision 3). *Done 2026-12-17:* every kit has its own
+   file; the format is described in [kits/](kits/README.md).
 2. An extension that reads those files, runs `make check` per kit, shows the machine picker, runs
    `make` and `make shot` per machine and shows the screenshots in one panel, and connects to a
    running emulator through the kit's MCP server (decision 6).

@@ -4,4 +4,4 @@ Idea for a Visual Studio Code extension: one place to write software for retro c
 for many machines from one source, and add new machines by importing their development kits.
 
 Status: **concept only**, nothing built. Read [CONCEPT.md](CONCEPT.md).
-Drafts of the kit description file for all eight kits: [kits/](kits/README.md).
+The kit description format (`retrokit.json`, in every kit since 2026-12-17): [kits/](kits/README.md).

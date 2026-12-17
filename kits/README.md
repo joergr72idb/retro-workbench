@@ -1,9 +1,11 @@
-# retrokit.json drafts
+# retrokit.json - the kit description format
 
-Draft 0.1 (2026-12-17) of the kit description file from [CONCEPT.md](../CONCEPT.md), section 3A, for
-all eight kits: Atari XL, C64, CPC, Apple II, Atari ST, PC, QL, ZX Spectrum. Each file describes what the kit's Makefile **already does today**.
-Nothing here is in the kits yet; once the format is agreed, each file moves into its kit as
-`retrokit.json`.
+Format 0.1 (2026-12-17) of the kit description file from [CONCEPT.md](../CONCEPT.md), section 3A.
+Since 2026-12-17 every kit carries its own file as `retrokit.json` in its top folder - Atari XL
+3201330, C64 9dec069, CPC 75d523e, Apple II 8ff6c22, Atari ST 4c0456d, PC 5d44c7f, QL c042821, ZX
+Spectrum 25856d5 (the drafts that were here moved there, without their `since` fields: in the kit
+itself every feature is there). Each file describes what the kit's Makefile does. This page is the
+format and the notes from writing it; the files themselves live in the kits.
 
 Every path in a file is relative to the kit folder.
 
@@ -11,7 +13,7 @@ Every path in a file is relative to the kit folder.
 
 **Required** (decision 3 in [CONCEPT.md](../CONCEPT.md), 2026-12-17): `retrokit`, `kit`, `machine`, `name`,
 `setup`, `program` (`formats`, `give_as`), `commands` (`check`, `build`, `run`, `shot`), `shot` (`outputs`,
-`shot_ms`). Everything else is optional. All eight drafts have the required fields.
+`shot_ms`). Everything else is optional. All eight kits' files have the required fields.
 
 | Field | Meaning |
 |---|---|
@@ -76,7 +78,7 @@ decide before the format is fixed:
    (Atari XL 9150afd, C64 19ccd34, CPC 08523d1, Apple II 3f8aff2, Atari ST c9c1898, PC 0d0cda7,
    QL 09f6faa, ZX Spectrum f5db122). It lists every tool, ROM and system program as `ok`, `MISSING`
    (with the command that fixes it) or `optional`, and fails when something required is missing.
-   The drafts call it as `commands.check`; `setup.ready_when` is gone.
+   The files call it as `commands.check`; `setup.ready_when` is gone.
 7. ~~**Clean-up after a shot differs.**~~ **Solved 2026-12-17 (decision 9):** `make shot` cleans up itself in
    every kit (`shot.after` is `null` everywhere). The C64 shot (C64 41c1b71) stops the FujiNet-PC it started, the CPC
    shot (CPC e1c43d9) the test web server; one that was running before keeps running. Checked with RGB's
