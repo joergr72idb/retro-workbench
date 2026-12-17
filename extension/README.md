@@ -45,6 +45,21 @@ The **Retro Workbench** icon in the activity bar opens the **Machines** view:
 
 Without a project file, Build/Shot/Run ask for the program file once per machine.
 
+## Install as a package
+
+`tools/package.py` packs the extension as `../dist/retro-workbench-<version>.vsix` - VS Code's
+installer format, made with Python alone (no Node, npm or `vsce`). It holds what runs:
+`package.json`, this README, `LICENSE`, `src/` and `media/`; no tests, no tools. Same sources give
+the same bytes (fixed file order and timestamps).
+
+```sh
+python3 -I tools/package.py
+code --install-extension ../dist/retro-workbench-0.1.0.vsix
+```
+
+Raise `version` in `package.json` for a new release: VS Code installs a .vsix over an older
+version, not over the same one (uninstall first, or install with `--force`).
+
 ## The project file: `retroworkbench.json`
 
 In the top folder of the project. **Create a project file** in the command palette writes one for

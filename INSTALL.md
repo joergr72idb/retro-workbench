@@ -32,13 +32,25 @@ Some kits need files you bring yourself (e.g. ROMs) - each kit's README says whi
 
 ## 3. Install the extension
 
+Pack it as a `.vsix` (VS Code's installer format; Python only, no Node or npm) and install that:
+
+```sh
+python3 -I retro-workbench/extension/tools/package.py      # -> retro-workbench/dist/retro-workbench-0.1.0.vsix
+code --install-extension retro-workbench/dist/retro-workbench-0.1.0.vsix
+```
+
+Or in VS Code: Extensions, the `...` menu, **Install from VSIX...**. Restart VS Code if it asks.
+To update: `git pull` in `retro-workbench`, pack and install again. To uninstall: the Extensions
+view, or `code --uninstall-extension joergr72idb.retro-workbench`.
+
+**While working on the extension itself**, link the folder instead - every `git pull` or edit is
+live after a window reload (Developer: Reload Window):
+
 ```sh
 ln -s "$PWD/retro-workbench/extension" ~/.vscode/extensions/joergr72idb.retro-workbench-0.1.0
 ```
 
-Restart VS Code. (macOS: the same path. To try it without installing:
-`code --extensionDevelopmentPath=$PWD/retro-workbench/extension quest-of-the-four`.)
-A `git pull` in `retro-workbench` updates it; remove the link to uninstall.
+To try it without installing anything: `code --extensionDevelopmentPath=$PWD/retro-workbench/extension quest-of-the-four`.
 
 ## 4. Use it
 
