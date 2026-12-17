@@ -8,6 +8,8 @@ The kit description format (`retrokit.json`, in every kit since 2026-12-17): [ki
 
 The VS Code extension (MVP, first slice 2026-12-17): [extension/](extension/README.md).
 
+Setting it up: [INSTALL.md](INSTALL.md).
+
 ## Example
 
 ![Quest of the Four in VS Code: eight machines built, shot and in the game](examples/vscode-quest-of-the-four.png)
