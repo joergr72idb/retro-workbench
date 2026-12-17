@@ -1,0 +1,110 @@
+// Runs inside VS Code (tools/itest.sh): activates the extension on the fixture project, checks
+// the kits, builds and shoots every target, connects to an MCP server. Writes RESULT_FILE.
+'use strict';
+const vscode = require('vscode');
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+
+async function run() {
+  const results = [];
+  const step = async (name, fn) => {
+    const t0 = Date.now();
+    try { const detail = await fn(); results.push({ name, ok: true, ms: Date.now() - t0, detail }); }
+    catch (e) { results.push({ name, ok: false, ms: Date.now() - t0, error: e.stack || String(e) }); }
+  };
+  const ext = vscode.extensions.getExtension('joergr72idb.retro-workbench');
+  let api;
+  await step('activate', async () => { api = await ext.activate(); await api.ready; });
+  if (api) {
+    const s = api.state;
+    await step('kits found and checked', async () => {
+      const ready = s.found.kits.filter((k) => s.status.get(k.desc.machine) === 'ready').map((k) => k.desc.machine);
+      assert.strictEqual(s.found.broken.length, 0, JSON.stringify(s.found.broken));
+      assert.ok(ready.length >= 4, `ready: ${ready}`);
+      return `ready: ${ready.join(' ')}`;
+    });
+    await step('project targets matched', async () => {
+      assert.ok(s.project, 'project file read');
+      assert.deepStrictEqual(s.project.problems, []);
+      const t = s.targets.map((x) => `${x.machine}:${x.kit ? 'kit' : 'none'}`);
+      assert.deepStrictEqual(t, ['c64:kit', 'atari-xl:kit', 'atari-st:kit', 'ql:kit', 'vic20:none']);
+      return t.join(' ');
+    });
+    await step('tree shows targets, other kits and the missing kit', async () => {
+      // the tree provider is internal: check the commands are there and the state it draws from
+      const cmds = await vscode.commands.getCommands(true);
+      for (const c of ['refresh', 'build', 'run', 'shot', 'shotAll', 'showShots', 'mcpStart', 'mcpCall', 'initProject'])
+        assert.ok(cmds.includes(`retroWorkbench.${c}`), c);
+      assert.ok(s.otherKits.length >= 1);
+    });
+    await step('build and shot all', async () => {
+      const r = await api.shotAll();
+      const store = path.join(api.shotStore(), 'shots');
+      const lines = [];
+      for (const x of r) {
+        const txt = path.join(store, x.machine, 'shot.txt');
+        const png = path.join(store, x.machine, 'shot.png');
+        lines.push(`${x.machine}: ${x.ok ? 'ok' : 'FAILED ' + x.stage} png=${fs.existsSync(png)} txt=${fs.existsSync(txt) ? JSON.stringify(fs.readFileSync(txt, 'utf8').split('\n').filter(Boolean).slice(0, 2)) : 'none'}`);
+      }
+      assert.strictEqual(r.length, 4, 'four machines with a kit');
+      assert.ok(r.every((x) => x.ok), lines.join('\n'));
+      assert.ok(fs.readFileSync(path.join(api.shotStore(), '.gitignore'), 'utf8').includes('*'));
+      return lines.join('\n');
+    });
+    await step('a failing build is reported', async () => {
+      const t = api.targetOf('c64');
+      const saved = t.build;
+      t.build = 'echo broken >&2; exit 2';
+      try { const r = await api.build('c64'); assert.strictEqual(r.code, 2); } finally { t.build = saved; }
+    });
+    await step('shots panel opens', async () => { await vscode.commands.executeCommand('retroWorkbench.showShots'); });
+    await step('MCP: connect to the CPC bridge without an emulator', async () => {
+      const c = await api.mcpConnect('cpc');
+      assert.ok(c.serverInfo, 'serverInfo');
+      let err = '';
+      try { await c.listTools(); } catch (e) { err = e.message; }
+      c.stop();
+      return `server ${JSON.stringify(c.serverInfo)}, tools/list without emulator: ${err || 'answered'}`;
+    });
+    await step('MCP: C64 emulator started hidden, screen tool called', async () => {
+      const { run: sh } = require('../../src/runner');
+      const kit = api.kitOf('c64');
+      const prg = api.targetOf('c64').program;
+      const ac = new AbortController();
+      const emu = sh(`make mcp MCP_HIDDEN=1 PROGRAM='${prg}'`, kit.dir, { signal: ac.signal });
+      let c;
+      try {
+        c = await api.mcpConnect('c64');
+        const tools = await c.listTools();
+        const screen = tools.find((t) => /screenshot/.test(t.name)) || tools.find((t) => /screen|shot/.test(t.name));
+        assert.ok(screen, `a screen tool among ${tools.map((t) => t.name)}`);
+        let res, last = '';
+        for (let i = 0; i < 40; i++) {           // VICE needs a few seconds to come up
+          try {
+            const r = await c.callTool(screen.name, {}, 20000);
+            if (!r.isError && (r.content || []).some((x) => x.type === 'image' || x.type === 'text')) { res = r; break; }
+            last = JSON.stringify(r).slice(0, 200);
+          } catch (e) { last = e.message; }
+          await new Promise((r) => setTimeout(r, 1000));
+        }
+        assert.ok(res, `no screen from ${screen.name}: ${last}`);
+        const kinds = res.content.map((x) => x.type);
+        const text = res.content.filter((x) => x.type === 'text').map((x) => x.text).join(' ').slice(0, 120);
+        return `${tools.length} tools, ${screen.name} -> ${kinds.join(', ')} ${text}`;
+      } finally {
+        if (c) { c.stop(); api.state.mcp.delete('c64'); }
+        ac.abort();
+        await emu;
+        await sh(kit.desc.commands.stop || 'true', kit.dir);
+      }
+      const left = (await sh("pgrep -f '[x]64sc.*binarymonitor' || true", kit.dir)).output.trim();
+      assert.strictEqual(left, '', `VICE still running: ${left}`);
+    });
+  }
+  fs.writeFileSync(process.env.RESULT_FILE, JSON.stringify(results, null, 2));
+  const bad = results.filter((r) => !r.ok);
+  if (bad.length) throw new Error(`${bad.length} step(s) failed`);
+}
+
+module.exports = { run };

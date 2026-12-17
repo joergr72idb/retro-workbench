@@ -1,0 +1,45 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { readProject, match, DEFAULT_SHOT_MS } = require('../../src/project');
+
+function project(data) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rwb-p-'));
+  fs.writeFileSync(path.join(root, 'retroworkbench.json'), typeof data === 'string' ? data : JSON.stringify(data));
+  return root;
+}
+
+test('no project file = null', () => assert.strictEqual(readProject(fs.mkdtempSync(path.join(os.tmpdir(), 'rwb-e-'))), null));
+
+test('machines get absolute paths, build default make, shot defaults from the top', () => {
+  const root = project({ name: 'Game', shot: { ms: 5000, keys: 'wait 1s' }, machines: {
+    c64: { dir: 'clients/c64', program: 'clients/c64/g.prg', shot: { keys: 'key SPACE' } },
+    cpc: { program: 'G.BIN', build: null, shot: { ms: 9000 } },
+  } });
+  const p = readProject(root);
+  assert.deepStrictEqual(p.problems, []);
+  assert.strictEqual(p.name, 'Game');
+  const [c64, cpc] = p.machines;
+  assert.deepStrictEqual(c64, { machine: 'c64', dir: path.join(root, 'clients/c64'), build: 'make', program: path.join(root, 'clients/c64/g.prg'), shot: { ms: 5000, keys: 'key SPACE' } });
+  assert.deepStrictEqual([cpc.dir, cpc.build, cpc.shot], [root, null, { ms: 9000, keys: 'wait 1s' }]);
+});
+
+test('problems are reported, good machines kept', () => {
+  const p = readProject(project({ machines: { a: { dir: 'x' }, b: 'nope', c: { program: 'c', shot: { ms: -1 } }, d: { program: 'd' } } }));
+  assert.strictEqual(p.problems.length, 3);
+  assert.deepStrictEqual(p.machines.map((m) => m.machine), ['c', 'd']);
+  assert.strictEqual(p.machines[1].shot.ms, DEFAULT_SHOT_MS);
+  assert.match(readProject(project('{')).problems[0], /no valid JSON/);
+});
+
+test('match pairs targets with kits', () => {
+  const kits = [{ desc: { machine: 'c64' } }, { desc: { machine: 'zx-spectrum' } }];
+  const p = readProject(project({ machines: { c64: { program: 'a' }, cpc: { program: 'b' } } }));
+  const m = match(p, kits);
+  assert.deepStrictEqual(m.targets.map((t) => [t.machine, !!t.kit]), [['c64', true], ['cpc', false]]);
+  assert.deepStrictEqual(m.otherKits.map((k) => k.desc.machine), ['zx-spectrum']);
+  assert.strictEqual(match(null, kits).otherKits.length, 2);
+});

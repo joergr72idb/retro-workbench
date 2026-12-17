@@ -1,0 +1,92 @@
+{
+  "name": "retro-workbench",
+  "displayName": "Retro Workbench",
+  "description": "One dashboard for the retro development kits: check, build, run and screenshot a program on several 8-bit and 16-bit machines, and drive a running emulator through the kit's MCP server.",
+  "version": "0.1.0",
+  "publisher": "joergr72idb",
+  "license": "GPL-3.0-or-later",
+  "engines": { "vscode": "^1.90.0" },
+  "categories": ["Other", "Debuggers"],
+  "keywords": ["retro", "atari", "c64", "cpc", "apple ii", "fujinet", "emulator", "mcp"],
+  "main": "./src/extension.js",
+  "activationEvents": ["workspaceContains:retroworkbench.json", "workspaceContains:retrokit.json"],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        { "id": "retroWorkbench", "title": "Retro Workbench", "icon": "media/icon.svg" }
+      ]
+    },
+    "views": {
+      "retroWorkbench": [
+        { "id": "retroWorkbench.machines", "name": "Machines" }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "retroWorkbench.machines",
+        "contents": "No kit found. Kits are folders with a retrokit.json: next to this folder, in its devkits/ folder, or in the folders of the setting Retro Workbench: Kit Folders.\n[Open settings](command:workbench.action.openSettings?%22retroWorkbench%22)\n[Refresh](command:retroWorkbench.refresh)"
+      }
+    ],
+    "commands": [
+      { "command": "retroWorkbench.refresh", "title": "Refresh (find kits, run make check)", "category": "Retro Workbench", "icon": "$(refresh)" },
+      { "command": "retroWorkbench.build", "title": "Build", "category": "Retro Workbench", "icon": "$(tools)" },
+      { "command": "retroWorkbench.run", "title": "Run in the emulator", "category": "Retro Workbench", "icon": "$(play)" },
+      { "command": "retroWorkbench.shot", "title": "Shot (headless run + screenshot)", "category": "Retro Workbench", "icon": "$(device-camera)" },
+      { "command": "retroWorkbench.shotAll", "title": "Build and shot all target machines", "category": "Retro Workbench", "icon": "$(run-all)" },
+      { "command": "retroWorkbench.showShots", "title": "Show the shots", "category": "Retro Workbench", "icon": "$(preview)" },
+      { "command": "retroWorkbench.mcpStart", "title": "Start the emulator for MCP (make mcp)", "category": "Retro Workbench", "icon": "$(debug-alt)" },
+      { "command": "retroWorkbench.mcpCall", "title": "Call an MCP tool", "category": "Retro Workbench", "icon": "$(symbol-method)" },
+      { "command": "retroWorkbench.mcpDisconnect", "title": "Disconnect MCP", "category": "Retro Workbench", "icon": "$(debug-disconnect)" },
+      { "command": "retroWorkbench.stop", "title": "Stop (make stop)", "category": "Retro Workbench", "icon": "$(debug-stop)" },
+      { "command": "retroWorkbench.initProject", "title": "Create a project file (retroworkbench.json)", "category": "Retro Workbench", "icon": "$(new-file)" },
+      { "command": "retroWorkbench.openKit", "title": "Open the kit's README", "category": "Retro Workbench", "icon": "$(book)" }
+    ],
+    "menus": {
+      "view/title": [
+        { "command": "retroWorkbench.shotAll", "when": "view == retroWorkbench.machines", "group": "navigation@1" },
+        { "command": "retroWorkbench.showShots", "when": "view == retroWorkbench.machines", "group": "navigation@2" },
+        { "command": "retroWorkbench.refresh", "when": "view == retroWorkbench.machines", "group": "navigation@3" }
+      ],
+      "view/item/context": [
+        { "command": "retroWorkbench.build", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "inline@1" },
+        { "command": "retroWorkbench.run", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "inline@2" },
+        { "command": "retroWorkbench.shot", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "inline@3" },
+        { "command": "retroWorkbench.build", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "1_run@1" },
+        { "command": "retroWorkbench.run", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "1_run@2" },
+        { "command": "retroWorkbench.shot", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "1_run@3" },
+        { "command": "retroWorkbench.stop", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "1_run@4" },
+        { "command": "retroWorkbench.mcpStart", "when": "view == retroWorkbench.machines && viewItem =~ /^machine.*-mcp/", "group": "2_mcp@1" },
+        { "command": "retroWorkbench.mcpCall", "when": "view == retroWorkbench.machines && viewItem =~ /^machine.*-mcp/", "group": "2_mcp@2" },
+        { "command": "retroWorkbench.mcpDisconnect", "when": "view == retroWorkbench.machines && viewItem =~ /^machine.*-connected/", "group": "2_mcp@3" },
+        { "command": "retroWorkbench.openKit", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "3_kit@1" }
+      ],
+      "commandPalette": [
+        { "command": "retroWorkbench.build", "when": "false" },
+        { "command": "retroWorkbench.run", "when": "false" },
+        { "command": "retroWorkbench.shot", "when": "false" },
+        { "command": "retroWorkbench.stop", "when": "false" },
+        { "command": "retroWorkbench.mcpStart", "when": "false" },
+        { "command": "retroWorkbench.mcpCall", "when": "false" },
+        { "command": "retroWorkbench.mcpDisconnect", "when": "false" },
+        { "command": "retroWorkbench.openKit", "when": "false" }
+      ]
+    },
+    "configuration": {
+      "title": "Retro Workbench",
+      "properties": {
+        "retroWorkbench.kitFolders": {
+          "type": "array", "items": { "type": "string" }, "default": [],
+          "description": "Extra folders to look for kits in (a kit folder itself, or a folder that holds kit folders). They come before the folders found on their own: the first kit for a machine wins."
+        },
+        "retroWorkbench.searchNearProject": {
+          "type": "boolean", "default": true,
+          "description": "Also look next to each workspace folder (its parent folder) and in its devkits/ folder."
+        },
+        "retroWorkbench.shotMs": {
+          "type": "integer", "default": 8000, "minimum": 1,
+          "description": "How long a shot runs, in milliseconds, when the project file says nothing."
+        }
+      }
+    }
+  }
+}

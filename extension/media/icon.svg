@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
+  <!-- a home computer: monitor over a keyboard -->
+  <rect x="4" y="3" width="16" height="11" rx="1"/>
+  <rect x="6.5" y="5.5" width="11" height="6"/>
+  <path d="M2 17h20l-1.5 4h-17z"/>
+  <path d="M6 19h2M10 19h4M16 19h2" stroke-linecap="round"/>
+</svg>

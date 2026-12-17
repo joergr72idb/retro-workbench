@@ -1,6 +1,6 @@
 # Retro Workbench: one editor, many machines
 
-*Concept, draft 1, 2026-12-17. Nothing has been built yet; this is for discussion.*
+*Concept, draft 1, 2026-12-17; decisions 1-9 made. The MVP is being built: [extension/](extension/README.md).*
 
 ## 1. The idea
 
@@ -176,7 +176,9 @@ Small enough to finish, big enough to tell whether it is worth more:
    file; the format is described in [kits/](kits/README.md).
 2. An extension that reads those files, runs `make check` per kit, shows the machine picker, runs
    `make` and `make shot` per machine and shows the screenshots in one panel, and connects to a
-   running emulator through the kit's MCP server (decision 6).
+   running emulator through the kit's MCP server (decision 6). *First slice built 2026-12-17:*
+   [extension/](extension/README.md) - all of this, plus a project file `retroworkbench.json`;
+   unit tests and an integration test in a real VS Code pass.
 3. Test projects: **Retro Game Battle** (four machines, hands-free test) and **Quest of the Four**
    (eight clients on one core).
 

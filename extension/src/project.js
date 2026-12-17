@@ -1,0 +1,63 @@
+// The project file retroworkbench.json: which machines the project targets, and per machine where
+// it is built and which file the kit gets as PROGRAM. No VS Code in here.
+//
+// {
+//   "retroworkbench": "0.1",
+//   "name": "My game",
+//   "shot": { "ms": 8000, "keys": "" },              defaults for every machine
+//   "machines": {
+//     "c64": { "dir": "clients/c64", "build": "make", "program": "clients/c64/game.prg",
+//              "shot": { "ms": 12000, "keys": "wait 3000ms; key SPACE" } }
+//   }
+// }
+'use strict';
+const fs = require('fs');
+const path = require('path');
+
+const FILE = 'retroworkbench.json';
+const DEFAULT_SHOT_MS = 8000;
+
+/** Reads ROOT/retroworkbench.json: { root, file, name, machines: [...], problems } or null. */
+function readProject(root) {
+  const file = path.join(root, FILE);
+  let text;
+  try { text = fs.readFileSync(file, 'utf8'); } catch { return null; }
+  const project = { root, file, name: path.basename(root), machines: [], problems: [] };
+  let data;
+  try { data = JSON.parse(text); } catch (e) {
+    project.problems.push(`${FILE} is no valid JSON: ${e.message}`);
+    return project;
+  }
+  if (typeof data.name === 'string') project.name = data.name;
+  const shot = data.shot || {};
+  for (const [machine, m] of Object.entries(data.machines || {})) {
+    if (!m || typeof m !== 'object') { project.problems.push(`machines.${machine} is not an object`); continue; }
+    if (typeof m.program !== 'string' || !m.program) {
+      project.problems.push(`machines.${machine}: no "program"`);
+      continue;
+    }
+    const ms = (m.shot || {}).ms ?? shot.ms ?? DEFAULT_SHOT_MS;
+    if (!Number.isInteger(ms) || ms <= 0) project.problems.push(`machines.${machine}: shot ms must be a positive whole number`);
+    project.machines.push({
+      machine,
+      dir: path.resolve(root, m.dir || '.'),
+      build: typeof m.build === 'string' ? m.build : (m.build === null ? null : 'make'),
+      program: path.resolve(root, m.program),
+      shot: { ms, keys: (m.shot || {}).keys ?? shot.keys ?? '' },
+    });
+  }
+  return project;
+}
+
+/**
+ * The machines of the project next to the installed kits: each project machine with its kit (or
+ * kit: null when none is installed), and the kits the project does not target yet.
+ */
+function match(project, kits) {
+  const byMachine = new Map(kits.map((k) => [k.desc.machine, k]));
+  const targets = (project ? project.machines : []).map((m) => ({ ...m, kit: byMachine.get(m.machine) || null }));
+  const used = new Set(targets.map((t) => t.machine));
+  return { targets, otherKits: kits.filter((k) => !used.has(k.desc.machine)) };
+}
+
+module.exports = { FILE, DEFAULT_SHOT_MS, readProject, match };

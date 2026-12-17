@@ -1,0 +1,79 @@
+# Retro Workbench - the VS Code extension (MVP)
+
+One dashboard for the retro development kits: it finds the kits, checks them, builds and
+screenshots a program on several machines, and connects to a running emulator through the kit's
+MCP server. The kits do all the work (`make check`, `make`, `make run`, `make shot`, `make mcp`);
+the extension reads each kit's `retrokit.json` and calls them. See [../CONCEPT.md](../CONCEPT.md).
+
+Plain JavaScript, no dependencies, no build step.
+
+## Try it
+
+```sh
+code --extensionDevelopmentPath=$PWD /path/to/your/project
+```
+
+The **Retro Workbench** icon in the activity bar opens the **Machines** view:
+
+- **Kits** are found next to the opened folder (its parent folder), in its `devkits/` folder, and
+  in the folders of the setting `retroWorkbench.kitFolders`. The first kit for a machine wins;
+  copies that are not used, and broken `retrokit.json` files, are listed under **Problems**.
+  Each kit shows its `make check` result: ready, or not ready (run the kit's setup script).
+- Per machine: **Build**, **Run** (in a terminal, with the emulator window), **Shot** (headless run;
+  the screenshot and the text screen appear in the **shots panel**), **Stop**, **Start the emulator
+  for MCP** (`make mcp` in a terminal, then the extension connects to the kit's MCP server over stdio)
+  and **Call an MCP tool** (pick a tool, give its arguments as JSON; text goes to the output
+  "Retro Workbench", screenshots to the panel).
+- **Build and shot all target machines** (the button above the view) builds and shoots every
+  target of the project, one machine after another (kits share ports), and shows all screens side
+  by side.
+
+Without a project file, Build/Shot/Run ask for the program file once per machine.
+
+## The project file: `retroworkbench.json`
+
+In the top folder of the project. **Create a project file** in the command palette writes one for
+the machines you pick.
+
+```json
+{
+  "retroworkbench": "0.1",
+  "name": "My game",
+  "shot": { "ms": 8000, "keys": "" },
+  "machines": {
+    "c64":      { "dir": "platforms/c64", "build": "make", "program": "platforms/c64/game.prg" },
+    "atari-xl": { "dir": "platforms/atari-xl", "build": "make", "program": "platforms/atari-xl/game.xex",
+                  "shot": { "ms": 12000, "keys": "wait 3000ms; key SPACE" } }
+  }
+}
+```
+
+- `machines`: the key is the kit's `machine` name. `program` (required) is the file the kit gets
+  as `PROGRAM=`. `build` is run in `dir` (default: `make` in the project folder; `null` = nothing
+  to build).
+- `shot`: run length in milliseconds and a key script (the core every kit understands: `wait Nms`,
+  `type TEXT` with `\n` for Return, `key NAME`, `joy DIR`), for all machines or per machine.
+- Shots are copied to `.retroworkbench/shots/<machine>/` in the project (with a `.gitignore` that
+  keeps them out of git), so the next shot in the same kit does not overwrite them.
+
+## Tests
+
+```sh
+tools/test.sh      # unit tests: kits, project file, command filling, runner, MCP client, panel
+tools/itest.sh     # in a real VS Code: 4 machines built and shot, MCP against a running C64 emulator
+```
+
+No Node needed: `tools/node.sh` uses a `node` from the PATH, else the Node inside VS Code. The
+integration test runs VS Code with its own settings and extension folders (yours are not touched),
+needs the kits next to this repository (C64, Atari XL, Atari ST and QL set up, CPC for the
+MCP-without-emulator step) and a desktop session; it opens a VS Code window for about a minute.
+
+## Status
+
+MVP step 2 of [CONCEPT.md](../CONCEPT.md), first slice (2026-12-17): kits, check, build, run, shot,
+shots panel, MCP tools. Tested on Linux. Not yet: a `.vsix` package, the "add machine" step from
+a kit template, debugging views (breakpoints, memory) on top of the MCP tools, macOS/WSL2 runs.
+
+## Licence
+
+GPL-3.0-or-later, see [LICENSE](LICENSE).

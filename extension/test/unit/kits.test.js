@@ -1,0 +1,83 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const kits = require('../../src/kits');
+
+const good = () => ({
+  retrokit: '0.1', kit: 'development-kit-x', machine: 'x', name: 'X', setup: { linux: 'tools/setup-linux.sh' },
+  program: { formats: ['prg'], give_as: { variable: 'PROGRAM', value: '{file}' } },
+  commands: { check: 'make check', build: 'make', run: 'make run PROGRAM={file}', shot: 'make shot PROGRAM={file} SHOT_MS={ms} KEYS={keys}' },
+  shot: { outputs: ['build/shot.png', 'build/shot.txt', 'build/shot-NAME.png (shot NAME in KEYS)'], shot_ms: { variable: 'SHOT_MS' } },
+});
+
+function tmpdir() { return fs.mkdtempSync(path.join(os.tmpdir(), 'rwb-')); }
+function writeKit(base, name, desc) {
+  fs.mkdirSync(path.join(base, name), { recursive: true });
+  fs.writeFileSync(path.join(base, name, 'retrokit.json'), typeof desc === 'string' ? desc : JSON.stringify(desc));
+}
+
+test('a complete description has no problems', () => assert.deepStrictEqual(kits.validate(good()), []));
+
+test('each required field is reported when missing', () => {
+  for (const keys of kits.REQUIRED) {
+    const d = good();
+    let o = d; for (const k of keys.slice(0, -1)) o = o[k];
+    delete o[keys[keys.length - 1]];
+    assert.ok(kits.validate(d).includes(`missing ${keys.join('.')}`), keys.join('.'));
+  }
+});
+
+test('another major format version is refused', () => {
+  assert.match(kits.validate({ ...good(), retrokit: '1.0' }).join(), /format 1.0/);
+  assert.deepStrictEqual(kits.validate({ ...good(), retrokit: '0.2' }), []);
+});
+
+test('shell quoting keeps every value one word', () => {
+  assert.strictEqual(kits.shq('/a/b.prg'), '/a/b.prg');
+  assert.strictEqual(kits.shq(''), "''");
+  assert.strictEqual(kits.shq("wait 500ms; type it's\\n"), "'wait 500ms; type it'\\''s\\n'");
+  assert.strictEqual(kits.shq('$(rm x)'), "'$(rm x)'");
+});
+
+test('fill puts quoted values into a template and refuses missing ones', () => {
+  assert.strictEqual(kits.fill(good().commands.shot, { file: '/p/my game.prg', ms: 8000, keys: '' }),
+    "make shot PROGRAM='/p/my game.prg' SHOT_MS=8000 KEYS=''");
+  assert.throws(() => kits.fill(good().commands.run, {}), /no value for \{file\}/);
+  assert.deepStrictEqual(kits.placeholders(good().commands.shot), ['file', 'ms', 'keys']);
+});
+
+test('shotFiles keeps plain paths only', () => {
+  assert.deepStrictEqual(kits.shotFiles(good()), ['build/shot.png', 'build/shot.txt']);
+});
+
+test('findKits: first kit per machine wins, broken and shadowed ones are kept apart', () => {
+  const a = tmpdir(), b = tmpdir();
+  writeKit(a, 'kit-x', good());
+  writeKit(a, 'kit-bad', '{ not json');
+  writeKit(a, 'kit-old', { ...good(), machine: 'y', retrokit: '2.0' });
+  writeKit(b, 'kit-x2', good());
+  writeKit(b, 'kit-z', { ...good(), machine: 'z' });
+  fs.mkdirSync(path.join(a, 'no-kit'));
+  fs.symlinkSync(path.join(a, 'kit-x'), path.join(b, 'link-to-x'));
+  const r = kits.findKits([a, b, path.join(a, 'missing')]);
+  assert.deepStrictEqual(r.kits.map((k) => path.basename(k.dir)), ['kit-x', 'kit-z']);
+  assert.deepStrictEqual(r.shadowed.map((k) => path.basename(k.dir)), ['kit-x2']);
+  assert.deepStrictEqual(r.broken.map((k) => path.basename(k.dir)).sort(), ['kit-bad', 'kit-old']);
+});
+
+// the eight real kits, when this repository sits next to them
+const family = path.resolve(__dirname, '../../../..');
+const real = fs.readdirSync(family).filter((n) => n.startsWith('development-kit-'));
+test('the real kits next to this repository are all importable', { skip: real.length === 0 && 'no kits next to the repository' }, () => {
+  const r = kits.findKits([family]);
+  assert.deepStrictEqual(r.broken.map((k) => `${k.dir}: ${k.problems}`), []);
+  assert.strictEqual(r.kits.length, real.length);
+  for (const k of r.kits) {
+    assert.deepStrictEqual(kits.placeholders(k.desc.commands.shot).sort(), ['file', 'keys', 'ms'], k.desc.kit);
+    assert.ok(kits.shotFiles(k.desc).includes('build/shot.png'), k.desc.kit);
+    assert.ok(kits.shotFiles(k.desc).includes('build/shot.txt'), k.desc.kit);
+  }
+});

@@ -1,0 +1,491 @@
+// Retro Workbench: the VS Code side. The kits do the work (make check / make / make run /
+// make shot / make mcp); this file finds them, shows them and calls them.
+'use strict';
+const vscode = require('vscode');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const kits = require('./kits');
+const project = require('./project');
+const { run } = require('./runner');
+const { McpClient, contentOf, argTemplate } = require('./mcp');
+const panel = require('./panel');
+
+const state = {
+  found: { kits: [], shadowed: [], broken: [] },
+  project: null,
+  targets: [],      // project machines with .kit
+  otherKits: [],    // kits the project does not target
+  status: new Map(),   // machine -> 'checking' | 'ready' | 'not ready'
+  shots: new Map(),    // machine -> shot record for the panel
+  mcp: new Map(),      // machine -> McpClient
+  busy: new Map(),     // machine -> what runs now
+};
+let out, tree, shotPanel, ctx;
+
+// ---- finding kits and the project ---------------------------------------------------------
+function expand(p, base) {
+  if (p === '~' || p.startsWith('~/')) p = path.join(os.homedir(), p.slice(1));
+  return path.resolve(base || '/', p);
+}
+
+function searchDirs() {
+  const cfg = vscode.workspace.getConfiguration('retroWorkbench');
+  const folders = (vscode.workspace.workspaceFolders || []).map((f) => f.uri.fsPath);
+  const dirs = cfg.get('kitFolders', []).map((p) => expand(p, folders[0]));
+  if (cfg.get('searchNearProject', true))
+    for (const f of folders) dirs.push(f, path.dirname(f), path.join(f, 'devkits'));
+  return dirs;
+}
+
+function projectRoot() {
+  const folders = (vscode.workspace.workspaceFolders || []).map((f) => f.uri.fsPath);
+  return folders.find((f) => fs.existsSync(path.join(f, project.FILE))) || null;
+}
+
+async function refresh() {
+  state.found = kits.findKits(searchDirs());
+  const root = projectRoot();
+  state.project = root ? project.readProject(root) : null;
+  const m = project.match(state.project, state.found.kits);
+  state.targets = m.targets;
+  state.otherKits = m.otherKits;
+  for (const k of state.found.kits) state.status.set(k.desc.machine, 'checking');
+  tree.changed();
+  await Promise.all(state.found.kits.map(async (k) => {
+    const r = await run(k.desc.commands.check, k.dir);
+    state.status.set(k.desc.machine, r.code === 0 ? 'ready' : 'not ready');
+    if (r.code !== 0) out.appendLine(`[${k.desc.machine}] make check: not ready\n${r.output.trim()}`);
+    tree.changed();
+  }));
+}
+
+function kitOf(machine) { return state.found.kits.find((k) => k.desc.machine === machine) || null; }
+function targetOf(machine) { return state.targets.find((t) => t.machine === machine) || null; }
+
+// ---- the tree -----------------------------------------------------------------------------
+class Tree {
+  constructor() { this.emitter = new vscode.EventEmitter(); this.onDidChangeTreeData = this.emitter.event; }
+  changed() { this.emitter.fire(); }
+
+  getChildren(node) {
+    if (!node) {
+      const groups = [];
+      if (state.project) groups.push({ kind: 'group', id: 'targets', label: state.project.name, items: state.targets.map((t) => machineNode(t.machine)) });
+      const others = state.project ? state.otherKits : state.found.kits;
+      if (others.length) groups.push({ kind: 'group', id: 'kits', label: state.project ? 'Other kits' : 'Kits', items: others.map((k) => machineNode(k.desc.machine)) });
+      const problems = problemNodes();
+      if (problems.length) groups.push({ kind: 'group', id: 'problems', label: 'Problems', items: problems });
+      if (!state.project && !state.found.kits.length) return [];
+      return groups;
+    }
+    if (node.kind === 'group') return node.items;
+    if (node.kind === 'machine') return detailNodes(node.machine);
+    return [];
+  }
+
+  getTreeItem(node) {
+    if (node.kind === 'group') {
+      const it = new vscode.TreeItem(node.label, vscode.TreeItemCollapsibleState.Expanded);
+      it.id = `group:${node.id}`;
+      it.contextValue = `group-${node.id}`;
+      if (node.id === 'targets') it.iconPath = new vscode.ThemeIcon('project');
+      if (node.id === 'problems') it.iconPath = new vscode.ThemeIcon('warning');
+      return it;
+    }
+    if (node.kind === 'machine') {
+      const kit = kitOf(node.machine);
+      const it = new vscode.TreeItem(kit ? kit.desc.name : node.machine, vscode.TreeItemCollapsibleState.Collapsed);
+      it.id = `machine:${node.machine}`;
+      if (!kit) {
+        it.description = 'no kit installed';
+        it.iconPath = new vscode.ThemeIcon('circle-slash');
+        it.contextValue = 'missing';
+        return it;
+      }
+      const st = state.busy.get(node.machine) || state.status.get(node.machine) || '';
+      const connected = state.mcp.has(node.machine);
+      it.description = st + (connected ? ' · MCP' : '');
+      it.iconPath = new vscode.ThemeIcon(
+        state.busy.has(node.machine) || st === 'checking' ? 'loading~spin'
+          : st === 'ready' ? 'pass' : st === 'not ready' ? 'error' : 'circle-outline');
+      it.tooltip = new vscode.MarkdownString(
+        `**${kit.desc.name}** (${kit.desc.machine})\n\n${kit.dir}\n\n` +
+        (st === 'not ready' ? 'make check says the kit is not ready: run its setup script (see the README).' : ''));
+      it.contextValue = 'machine' + (kit.desc.mcp ? '-mcp' : '') + (connected ? '-connected' : '');
+      return it;
+    }
+    const it = new vscode.TreeItem(node.label, vscode.TreeItemCollapsibleState.None);
+    it.description = node.description;
+    it.tooltip = node.tooltip || `${node.label}${node.description ? ': ' + node.description : ''}`;
+    if (node.icon) it.iconPath = new vscode.ThemeIcon(node.icon);
+    if (node.file) it.command = { command: 'vscode.open', title: 'Open', arguments: [vscode.Uri.file(node.file)] };
+    return it;
+  }
+}
+
+function machineNode(machine) { return { kind: 'machine', machine }; }
+
+function detailNodes(machine) {
+  const kit = kitOf(machine), t = targetOf(machine), d = kit ? kit.desc : {};
+  const nodes = [];
+  const add = (label, description, extra = {}) => { if (description) nodes.push({ kind: 'detail', label, description: String(description), ...extra }); };
+  if (t) {
+    add('program', path.relative(state.project.root, t.program) + (fs.existsSync(t.program) ? '' : ' (not built yet)'), { icon: 'file-binary' });
+    add('build', t.build === null ? 'none' : `${t.build} in ${path.relative(state.project.root, t.dir) || '.'}`, { icon: 'tools' });
+    add('shot', `${t.shot.ms} ms${t.shot.keys ? ', keys: ' + t.shot.keys : ''}`, { icon: 'device-camera' });
+  }
+  if (kit) {
+    add('cpu', d.cpu, { icon: 'chip' });
+    add('emulator', d.emulator, { icon: 'vm' });
+    add('formats', (d.program.formats || []).join(', '), { icon: 'file' });
+    if (d.network) add('network', typeof d.network === 'object' ? d.network.hardware : d.network, { icon: 'globe' });
+    if (d.mcp) add('mcp', `${d.mcp.name} (${d.mcp.transport})${state.mcp.has(machine) ? ', connected' : ''}`, { icon: 'plug' });
+    add('kit', kit.dir, { icon: 'folder', file: path.join(kit.dir, 'retrokit.json') });
+  }
+  return nodes;
+}
+
+function problemNodes() {
+  const nodes = [];
+  for (const k of state.found.broken)
+    nodes.push({ kind: 'detail', label: path.basename(k.dir), description: k.problems.join('; '), icon: 'error', file: path.join(k.dir, 'retrokit.json') });
+  for (const k of state.found.shadowed)
+    nodes.push({ kind: 'detail', label: path.basename(k.dir), description: `not used: ${k.desc.machine} comes from ${kitOf(k.desc.machine).dir}`, icon: 'info' });
+  if (state.project) {
+    for (const p of state.project.problems)
+      nodes.push({ kind: 'detail', label: project.FILE, description: p, icon: 'error', file: state.project.file });
+    for (const t of state.targets.filter((x) => !x.kit))
+      nodes.push({ kind: 'detail', label: t.machine, description: 'the project targets it, but no kit for it was found', icon: 'warning' });
+  }
+  return nodes;
+}
+
+// ---- running the kits ---------------------------------------------------------------------
+function machineArg(arg) {
+  if (typeof arg === 'string') return arg;
+  if (arg && arg.machine) return arg.machine;
+  return null;
+}
+
+async function pickMachine(prompt) {
+  const items = state.found.kits.map((k) => ({ label: k.desc.name, description: k.desc.machine, machine: k.desc.machine }));
+  const p = await vscode.window.showQuickPick(items, { placeHolder: prompt });
+  return p ? p.machine : null;
+}
+
+/** The program file for a machine: the project's, else one the user picks (remembered). */
+async function programFor(machine, ask = true) {
+  const t = targetOf(machine);
+  if (t) return t.program;
+  const key = `program:${machine}`;
+  const last = ctx.workspaceState.get(key);
+  if (!ask) return last || null;
+  const kit = kitOf(machine);
+  const exts = (kit.desc.program.formats || []).filter((f) => /^\w+$/.test(f));
+  const pick = await vscode.window.showOpenDialog({
+    canSelectMany: false, title: `Program for the ${kit.desc.name}`, openLabel: 'Use this program',
+    defaultUri: last ? vscode.Uri.file(last) : (vscode.workspace.workspaceFolders || [])[0]?.uri,
+    filters: exts.length ? { [kit.desc.name]: exts, 'All files': ['*'] } : undefined,
+  });
+  if (!pick || !pick[0]) return null;
+  await ctx.workspaceState.update(key, pick[0].fsPath);
+  return pick[0].fsPath;
+}
+
+async function busy(machine, what, fn) {
+  if (state.busy.has(machine)) {
+    vscode.window.showWarningMessage(`${kitOf(machine)?.desc.name || machine}: ${state.busy.get(machine)} is still running.`);
+    return null;
+  }
+  state.busy.set(machine, what);
+  tree.changed();
+  try { return await fn(); } finally { state.busy.delete(machine); tree.changed(); }
+}
+
+function logRun(machine, cmd, cwd) {
+  out.appendLine(`\n[${machine}] ${cwd}$ ${cmd}`);
+  return (s) => out.append(s);
+}
+
+async function build(machine, signal) {
+  const kit = kitOf(machine), t = targetOf(machine);
+  const cmd = t ? t.build : kit.desc.commands.build;
+  const cwd = t ? t.dir : kit.dir;
+  if (!cmd) return { code: 0, output: '' };
+  return busy(machine, 'building', async () => {
+    const r = await run(cmd, cwd, { log: logRun(machine, cmd, cwd), signal });
+    if (r.code !== 0) out.appendLine(`[${machine}] build failed (exit ${r.code})`);
+    return r;
+  });
+}
+
+function shotStore() {
+  const base = state.project ? state.project.root
+    : (vscode.workspace.workspaceFolders || [])[0]?.uri.fsPath;
+  const dir = base ? path.join(base, '.retroworkbench') : path.join(ctx.globalStorageUri.fsPath, 'retroworkbench');
+  fs.mkdirSync(path.join(dir, 'shots'), { recursive: true });
+  const gi = path.join(dir, '.gitignore');
+  if (!fs.existsSync(gi)) fs.writeFileSync(gi, '# written by Retro Workbench: shots and other local results\n*\n');
+  return dir;
+}
+
+async function shot(machine, opts = {}) {
+  const kit = kitOf(machine), t = targetOf(machine);
+  const file = opts.file || await programFor(machine);
+  if (!file) return null;
+  if (!fs.existsSync(file)) {
+    vscode.window.showErrorMessage(`${kit.desc.name}: ${file} does not exist - build first.`);
+    return null;
+  }
+  const ms = opts.ms ?? (t ? t.shot.ms : vscode.workspace.getConfiguration('retroWorkbench').get('shotMs', project.DEFAULT_SHOT_MS));
+  const keys = opts.keys ?? (t ? t.shot.keys : '');
+  const cmd = kits.fill(kit.desc.commands.shot, { file, ms, keys });
+  const record = { machine, name: kit.desc.name, state: 'running', when: '', png: null, txt: null, detail: `${ms} ms${keys ? ', keys: ' + keys : ''}` };
+  state.shots.set(machine, record);
+  updatePanel();
+  return busy(machine, 'shot', async () => {
+    const r = await run(cmd, kit.dir, { log: logRun(machine, cmd, kit.dir), signal: opts.signal });
+    const dest = path.join(shotStore(), 'shots', machine);
+    fs.mkdirSync(dest, { recursive: true });
+    for (const f of fs.readdirSync(dest)) fs.rmSync(path.join(dest, f), { force: true });
+    if (r.code === 0) {
+      for (const rel of kits.shotFiles(kit.desc)) {
+        const src = path.join(kit.dir, rel);
+        if (fs.existsSync(src)) fs.copyFileSync(src, path.join(dest, path.basename(rel)));
+      }
+    }
+    fs.writeFileSync(path.join(dest, 'command.txt'), `${kit.dir}$ ${cmd}\nexit ${r.code}\n`);
+    const png = path.join(dest, 'shot.png'), txt = path.join(dest, 'shot.txt');
+    Object.assign(record, {
+      state: r.code === 0 ? 'ok' : 'failed',
+      when: new Date().toLocaleTimeString(),
+      png: r.code === 0 && fs.existsSync(png) ? png : null,
+      txt: r.code === 0 && fs.existsSync(txt) ? fs.readFileSync(txt, 'utf8') : null,
+      detail: r.code === 0 ? record.detail : `exit ${r.code}\n${r.output.trim().split('\n').slice(-8).join('\n')}`,
+    });
+    updatePanel();
+    return { ...r, dest };
+  });
+}
+
+async function shotAll() {
+  if (!state.project) {
+    vscode.window.showInformationMessage('Build and shot all needs a project file (retroworkbench.json) with the target machines.', 'Create one')
+      .then((a) => { if (a) vscode.commands.executeCommand('retroWorkbench.initProject'); });
+    return [];
+  }
+  const targets = state.targets.filter((t) => t.kit);
+  showPanel();
+  const results = [];
+  await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'Build and shot', cancellable: true }, async (progress, token) => {
+    const ac = new AbortController();
+    token.onCancellationRequested(() => ac.abort());
+    for (const t of targets) {       // one after another: kits share ports (FujiNet-PC, web servers)
+      if (ac.signal.aborted) break;
+      progress.report({ message: t.kit.desc.name, increment: 100 / targets.length });
+      const b = await build(t.machine, ac.signal);
+      if (!b || b.code !== 0) {
+        state.shots.set(t.machine, { machine: t.machine, name: t.kit.desc.name, state: 'failed', when: new Date().toLocaleTimeString(), detail: 'build failed - see the output "Retro Workbench"' });
+        updatePanel();
+        results.push({ machine: t.machine, ok: false, stage: 'build' });
+        continue;
+      }
+      const s = await shot(t.machine, { signal: ac.signal });
+      results.push({ machine: t.machine, ok: !!s && s.code === 0, stage: 'shot' });
+    }
+  });
+  const bad = results.filter((r) => !r.ok);
+  if (bad.length) vscode.window.showWarningMessage(`Shots: ${results.length - bad.length} ok, failed: ${bad.map((r) => `${r.machine} (${r.stage})`).join(', ')}`);
+  return results;
+}
+
+// ---- the panel ----------------------------------------------------------------------------
+function showPanel() {
+  if (shotPanel) { shotPanel.reveal(undefined, true); updatePanel(); return; }
+  shotPanel = vscode.window.createWebviewPanel('retroWorkbench.shots', 'Retro Workbench: shots',
+    { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
+    { enableScripts: false, localResourceRoots: [vscode.Uri.file(shotStore())] });
+  shotPanel.onDidDispose(() => { shotPanel = null; });
+  updatePanel();
+}
+
+function updatePanel() {
+  if (!shotPanel) return;
+  const w = shotPanel.webview;
+  const order = [...state.targets.map((t) => t.machine), ...state.found.kits.map((k) => k.desc.machine)];
+  const shots = [...state.shots.values()].sort((a, b) => order.indexOf(a.machine) - order.indexOf(b.machine));
+  w.html = panel.html(shots, {
+    cspSource: w.cspSource,
+    title: 'Retro Workbench: shots',
+    imageUri: (p) => {
+      let v = 0;
+      try { v = fs.statSync(p).mtimeMs; } catch { /* gone */ }
+      return w.asWebviewUri(vscode.Uri.file(p)).with({ query: `v=${Math.round(v)}` }).toString();
+    },
+  });
+}
+
+// ---- MCP ----------------------------------------------------------------------------------
+async function mcpConnect(machine) {
+  if (state.mcp.has(machine)) return state.mcp.get(machine);
+  const kit = kitOf(machine);
+  const c = new McpClient(kit.desc.mcp.command, kit.dir, { log: (s) => out.append(`[${machine} mcp] ${s}`), timeoutMs: 60000 });
+  await c.start();
+  c.child.on('close', () => { state.mcp.delete(machine); tree.changed(); });
+  state.mcp.set(machine, c);
+  out.appendLine(`[${machine}] MCP connected: ${c.serverInfo ? `${c.serverInfo.name} ${c.serverInfo.version || ''}` : kit.desc.mcp.command}`);
+  tree.changed();
+  return c;
+}
+
+async function mcpStart(machine) {
+  const kit = kitOf(machine);
+  if (kit.desc.commands.mcp) {
+    const needsFile = kits.placeholders(kit.desc.commands.mcp).includes('file');
+    const file = needsFile ? await programFor(machine) : null;
+    if (needsFile && !file) return;
+    const term = vscode.window.createTerminal({ name: `MCP: ${kit.desc.name}`, cwd: kit.dir });
+    term.show(true);
+    term.sendText(kits.fill(kit.desc.commands.mcp, { file }));
+  }
+  await mcpConnect(machine);
+  vscode.window.showInformationMessage(`${kit.desc.name}: MCP connected. Call a tool from the machine's menu; tools that need the emulator work once it is up.`);
+}
+
+async function mcpCall(machine) {
+  const kit = kitOf(machine);
+  let c;
+  try { c = await mcpConnect(machine); } catch (e) {
+    vscode.window.showErrorMessage(`${kit.desc.name}: MCP: ${e.message}`);
+    return;
+  }
+  const tools = await c.listTools();
+  const pick = await vscode.window.showQuickPick(tools.map((t) => ({ label: t.name, detail: t.description, tool: t })),
+    { placeHolder: `${kit.desc.name}: MCP tool`, matchOnDetail: true });
+  if (!pick) return;
+  let args = {};
+  const props = (pick.tool.inputSchema || {}).properties || {};
+  if (Object.keys(props).length) {
+    const text = await vscode.window.showInputBox({
+      title: `${pick.tool.name}: arguments (JSON)`,
+      prompt: Object.entries(props).map(([k, s]) => `${k}${(pick.tool.inputSchema.required || []).includes(k) ? '*' : ''}: ${s.type || ''}`).join(', '),
+      value: JSON.stringify(argTemplate(pick.tool)),
+      validateInput: (v) => { try { const o = JSON.parse(v); return o && typeof o === 'object' && !Array.isArray(o) ? null : 'a JSON object'; } catch (e) { return e.message; } },
+    });
+    if (text === undefined) return;
+    args = JSON.parse(text);
+  }
+  try {
+    const res = contentOf(await c.callTool(pick.tool.name, args));
+    out.appendLine(`[${machine}] ${pick.tool.name} ${JSON.stringify(args)}${res.isError ? ' (error)' : ''}\n${res.text}`);
+    if (res.images.length) {
+      const img = res.images[0];
+      state.shots.set(machine, { machine, name: kit.desc.name, state: 'mcp', when: new Date().toLocaleTimeString(), image: `data:${img.mimeType};base64,${img.data}`, txt: res.text, detail: `MCP ${pick.tool.name}` });
+      showPanel();
+    } else {
+      out.show(true);
+    }
+    if (res.isError) vscode.window.showWarningMessage(`${pick.tool.name}: ${res.text.split('\n')[0]}`);
+  } catch (e) {
+    vscode.window.showErrorMessage(`${pick.tool.name}: ${e.message}`);
+  }
+}
+
+// ---- project file -------------------------------------------------------------------------
+async function initProject() {
+  const folder = (vscode.workspace.workspaceFolders || [])[0];
+  if (!folder) { vscode.window.showErrorMessage('Open a folder first.'); return; }
+  const file = path.join(folder.uri.fsPath, project.FILE);
+  if (fs.existsSync(file)) { vscode.window.showTextDocument(vscode.Uri.file(file)); return; }
+  const picks = await vscode.window.showQuickPick(
+    state.found.kits.map((k) => ({ label: k.desc.name, description: k.desc.machine, picked: false, kit: k })),
+    { canPickMany: true, placeHolder: 'Target machines of this project' });
+  if (!picks || !picks.length) return;
+  const machines = {};
+  for (const p of picks) {
+    const ext = (p.kit.desc.program.formats || []).find((f) => /^\w+$/.test(f)) || 'bin';
+    machines[p.kit.desc.machine] = { dir: `platforms/${p.kit.desc.machine}`, build: 'make', program: `platforms/${p.kit.desc.machine}/program.${ext}` };
+  }
+  const data = { retroworkbench: '0.1', name: path.basename(folder.uri.fsPath), shot: { ms: project.DEFAULT_SHOT_MS, keys: '' }, machines };
+  fs.writeFileSync(file, JSON.stringify(data, null, 2) + '\n');
+  await vscode.window.showTextDocument(vscode.Uri.file(file));
+  await refresh();
+}
+
+// ---- activation ---------------------------------------------------------------------------
+function guard(fn) {
+  return async (...a) => {
+    try { return await fn(...a); } catch (e) {
+      out.appendLine(`error: ${e.stack || e.message}`);
+      vscode.window.showErrorMessage(`Retro Workbench: ${e.message}`);
+      return undefined;
+    }
+  };
+}
+
+function onMachine(fn, prompt) {
+  return guard(async (arg) => {
+    const machine = machineArg(arg) || await pickMachine(prompt);
+    if (!machine) return undefined;
+    if (!kitOf(machine)) { vscode.window.showErrorMessage(`No kit for ${machine}.`); return undefined; }
+    return fn(machine);
+  });
+}
+
+function activate(context) {
+  ctx = context;
+  out = vscode.window.createOutputChannel('Retro Workbench');
+  tree = new Tree();
+  const reg = (id, fn) => context.subscriptions.push(vscode.commands.registerCommand(id, fn));
+  context.subscriptions.push(out, vscode.window.createTreeView('retroWorkbench.machines', { treeDataProvider: tree, showCollapseAll: true }));
+
+  reg('retroWorkbench.refresh', guard(refresh));
+  reg('retroWorkbench.build', onMachine(async (m) => {
+    const r = await build(m);
+    if (r && r.code !== 0) { out.show(true); vscode.window.showErrorMessage(`${kitOf(m).desc.name}: build failed (exit ${r.code}).`); }
+    tree.changed();
+    return r;
+  }, 'Build for which machine?'));
+  reg('retroWorkbench.run', onMachine(async (m) => {
+    const kit = kitOf(m);
+    const file = await programFor(m);
+    if (!file) return;
+    const term = vscode.window.createTerminal({ name: `Run: ${kit.desc.name}`, cwd: kit.dir });
+    term.show(true);
+    term.sendText(kits.fill(kit.desc.commands.run, { file }));
+  }, 'Run on which machine?'));
+  reg('retroWorkbench.shot', onMachine(async (m) => { showPanel(); return shot(m); }, 'Shot on which machine?'));
+  reg('retroWorkbench.shotAll', guard(shotAll));
+  reg('retroWorkbench.showShots', guard(async () => showPanel()));
+  reg('retroWorkbench.stop', onMachine(async (m) => {
+    const kit = kitOf(m);
+    if (!kit.desc.commands.stop) { vscode.window.showInformationMessage(`${kit.desc.name}: the kit has no stop command.`); return; }
+    await run(kit.desc.commands.stop, kit.dir, { log: logRun(m, kit.desc.commands.stop, kit.dir) });
+  }, 'Stop which machine?'));
+  reg('retroWorkbench.mcpStart', onMachine(mcpStart, 'Start which emulator for MCP?'));
+  reg('retroWorkbench.mcpCall', onMachine(mcpCall, 'MCP tool on which machine?'));
+  reg('retroWorkbench.mcpDisconnect', onMachine(async (m) => { state.mcp.get(m)?.stop(); state.mcp.delete(m); tree.changed(); }));
+  reg('retroWorkbench.openKit', onMachine(async (m) => {
+    const readme = path.join(kitOf(m).dir, 'README.md');
+    if (fs.existsSync(readme)) vscode.commands.executeCommand('markdown.showPreview', vscode.Uri.file(readme));
+  }));
+  reg('retroWorkbench.initProject', guard(initProject));
+
+  const watcher = vscode.workspace.createFileSystemWatcher(`**/${project.FILE}`);
+  watcher.onDidChange(() => refresh()); watcher.onDidCreate(() => refresh()); watcher.onDidDelete(() => refresh());
+  context.subscriptions.push(watcher,
+    vscode.workspace.onDidChangeWorkspaceFolders(() => refresh()),
+    vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration('retroWorkbench')) refresh(); }));
+
+  const ready = refresh();
+  // for the integration test and for other extensions
+  return { ready, refresh, state, build, shot, shotAll, mcpConnect, kitOf, targetOf, shotStore };
+}
+
+function deactivate() {
+  for (const c of state.mcp.values()) c.stop();
+  state.mcp.clear();
+}
+
+module.exports = { activate, deactivate };

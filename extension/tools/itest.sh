@@ -1,0 +1,45 @@
+#!/bin/sh
+# Integration test in a real VS Code with its own settings and extension folders (nothing of your
+# own VS Code is used or changed). Needs the kits next to this repository and a desktop session.
+#   tools/itest.sh [WORK_DIR]
+set -e
+case "$1" in
+    -h|--help) sed -n '2,4p' "$0"; exit 0 ;;
+    -*) echo "itest: unknown option $1 (the only argument is a work folder)" >&2; exit 2 ;;
+esac
+EXT=$(cd "$(dirname "$0")/.." && pwd)
+FAMILY=$(cd "$EXT/../.." && pwd)
+W=${1:-${TMPDIR:-/tmp}/retro-workbench-itest}
+mkdir -p "$W" && W=$(cd "$W" && pwd)    # absolute, so rm -rf below only ever sees $W/project
+CODE=${CODE:-code}
+rm -rf "$W/project" "$W/result.json"
+mkdir -p "$W/project/.vscode" "$W/user" "$W/extensions"
+K=$FAMILY/development-kit
+cat > "$W/project/retroworkbench.json" <<JSON
+{
+  "retroworkbench": "0.1",
+  "name": "Integration test",
+  "shot": { "ms": 6000, "keys": "" },
+  "machines": {
+    "c64":      { "build": "cp $K-c64-and-fujinet/build/hello-c.prg c64.prg", "program": "c64.prg" },
+    "atari-xl": { "build": "cp $K-atari-xl-and-fujinet/build/hello-c.xex xl.xex", "program": "xl.xex" },
+    "atari-st": { "build": "cp $K-atari-st-and-sting/build/HELLO.TOS HELLO.TOS", "program": "HELLO.TOS", "shot": { "ms": 10000 } },
+    "ql":       { "build": "cp $K-ql-and-fujinet/build/ql/hello hello", "program": "hello" },
+    "vic20":    { "program": "vic.prg" }
+  }
+}
+JSON
+printf '{ "retroWorkbench.kitFolders": ["%s"], "retroWorkbench.searchNearProject": false }\n' "$FAMILY" > "$W/project/.vscode/settings.json"
+RESULT_FILE="$W/result.json" "$CODE" --wait --new-window --disable-workspace-trust --skip-welcome --skip-release-notes \
+  --user-data-dir "$W/user" --extensions-dir "$W/extensions" \
+  --extensionDevelopmentPath="$EXT" --extensionTestsPath="$EXT/test/integration/index.js" "$W/project" \
+  > "$W/vscode.log" 2>&1 || true
+[ -f "$W/result.json" ] || { echo "itest: no result (see $W/vscode.log)"; tail -20 "$W/vscode.log"; exit 1; }
+python3 -I -c '
+import json, sys
+r = json.load(open(sys.argv[1]))
+for s in r:
+    print("PASS" if s["ok"] else "FAIL", str(s["ms"]).rjust(6), "ms", s["name"])
+    text = s.get("detail") or s.get("error") or ""
+    for line in str(text).splitlines()[:12]: print("        ", line)
+sys.exit(0 if all(s["ok"] for s in r) else 1)' "$W/result.json"

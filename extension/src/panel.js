@@ -1,0 +1,51 @@
+// HTML of the shots panel: one card per machine with screenshot and text screen. No VS Code in
+// here: the caller passes imageUri() to turn a file path into a webview URI.
+'use strict';
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+
+/**
+ * shots: [{ machine, name, state: 'ok'|'failed'|'running'|'mcp', when, png, txt, image, detail }]
+ *   png: a file path (shown through imageUri), image: a data: URI (MCP screenshots).
+ */
+function html(shots, { cspSource = '', imageUri = (p) => p, title = 'Shots' } = {}) {
+  const cards = shots.map((s) => {
+    const img = s.image ? `<img src="${esc(s.image)}" alt="${esc(s.name)} screen">`
+      : s.png ? `<img src="${esc(imageUri(s.png))}" alt="${esc(s.name)} screen">`
+      : `<div class="noimg">${s.state === 'running' ? 'running...' : 'no screenshot'}</div>`;
+    const txt = s.txt != null && s.txt !== '' ? `<pre>${esc(s.txt)}</pre>` : '';
+    const when = s.when ? `<span class="when">${esc(s.when)}</span>` : '';
+    const detail = s.detail ? `<div class="detail">${esc(s.detail)}</div>` : '';
+    return `<section class="card ${esc(s.state)}" data-machine="${esc(s.machine)}">
+  <h2>${esc(s.name)} <span class="state">${esc(s.state)}</span> ${when}</h2>
+  ${img}${txt}${detail}
+</section>`;
+  }).join('\n');
+  return `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${cspSource} data:; style-src 'unsafe-inline';">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)}</title>
+<style>
+  body { font-family: var(--vscode-font-family); color: var(--vscode-foreground); background: var(--vscode-editor-background); margin: 12px; }
+  main { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
+  .card { border: 1px solid var(--vscode-panel-border, #8884); border-radius: 6px; padding: 8px; }
+  .card.failed { border-color: var(--vscode-errorForeground, #c33); }
+  h2 { font-size: 1em; margin: 0 0 6px; }
+  .state { font-weight: normal; font-size: .85em; padding: 0 5px; border-radius: 3px; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }
+  .failed .state { background: var(--vscode-errorForeground, #c33); color: #fff; }
+  .when { font-weight: normal; font-size: .8em; opacity: .7; }
+  img { width: 100%; image-rendering: pixelated; background: #000; display: block; }
+  .noimg { aspect-ratio: 4 / 3; display: grid; place-items: center; background: #0003; opacity: .7; }
+  pre { font-family: var(--vscode-editor-font-family, monospace); font-size: 11px; line-height: 1.25; background: #0002; padding: 6px; overflow-x: auto; margin: 6px 0 0; }
+  .detail { white-space: pre-wrap; font-size: .85em; opacity: .85; margin-top: 6px; }
+  .empty { opacity: .7; }
+</style></head>
+<body>
+${shots.length ? `<main>\n${cards}\n</main>` : '<p class="empty">No shots yet: use Shot on a machine, or "Build and shot all target machines".</p>'}
+</body></html>`;
+}
+
+module.exports = { html, esc };
