@@ -19,7 +19,7 @@ Every path in a file is relative to the kit folder.
 | `emulator`, `roms` | emulator, and ROMs the user brings (with a fallback, if there is one) |
 | `setup` | setup scripts, parts that can be rebuilt one by one, files that show the kit is ready |
 | `program` | output formats, and **how a project hands its program to the kit** (`give_as`) |
-| `commands` | the make calls; `{file}`, `{frames}`, `{keys}`, `{cmd}`, `{NAME}` are filled in by the extension |
+| `commands` | the make calls; `{file}`, `{frames}`, `{keys}` are filled in by the extension |
 | `shot` | result files, frame rate, what `FRAMES` counts, key script commands, extra needs, clean-up |
 | `mcp` | the MCP server: name, transport (stdio or http), how it starts |
 | `ports` | make variables for ports, with defaults, so the extension can spot clashes |
@@ -29,11 +29,12 @@ Every path in a file is relative to the kit folder.
 The kits agree on the make targets, but not on everything around them. These are the points to
 decide before the format is fixed:
 
-1. **How a program gets into the kit differs.** Atari: `XEX=file`. C64: `PRG=file`. CPC: no
-   variable; the program is copied into the kit's `m4sd/` (the emulated M4's SD card) and started
-   by typing `CMD='RUN"NAME"'`. Retro Game Battle's hands-free test does exactly that. The draft
-   describes it with `give_as`. Better long term: one common variable in every kit (for example
-   `PROGRAM=`), with the CPC kit doing the copy itself.
+1. ~~**How a program gets into the kit differs.**~~ **Solved 2026-12-17:** all three kits take
+   `PROGRAM=file` now (Atari 2dcc5bd, C64 2361821, CPC 55fa124). Before, it was `XEX=` (Atari),
+   `PRG=` (C64), and on the CPC a copy into `m4sd/` by hand plus `CMD='RUN"NAME"'`; the CPC kit
+   now does the copy and the `RUN"NAME"` itself. The old variables still work. `give_as` keeps the
+   CPC kit's name rule (8 characters, `.BIN`/`.BAS`), which the extension can check before calling
+   make.
 2. **`FRAMES` means different things.** Atari: the whole run (atari800 stops at the end of the key
    script). C64: wall clock from the start. CPC: real time, counted from `CMD`. Fine for people,
    confusing for a tool that runs the same test on all machines. Field `shot.frames_mean` records it.
@@ -55,5 +56,4 @@ decide before the format is fixed:
 8. **The CPC shot needs a desktop session** (hidden emulator window); the Atari and C64 shots run
    fully headless.
 
-Points 1, 2 and 6 are small Makefile changes in the kits. Making them now would keep the format
-simple.
+Points 2 and 6 are small Makefile changes in the kits as well, like point 1 was.

@@ -25,13 +25,13 @@
   },
   "program": {
     "formats": ["prg", "d64"],
-    "give_as": { "variable": "PRG", "value": "{file}" }
+    "give_as": { "variable": "PROGRAM", "value": "{file}", "since": "2361821", "old_variable": "PRG" }
   },
   "commands": {
     "build": "make",
-    "run":   "make run PRG={file}",
-    "shot":  "make shot PRG={file} FRAMES={frames} KEYS={keys}",
-    "mcp":   "make mcp PRG={file}",
+    "run":   "make run PROGRAM={file}",
+    "shot":  "make shot PROGRAM={file} FRAMES={frames} KEYS={keys}",
+    "mcp":   "make mcp PROGRAM={file}",
     "stop":  "make stop"
   },
   "shot": {

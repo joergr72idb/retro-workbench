@@ -25,14 +25,16 @@
     "ready_when": ["opt/rasm/rasm", "opt/idsk/iDSK", "opt/cpcse/cpcse"]
   },
   "program": {
-    "formats": ["bin", "bas", "dsk"],
-    "give_as": { "copy_to": "m4sd/", "variable": "CMD", "value": "RUN\"{NAME}\"" }
+    "formats": ["bin", "bas"],
+    "give_as": { "variable": "PROGRAM", "value": "{file}", "since": "55fa124",
+                 "kit_does": "copies it to m4sd/ in capitals; shot/fastshot type RUN\"NAME\" unless CMD is given",
+                 "name_rule": "AMSDOS: at most 8 characters, .BIN or .BAS" }
   },
   "commands": {
     "build": "make",
-    "run":   "make run",
-    "shot":  "make shot CMD={cmd} FRAMES={frames} KEYS={keys}",
-    "mcp":   "make mcp",
+    "run":   "make run PROGRAM={file}",
+    "shot":  "make shot PROGRAM={file} FRAMES={frames} KEYS={keys}",
+    "mcp":   "make mcp PROGRAM={file}",
     "stop":  "make stop"
   },
   "shot": {
