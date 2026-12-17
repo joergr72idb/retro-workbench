@@ -7,9 +7,15 @@
 //   "shot": { "ms": 8000, "keys": "" },              defaults for every machine
 //   "machines": {
 //     "c64": { "dir": "clients/c64", "build": "make", "program": "clients/c64/game.prg",
-//              "shot": { "ms": 12000, "keys": "wait 3000ms; key SPACE" } }
+//              "shot": { "ms": 12000, "keys": "wait 3000ms; key SPACE" } },
+//     "ql":  { "dir": "clients/ql", "program": "clients/ql/build/ql/game",
+//              "shot": { "command": "make shot SHOT_MS={ms} KEYS={keys}", "outputs": ["build/shot.png"] } }
 //   }
 // }
+//
+// shot.command: the project's own shot instead of the kit's (a client that needs a bridge or a
+// driver around the emulator), run in dir with the kit's placeholders; shot.outputs: what it
+// writes, relative to dir (default build/shot.png and build/shot.txt).
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -38,12 +44,21 @@ function readProject(root) {
     }
     const ms = (m.shot || {}).ms ?? shot.ms ?? DEFAULT_SHOT_MS;
     if (!Number.isInteger(ms) || ms <= 0) project.problems.push(`machines.${machine}: shot ms must be a positive whole number`);
+    const own = (m.shot || {}).command;
+    if (own !== undefined && (typeof own !== 'string' || !own)) project.problems.push(`machines.${machine}: shot command must be a command line`);
+    const outputs = (m.shot || {}).outputs;
+    if (outputs !== undefined && !(Array.isArray(outputs) && outputs.every((o) => typeof o === 'string')))
+      project.problems.push(`machines.${machine}: shot outputs must be a list of paths`);
     project.machines.push({
       machine,
       dir: path.resolve(root, m.dir || '.'),
       build: typeof m.build === 'string' ? m.build : (m.build === null ? null : 'make'),
       program: path.resolve(root, m.program),
-      shot: { ms, keys: (m.shot || {}).keys ?? shot.keys ?? '' },
+      shot: {
+        ms, keys: (m.shot || {}).keys ?? shot.keys ?? '',
+        command: typeof own === 'string' && own ? own : null,
+        outputs: Array.isArray(outputs) ? outputs : ['build/shot.png', 'build/shot.txt'],
+      },
     });
   }
   return project;

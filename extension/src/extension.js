@@ -133,7 +133,7 @@ function detailNodes(machine) {
   if (t) {
     add('program', path.relative(state.project.root, t.program) + (fs.existsSync(t.program) ? '' : ' (not built yet)'), { icon: 'file-binary' });
     add('build', t.build === null ? 'none' : `${t.build} in ${path.relative(state.project.root, t.dir) || '.'}`, { icon: 'tools' });
-    add('shot', `${t.shot.ms} ms${t.shot.keys ? ', keys: ' + t.shot.keys : ''}`, { icon: 'device-camera' });
+    add('shot', `${t.shot.ms} ms${t.shot.keys ? ', keys: ' + t.shot.keys : ''}${t.shot.command ? ', own: ' + t.shot.command : ''}`, { icon: 'device-camera' });
   }
   if (kit) {
     add('cpu', d.cpu, { icon: 'chip' });
@@ -240,22 +240,26 @@ async function shot(machine, opts = {}) {
   }
   const ms = opts.ms ?? (t ? t.shot.ms : vscode.workspace.getConfiguration('retroWorkbench').get('shotMs', project.DEFAULT_SHOT_MS));
   const keys = opts.keys ?? (t ? t.shot.keys : '');
-  const cmd = kits.fill(kit.desc.commands.shot, { file, ms, keys });
+  // the project's own shot (a bridge or driver around the emulator), else the kit's
+  const own = t && t.shot.command;
+  const cmd = kits.fill(own || kit.desc.commands.shot, { file, ms, keys });
+  const cwd = own ? t.dir : kit.dir;
+  const outputs = own ? t.shot.outputs : kits.shotFiles(kit.desc);
   const record = { machine, name: kit.desc.name, state: 'running', when: '', png: null, txt: null, detail: `${ms} ms${keys ? ', keys: ' + keys : ''}` };
   state.shots.set(machine, record);
   updatePanel();
   return busy(machine, 'shot', async () => {
-    const r = await run(cmd, kit.dir, { log: logRun(machine, cmd, kit.dir), signal: opts.signal });
+    const r = await run(cmd, cwd, { log: logRun(machine, cmd, cwd), signal: opts.signal });
     const dest = path.join(shotStore(), 'shots', machine);
     fs.mkdirSync(dest, { recursive: true });
     for (const f of fs.readdirSync(dest)) fs.rmSync(path.join(dest, f), { force: true });
     if (r.code === 0) {
-      for (const rel of kits.shotFiles(kit.desc)) {
-        const src = path.join(kit.dir, rel);
+      for (const rel of outputs) {
+        const src = path.join(cwd, rel);
         if (fs.existsSync(src)) fs.copyFileSync(src, path.join(dest, path.basename(rel)));
       }
     }
-    fs.writeFileSync(path.join(dest, 'command.txt'), `${kit.dir}$ ${cmd}\nexit ${r.code}\n`);
+    fs.writeFileSync(path.join(dest, 'command.txt'), `${cwd}$ ${cmd}\nexit ${r.code}\n`);
     const png = path.join(dest, 'shot.png'), txt = path.join(dest, 'shot.txt');
     Object.assign(record, {
       state: r.code === 0 ? 'ok' : 'failed',

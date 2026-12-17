@@ -16,7 +16,27 @@ async function run() {
   const ext = vscode.extensions.getExtension('joergr72idb.retro-workbench');
   let api;
   await step('activate', async () => { api = await ext.activate(); await api.ready; });
-  if (api) {
+  if (api && process.env.RWB_PROJECT_MODE) {
+    const s = api.state;
+    await step('project read, every target has a ready kit', async () => {
+      assert.ok(s.project, 'project file read');
+      assert.deepStrictEqual(s.project.problems, []);
+      const t = s.targets.map((x) => `${x.machine}:${x.kit ? s.status.get(x.machine) : 'no kit'}`);
+      assert.ok(s.targets.every((x) => x.kit && s.status.get(x.machine) === 'ready'), t.join(' '));
+      return `${s.project.name}: ${t.join(' ')}\nkits from: ${[...new Set(s.targets.map((x) => require('path').dirname(x.kit.dir)))].join(', ')}`;
+    });
+    await step('build and shot all', async () => {
+      const r = await api.shotAll();
+      const store = path.join(api.shotStore(), 'shots');
+      const lines = r.map((x) => {
+        const txt = path.join(store, x.machine, 'shot.txt');
+        const first = fs.existsSync(txt) ? fs.readFileSync(txt, 'utf8').split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 3).join(' | ') : '';
+        return `${x.machine}: ${x.ok ? 'ok' : 'FAILED ' + x.stage} ${first}`;
+      });
+      assert.ok(r.length === s.targets.length && r.every((x) => x.ok), lines.join('\n'));
+      return lines.join('\n');
+    });
+  } else if (api) {
     const s = api.state;
     await step('kits found and checked', async () => {
       const ready = s.found.kits.filter((k) => s.status.get(k.desc.machine) === 'ready').map((k) => k.desc.machine);

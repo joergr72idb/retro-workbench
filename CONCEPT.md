@@ -180,7 +180,10 @@ Small enough to finish, big enough to tell whether it is worth more:
    [extension/](extension/README.md) - all of this, plus a project file `retroworkbench.json`;
    unit tests and an integration test in a real VS Code pass.
 3. Test projects: **Retro Game Battle** (four machines, hands-free test) and **Quest of the Four**
-   (eight clients on one core).
+   (eight clients on one core). *Quest done 2026-12-17:* its `retroworkbench.json` lists all eight
+   clients; the extension built and shot each one, and all eight joined a local server. The project
+   file got an optional per-machine `shot.command` for clients that need a bridge or driver around
+   the emulator (Atari ST, QL). Retro Game Battle is next.
 
 If that feels good in daily use, next would come:
 

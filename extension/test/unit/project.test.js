@@ -23,8 +23,17 @@ test('machines get absolute paths, build default make, shot defaults from the to
   assert.deepStrictEqual(p.problems, []);
   assert.strictEqual(p.name, 'Game');
   const [c64, cpc] = p.machines;
-  assert.deepStrictEqual(c64, { machine: 'c64', dir: path.join(root, 'clients/c64'), build: 'make', program: path.join(root, 'clients/c64/g.prg'), shot: { ms: 5000, keys: 'key SPACE' } });
-  assert.deepStrictEqual([cpc.dir, cpc.build, cpc.shot], [root, null, { ms: 9000, keys: 'wait 1s' }]);
+  assert.deepStrictEqual(c64, { machine: 'c64', dir: path.join(root, 'clients/c64'), build: 'make', program: path.join(root, 'clients/c64/g.prg'), shot: { ms: 5000, keys: 'key SPACE', command: null, outputs: ['build/shot.png', 'build/shot.txt'] } });
+  assert.deepStrictEqual([cpc.dir, cpc.build, cpc.shot.ms, cpc.shot.keys], [root, null, 9000, 'wait 1s']);
+});
+
+test('a machine can bring its own shot command and outputs', () => {
+  const p = readProject(project({ machines: {
+    ql: { program: 'q', shot: { command: 'make shot SHOT_MS={ms} KEYS={keys}', outputs: ['build/shot.png'] } },
+    bad: { program: 'b', shot: { command: 3, outputs: 'x' } },
+  } }));
+  assert.deepStrictEqual(p.machines[0].shot, { ms: DEFAULT_SHOT_MS, keys: '', command: 'make shot SHOT_MS={ms} KEYS={keys}', outputs: ['build/shot.png'] });
+  assert.strictEqual(p.problems.length, 2);
 });
 
 test('problems are reported, good machines kept', () => {

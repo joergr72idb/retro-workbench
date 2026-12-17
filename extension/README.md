@@ -53,6 +53,11 @@ the machines you pick.
   to build).
 - `shot`: run length in milliseconds and a key script (the core every kit understands: `wait Nms`,
   `type TEXT` with `\n` for Return, `key NAME`, `joy DIR`), for all machines or per machine.
+- `shot.command` (per machine, optional): the project's own shot instead of the kit's, for a client
+  that needs something around the emulator (a serial bridge, a network driver). It runs in `dir`
+  with the same `{ms}`, `{keys}` and `{file}` as the kit commands; `shot.outputs` lists what it
+  writes, relative to `dir` (default `build/shot.png`, `build/shot.txt`). Example:
+  `"shot": { "ms": 40000, "command": "make shot SHOT_MS={ms} KEYS={keys}" }`.
 - Shots are copied to `.retroworkbench/shots/<machine>/` in the project (with a `.gitignore` that
   keeps them out of git), so the next shot in the same kit does not overwrite them.
 
@@ -61,7 +66,11 @@ the machines you pick.
 ```sh
 tools/test.sh      # unit tests: kits, project file, command filling, runner, MCP client, panel
 tools/itest.sh     # in a real VS Code: 4 machines built and shot, MCP against a running C64 emulator
+RWB_PROJECT=../../my-game tools/itest.sh   # a real project: every target built and shot
 ```
+
+First real project (2026-12-17): Quest of the Four, eight clients (Atari XL, C64, Apple II, CPC,
+Atari ST, PC, QL, ZX Spectrum), all built, shot and in the game against a local server.
 
 No Node needed: `tools/node.sh` uses a `node` from the PATH, else the Node inside VS Code. The
 integration test runs VS Code with its own settings and extension folders (yours are not touched),
@@ -71,7 +80,7 @@ MCP-without-emulator step) and a desktop session; it opens a VS Code window for 
 ## Status
 
 MVP step 2 of [CONCEPT.md](../CONCEPT.md), first slice (2026-12-17): kits, check, build, run, shot,
-shots panel, MCP tools. Tested on Linux. Not yet: a `.vsix` package, the "add machine" step from
+shots panel, MCP tools; step 3 started with Quest of the Four. Tested on Linux. Not yet: a `.vsix` package, the "add machine" step from
 a kit template, debugging views (breakpoints, memory) on top of the MCP tools, macOS/WSL2 runs.
 
 ## Licence

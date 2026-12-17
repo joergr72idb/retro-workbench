@@ -2,6 +2,7 @@
 # Integration test in a real VS Code with its own settings and extension folders (nothing of your
 # own VS Code is used or changed). Needs the kits next to this repository and a desktop session.
 #   tools/itest.sh [WORK_DIR]
+#   RWB_PROJECT=../../my-game tools/itest.sh [WORK_DIR]   a real project: build and shot all its targets
 set -e
 case "$1" in
     -h|--help) sed -n '2,4p' "$0"; exit 0 ;;
@@ -12,8 +13,16 @@ FAMILY=$(cd "$EXT/../.." && pwd)
 W=${1:-${TMPDIR:-/tmp}/retro-workbench-itest}
 mkdir -p "$W" && W=$(cd "$W" && pwd)    # absolute, so rm -rf below only ever sees $W/project
 CODE=${CODE:-code}
-rm -rf "$W/project" "$W/result.json"
-mkdir -p "$W/project/.vscode" "$W/user" "$W/extensions"
+rm -f "$W/result.json"
+mkdir -p "$W/user" "$W/extensions"
+if [ -n "$RWB_PROJECT" ]; then
+    # a real project (RWB_PROJECT=folder): kits found as in daily use, every target built and shot
+    PROJECT=$(cd "$RWB_PROJECT" && pwd)
+    [ -f "$PROJECT/retroworkbench.json" ] || { echo "itest: no retroworkbench.json in $PROJECT" >&2; exit 2; }
+else
+PROJECT=$W/project
+rm -rf "$W/project"
+mkdir -p "$W/project/.vscode"
 K=$FAMILY/development-kit
 cat > "$W/project/retroworkbench.json" <<JSON
 {
@@ -30,9 +39,10 @@ cat > "$W/project/retroworkbench.json" <<JSON
 }
 JSON
 printf '{ "retroWorkbench.kitFolders": ["%s"], "retroWorkbench.searchNearProject": false }\n' "$FAMILY" > "$W/project/.vscode/settings.json"
-RESULT_FILE="$W/result.json" "$CODE" --wait --new-window --disable-workspace-trust --skip-welcome --skip-release-notes \
+fi
+RWB_PROJECT_MODE=${RWB_PROJECT:+1} RESULT_FILE="$W/result.json" "$CODE" --wait --new-window --disable-workspace-trust --skip-welcome --skip-release-notes \
   --user-data-dir "$W/user" --extensions-dir "$W/extensions" \
-  --extensionDevelopmentPath="$EXT" --extensionTestsPath="$EXT/test/integration/index.js" "$W/project" \
+  --extensionDevelopmentPath="$EXT" --extensionTestsPath="$EXT/test/integration/index.js" "$PROJECT" \
   > "$W/vscode.log" 2>&1 || true
 [ -f "$W/result.json" ] || { echo "itest: no result (see $W/vscode.log)"; tail -20 "$W/vscode.log"; exit 1; }
 python3 -I -c '
