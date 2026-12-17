@@ -1,7 +1,7 @@
 # retrokit.json drafts
 
 Draft 0.1 (2026-12-17) of the kit description file from [CONCEPT.md](../CONCEPT.md), section 3A, for
-four kits: Atari XL, C64, CPC, Apple II. Each file describes what the kit's Makefile **already does today**.
+all eight kits: Atari XL, C64, CPC, Apple II, Atari ST, PC, QL, ZX Spectrum. Each file describes what the kit's Makefile **already does today**.
 Nothing here is in the kits yet; once the format is agreed, each file moves into its kit as
 `retrokit.json`.
 
@@ -29,21 +29,30 @@ Every path in a file is relative to the kit folder.
 The kits agree on the make targets, but not on everything around them. These are the points to
 decide before the format is fixed:
 
-1. ~~**How a program gets into the kit differs.**~~ **Solved 2026-12-17:** all four kits take
-   `PROGRAM=file` now (Atari 2dcc5bd, C64 2361821, CPC 55fa124, Apple II f1e1054). Before, it was
-   `XEX=` (Atari), `PRG=` (C64), `DISK=` (Apple II), and on the CPC a copy into `m4sd/` by hand plus `CMD='RUN"NAME"'`; the CPC kit
-   now does the copy and the `RUN"NAME"` itself. The old variables still work. `give_as` keeps the
-   CPC kit's name rule (8 characters, `.BIN`/`.BAS`), which the extension can check before calling
+1. ~~**How a program gets into the kit differs.**~~ **Solved 2026-12-17:** all eight kits take
+   `PROGRAM=file` now (Atari XL 2dcc5bd, C64 2361821, CPC 55fa124, Apple II f1e1054, Atari ST 9d8ba98,
+   PC 96d5c41, QL 2fd5a67, ZX Spectrum 5e5b6c0). Before, it was `XEX=` (Atari XL), `PRG=` (C64),
+   `DISK=` (Apple II, PC), `TAP=` (ZX), a name on drive C (`PRG=`, Atari ST), a folder plus a name
+   (`DIR=`, `PROG=`, QL), and on the CPC a copy into `m4sd/` by hand plus `CMD='RUN"NAME"'`. The CPC
+   and Atari ST kits now copy the file themselves; the QL kit maps its folder and starts it. The old variables still work. `give_as` keeps the
+   CPC and Atari ST name rules (8 characters, `.BIN`/`.BAS` or `.TOS`/`.PRG`), which the extension can check before calling
    make.
-2. **`FRAMES` means different things.** Atari: the whole run (atari800 stops at the end of the key
+2. **`FRAMES` means different things - or does not exist.** Atari: the whole run (atari800 stops at the end of the key
    script). C64: wall clock from the start. CPC: real time, counted from `CMD`. Apple II: emulated frames from
-   power-on, and at **60** frames per second (the others: 50, PAL). Fine for people,
+   power-on, and at **60** frames per second (the others: 50, PAL). QL: emulated frames from power-on.
+   ZX Spectrum: emulated frames *after the tape has loaded*. Atari ST: no frames at all, `SECONDS`
+   of wall clock. PC: no frames either; the run waits for the DOS prompt, and time is moved on
+   inside `KEYS` (`step MS`, `until MS TEXT`). A common unit (milliseconds from the program start?)
+   would need a change in five kits. Fine for people,
    confusing for a tool that runs the same test on all machines. Field `shot.frames_mean` records it.
-3. **Key scripts are similar, not the same.** All have `wait`, `type`, `key`, `joy`. The Atari has
+3. **Key scripts are similar, not the same.** Atari XL, C64, CPC and Apple II have `wait`, `type`, `key`, `joy`. The Atari has
    `joy1` and key hold times. The C64 has `press` (keyboard matrix) and `joy1`. The CPC has
    `joy` only for joystick 0. The Apple II has `joy` (paddles as a joystick) and `button` instead of
-   fire. A shared core set (`wait`, `type`, `key`, `joy`) works on all four; fire differs
-   (`joy fire`, `joy DIR+fire`, Ctrl on the CPC, `button 0` on the Apple II).
+   fire. A shared core set (`wait`, `type`, `key`, `joy`) works on those four; fire differs
+   (`joy fire`, `joy DIR+fire`, Ctrl on the CPC, `button 0` on the Apple II). The other four kits
+   are further apart: QL and ZX have `wait`/`type`/`key` but no joystick; the PC has `type`, `step`,
+   `until` and 86Box's own commands; the Atari ST takes a plain list of characters and scan codes,
+   all sent at half of `SECONDS`.
 4. **Shot results differ.** All write `build/shot.png`. The C64 also writes `shot.txt` (the text
    screen as text, very useful for automatic checks) and `shot.wav`. The Atari also writes the
    whole run as `shot.avi`. The Apple II writes `shot.txt`, `shot.wav` and FujiNet's log
@@ -60,7 +69,15 @@ decide before the format is fixed:
    program and needs nothing afterwards (`commands.stop` is `null`).
 8. **The CPC shot needs a desktop session** (hidden emulator window); the Atari, C64 and Apple II
    shots run fully headless.
-9. **Fixed ports:** the Apple II kit's ports (1985, 64001) cannot be changed, so only one Apple II
-   run (shot, mcp or run) at a time; the other kits take their ports as make variables.
+9. **Fixed ports:** the Apple II kit's ports (1985, 64001) and the PC kit's (1987, 8012, 12345) cannot
+   be changed, so only one run of each at a time; the Atari XL, C64 and CPC kits take their ports as
+   make variables.
+
+10. **Setup for macOS only in four kits.** Atari XL, C64, CPC and Apple II have `setup-macos.sh`;
+    Atari ST, PC, QL and ZX are Linux only so far (`setup.macos` is `null`).
+11. **ROMs:** only the PC kit cannot start without ROMs the user brings (IBM AT BIOS); the Atari
+    XL and Atari ST kits fall back to free ROMs (AltirraOS, EmuTOS).
+12. **Network:** the QL kit has none yet (`network.hardware` is `none yet`): an extension must not
+    offer network features for it.
 
 Points 2 and 6 are small Makefile changes in the kits as well, like point 1 was.

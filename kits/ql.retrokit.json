@@ -1,0 +1,48 @@
+{
+  "retrokit": "0.1",
+  "kit": "development-kit-ql-and-fujinet",
+  "machine": "ql",
+  "name": "Sinclair QL",
+  "cpu": "68008",
+  "screen": { "columns": null, "rows": null, "note": "window based: mode 4 (512x256) or mode 8 (256x256); text size depends on the window and the character size" },
+  "languages": [
+    { "id": "c",   "tool": "C68 via xtc68 (qcc -ms)" },
+    { "id": "asm", "tool": "as68 (with C68), vasm (68000, Motorola syntax) for ROM images" }
+  ],
+  "network": {
+    "hardware": "none yet",
+    "emulated_by": null,
+    "library": null,
+    "note": "serial ser2 can be connected to a host pty (SER2=); a network for the QL is planned"
+  },
+  "emulator": "sQLux (pinned, kit patch for qlshot and MCP) with the Minerva 1.98 ROM",
+  "roms": [],
+  "setup": {
+    "linux": "tools/setup-linux.sh",
+    "macos": null,
+    "parts": ["xtc68", "c68", "vasm", "sqlux"],
+    "ready_when": ["opt/xtc68/bin/qcc", "opt/sqlux/sqlux", "opt/vasm/vasmm68k_mot"]
+  },
+  "program": {
+    "formats": ["qdos executable (no extension)", "rom (16K, ROM= for the ROM port)"],
+    "give_as": { "variable": "PROGRAM", "value": "{file}", "since": "2fd5a67", "old_variable": "DIR + PROG + BOOT",
+                 "kit_does": "the program's folder becomes WIN1_; run and shot start it with EXEC_W win1_name; mcp's start_program runs it" }
+  },
+  "commands": {
+    "build": "make",
+    "run":   "make run PROGRAM={file}",
+    "shot":  "make shot PROGRAM={file} FRAMES={frames} KEYS={keys}",
+    "mcp":   "make mcp PROGRAM={file}",
+    "stop":  null
+  },
+  "shot": {
+    "outputs": ["build/shot.png", "build/shot-NAME.png (shot NAME in KEYS)", "build/shot.peek (PEEK=addr:len)"],
+    "fps": 50,
+    "frames_mean": "emulated frames from power-on (default 500); the QL boots in about 100",
+    "keys": ["wait N", "type TEXT", "key NAME (CTRL+x ALT+x SHIFT+x)", "shot NAME"],
+    "needs": [],
+    "after": null
+  },
+  "mcp": { "name": "ql", "transport": "stdio", "command": "python3 tools/ql_mcp.py", "started_by": "make mcp" },
+  "ports": {}
+}
