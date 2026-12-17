@@ -21,8 +21,7 @@
   "setup": {
     "linux": "tools/setup-linux.sh",
     "macos": null,
-    "parts": ["watcom", "fujinet-lib", "fujinet-sys", "fujinet-pc", "86box", "roms", "freedos"],
-    "ready_when": ["opt/watcom", "opt/86box", "opt/freedos", "opt/fujinet-pc"]
+    "parts": ["watcom", "fujinet-lib", "fujinet-sys", "fujinet-pc", "86box", "roms", "freedos"]
   },
   "program": {
     "formats": ["img"],
@@ -30,6 +29,7 @@
                  "note": "a 1.2 MB disk image in B:; with AUTORUN.BAT on it the program starts by itself" }
   },
   "commands": {
+    "check": "make check",
     "build": "make",
     "run":   "make run PROGRAM={file}",
     "shot":  "make shot PROGRAM={file} KEYS={keys}",

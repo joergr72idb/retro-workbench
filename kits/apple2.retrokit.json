@@ -22,8 +22,7 @@
   "setup": {
     "linux": "tools/setup-linux.sh",
     "macos": "tools/setup-macos.sh",
-    "parts": ["cc65", "fujinet-lib", "cadius", "prodos", "fngo"],
-    "ready_when": ["opt/cc65", "opt/cadius/cadius", "opt/prodos/PRODOS", "opt/fngo"]
+    "parts": ["cc65", "fujinet-lib", "cadius", "prodos", "fngo"]
   },
   "program": {
     "formats": ["po"],
@@ -32,6 +31,7 @@
                  "note": "a ProDOS boot disk: the first *.SYSTEM file starts by itself" }
   },
   "commands": {
+    "check": "make check",
     "build": "make",
     "run":   "make run PROGRAM={file}",
     "shot":  "make shot PROGRAM={file} FRAMES={frames} KEYS={keys}",

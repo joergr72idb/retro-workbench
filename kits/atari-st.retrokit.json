@@ -21,8 +21,7 @@
     "linux": "tools/setup-linux.sh",
     "macos": null,
     "parts": ["binutils", "sysroot", "gcc", "libcmini", "emutos", "sting (optional)"],
-    "system_tools": ["hatari"],
-    "ready_when": ["opt/cross", "opt/emutos"]
+    "system_tools": ["hatari"]
   },
   "program": {
     "formats": ["tos", "prg"],
@@ -31,6 +30,7 @@
                  "name_rule": "GEMDOS: 8.3 name, .TOS or .PRG" }
   },
   "commands": {
+    "check": "make check",
     "build": "make",
     "run":   "make run PROGRAM={file}",
     "shot":  "make shot PROGRAM={file} SECONDS={seconds} KEYS={keys}",

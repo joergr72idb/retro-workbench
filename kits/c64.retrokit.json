@@ -20,14 +20,14 @@
   "setup": {
     "linux": "tools/setup-linux.sh",
     "macos": "tools/setup-macos.sh",
-    "parts": ["cc65", "fujinet-lib", "fujinet-pc", "vice"],
-    "ready_when": ["opt/cc65", "opt/vice/bin/x64sc", "opt/fujinet-pc"]
+    "parts": ["cc65", "fujinet-lib", "fujinet-pc", "vice"]
   },
   "program": {
     "formats": ["prg", "d64"],
     "give_as": { "variable": "PROGRAM", "value": "{file}", "since": "2361821", "old_variable": "PRG" }
   },
   "commands": {
+    "check": "make check",
     "build": "make",
     "run":   "make run PROGRAM={file}",
     "shot":  "make shot PROGRAM={file} FRAMES={frames} KEYS={keys}",

@@ -21,8 +21,7 @@
     "linux": "tools/setup-linux.sh",
     "macos": "tools/setup-macos.sh",
     "parts": ["rasm", "idsk", "cpcse", "fujinet (optional)"],
-    "system_tools": ["sdcc"],
-    "ready_when": ["opt/rasm/rasm", "opt/idsk/iDSK", "opt/cpcse/cpcse"]
+    "system_tools": ["sdcc"]
   },
   "program": {
     "formats": ["bin", "bas"],
@@ -31,6 +30,7 @@
                  "name_rule": "AMSDOS: at most 8 characters, .BIN or .BAS" }
   },
   "commands": {
+    "check": "make check",
     "build": "make",
     "run":   "make run PROGRAM={file}",
     "shot":  "make shot PROGRAM={file} FRAMES={frames} KEYS={keys}",

@@ -20,8 +20,7 @@
   "setup": {
     "linux": "tools/setup-linux.sh",
     "macos": null,
-    "parts": ["xtc68", "c68", "vasm", "sqlux"],
-    "ready_when": ["opt/xtc68/bin/qcc", "opt/sqlux/sqlux", "opt/vasm/vasmm68k_mot"]
+    "parts": ["xtc68", "c68", "vasm", "sqlux"]
   },
   "program": {
     "formats": ["qdos executable (no extension)", "rom (16K, ROM= for the ROM port)"],
@@ -29,6 +28,7 @@
                  "kit_does": "the program's folder becomes WIN1_; run and shot start it with EXEC_W win1_name; mcp's start_program runs it" }
   },
   "commands": {
+    "check": "make check",
     "build": "make",
     "run":   "make run PROGRAM={file}",
     "shot":  "make shot PROGRAM={file} FRAMES={frames} KEYS={keys}",

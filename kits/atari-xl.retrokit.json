@@ -22,14 +22,14 @@
   "setup": {
     "linux": "tools/setup-linux.sh",
     "macos": "tools/setup-macos.sh",
-    "parts": ["cc65", "fujinet-lib", "atari800", "fastbasic", "fujinet-pc"],
-    "ready_when": ["opt/cc65", "opt/atari800", "opt/fujinet-pc"]
+    "parts": ["cc65", "fujinet-lib", "atari800", "fastbasic", "fujinet-pc"]
   },
   "program": {
     "formats": ["xex"],
     "give_as": { "variable": "PROGRAM", "value": "{file}", "since": "2dcc5bd", "old_variable": "XEX" }
   },
   "commands": {
+    "check": "make check",
     "build": "make",
     "run":   "make run PROGRAM={file}",
     "shot":  "make shot PROGRAM={file} FRAMES={frames} KEYS={keys}",

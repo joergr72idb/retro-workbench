@@ -17,9 +17,9 @@ Every path in a file is relative to the kit folder.
 | `languages` | language id + the tool that builds it |
 | `network` | hardware on the real machine, what emulates it, where the network library is |
 | `emulator`, `roms` | emulator, and ROMs the user brings (with a fallback, if there is one) |
-| `setup` | setup scripts, parts that can be rebuilt one by one, files that show the kit is ready |
+| `setup` | setup scripts, parts that can be rebuilt one by one |
 | `program` | output formats, and **how a project hands its program to the kit** (`give_as`) |
-| `commands` | the make calls; `{file}`, `{frames}`, `{keys}` are filled in by the extension |
+| `commands` | the make calls, `check` first (is the kit ready?); `{file}`, `{frames}`, `{keys}` are filled in by the extension |
 | `shot` | result files, frame rate, what `FRAMES` counts, key script commands, extra needs, clean-up |
 | `mcp` | the MCP server: name, transport (stdio or http), how it starts |
 | `ports` | make variables for ports, with defaults, so the extension can spot clashes |
@@ -60,10 +60,11 @@ decide before the format is fixed:
 5. **MCP servers differ in transport.** Atari, C64 and Apple II: own Python servers over
    stdio, after `make mcp`. CPC: the emulator's own server over HTTP on port 6129. The extension must support
    both.
-6. **There is no setup check target.** CONCEPT.md's draft used `make check`; no kit has it. The
-   drafts use `setup.ready_when` (files that exist once the setup ran) for now. A real
-   `make check` in every kit would be better: it could also report missing ROMs or system tools
-   (`ffmpeg` for the Atari shot, `sdcc` for the CPC).
+6. ~~**There is no setup check target.**~~ **Solved 2026-12-17:** all eight kits have `make check`
+   (Atari XL 9150afd, C64 19ccd34, CPC 08523d1, Apple II 3f8aff2, Atari ST c9c1898, PC 0d0cda7,
+   QL 09f6faa, ZX Spectrum f5db122). It lists every tool, ROM and system program as `ok`, `MISSING`
+   (with the command that fixes it) or `optional`, and fails when something required is missing.
+   The drafts call it as `commands.check`; `setup.ready_when` is gone.
 7. **Clean-up after a shot differs.** C64 and CPC need a `make stop` afterwards (FujiNet-PC or the
    test web server keep running); the Atari kit stops its FujiNet-PC itself; the Apple II shot runs its FujiNet inside the shot
    program and needs nothing afterwards (`commands.stop` is `null`).
@@ -80,4 +81,4 @@ decide before the format is fixed:
 12. **Network:** the QL kit has none yet (`network.hardware` is `none yet`): an extension must not
     offer network features for it.
 
-Points 2 and 6 are small Makefile changes in the kits as well, like point 1 was.
+Point 2 (a common time unit) is the next candidate for a small change in the kits, like points 1 and 6 were.

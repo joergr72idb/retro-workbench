@@ -18,8 +18,7 @@
   "setup": {
     "linux": "tools/setup-linux.sh",
     "macos": null,
-    "parts": [], "parts_note": "no part names: delete a folder of opt/ and run the setup again",
-    "ready_when": ["opt/z88dk", "opt/fuse", "opt/fuse-null", "opt/spectranet"]
+    "parts": [], "parts_note": "no part names: delete a folder of opt/ and run the setup again"
   },
   "program": {
     "formats": ["tap"],
@@ -27,6 +26,7 @@
                  "note": "the tape loads by itself" }
   },
   "commands": {
+    "check": "make check",
     "build": "make",
     "run":   "make run PROGRAM={file}",
     "shot":  "make shot PROGRAM={file} FRAMES={frames} KEYS={keys}",
