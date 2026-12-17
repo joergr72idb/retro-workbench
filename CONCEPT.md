@@ -1,6 +1,6 @@
 # Retro Workbench: one editor, many machines
 
-*Concept, draft 1, 2026-12-17. Working title. Nothing has been built yet; this is for discussion.*
+*Concept, draft 1, 2026-12-17. Nothing has been built yet; this is for discussion.*
 
 ## 1. The idea
 
@@ -163,7 +163,7 @@ This header is worth more than the extension itself: it makes ports predictable,
 - Licence for the extension: GPL-3 like the kits?
 
 **Name and home**
-- Name (Retro Workbench is a working title), one repository or one per part, public or private
+- One repository or one per part, public or private
   at first.
 
 ## 7. A first step (MVP)

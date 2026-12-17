@@ -4,5 +4,3 @@ Idea for a Visual Studio Code extension: one place to write software for retro c
 for many machines from one source, and add new machines by importing their development kits.
 
 Status: **concept only**, nothing built. Read [CONCEPT.md](CONCEPT.md).
-
-"Retro Workbench" is a working title.
