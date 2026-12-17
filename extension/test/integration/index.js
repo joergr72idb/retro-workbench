@@ -16,7 +16,19 @@ async function run() {
   const ext = vscode.extensions.getExtension('joergr72idb.retro-workbench');
   let api;
   await step('activate', async () => { api = await ext.activate(); await api.ready; });
-  if (api && process.env.RWB_PROJECT_MODE) {
+  if (api && process.env.RWB_SCREENSHOT_MODE) {
+    // for tools/itest.sh RWB_SCREENSHOT=file: the view, the project file and the shots panel, then
+    // the script captures the window and lets us go
+    await step('screenshot', async () => {
+      await vscode.commands.executeCommand('workbench.view.extension.retroWorkbench');
+      await vscode.commands.executeCommand('retroWorkbench.showShots');
+      await new Promise((r) => setTimeout(r, 4000));      // let the panel load its images
+      fs.writeFileSync(process.env.RWB_READY_FILE, 'ready\n');
+      for (let i = 0; i < 120 && !fs.existsSync(process.env.RWB_DONE_FILE); i++) await new Promise((r) => setTimeout(r, 500));
+      assert.ok(fs.existsSync(process.env.RWB_DONE_FILE), 'no capture within 60 s');
+      return `${api.state.shots.size} shots in the panel`;
+    });
+  } else if (api && process.env.RWB_PROJECT_MODE) {
     const s = api.state;
     await step('project read, every target has a ready kit', async () => {
       assert.ok(s.project, 'project file read');

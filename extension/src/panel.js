@@ -15,7 +15,7 @@ function html(shots, { cspSource = '', imageUri = (p) => p, title = 'Shots' } = 
     const img = s.image ? `<img src="${esc(s.image)}" alt="${esc(s.name)} screen">`
       : s.png ? `<img src="${esc(imageUri(s.png))}" alt="${esc(s.name)} screen">`
       : `<div class="noimg">${s.state === 'running' ? 'running...' : 'no screenshot'}</div>`;
-    const txt = s.txt != null && s.txt !== '' ? `<pre>${esc(s.txt)}</pre>` : '';
+    const txt = s.txt != null && s.txt !== '' ? `<details><summary>text screen</summary><pre>${esc(s.txt)}</pre></details>` : '';
     const when = s.when ? `<span class="when">${esc(s.when)}</span>` : '';
     const detail = s.detail ? `<div class="detail">${esc(s.detail)}</div>` : '';
     return `<section class="card ${esc(s.state)}" data-machine="${esc(s.machine)}">
@@ -37,8 +37,9 @@ function html(shots, { cspSource = '', imageUri = (p) => p, title = 'Shots' } = 
   .state { font-weight: normal; font-size: .85em; padding: 0 5px; border-radius: 3px; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }
   .failed .state { background: var(--vscode-errorForeground, #c33); color: #fff; }
   .when { font-weight: normal; font-size: .8em; opacity: .7; }
-  img { width: 100%; image-rendering: pixelated; background: #000; display: block; }
+  img { width: 100%; aspect-ratio: 4 / 3; object-fit: fill; image-rendering: pixelated; background: #000; display: block; }  /* every one of these machines was seen on a 4:3 monitor */
   .noimg { aspect-ratio: 4 / 3; display: grid; place-items: center; background: #0003; opacity: .7; }
+  details { margin-top: 6px; } summary { cursor: pointer; font-size: .85em; opacity: .8; }
   pre { font-family: var(--vscode-editor-font-family, monospace); font-size: 11px; line-height: 1.25; background: #0002; padding: 6px; overflow-x: auto; margin: 6px 0 0; }
   .detail { white-space: pre-wrap; font-size: .85em; opacity: .85; margin-top: 6px; }
   .empty { opacity: .7; }

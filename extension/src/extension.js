@@ -76,6 +76,8 @@ class Tree {
       if (others.length) groups.push({ kind: 'group', id: 'kits', label: state.project ? 'Other kits' : 'Kits', items: others.map((k) => machineNode(k.desc.machine)) });
       const problems = problemNodes();
       if (problems.length) groups.push({ kind: 'group', id: 'problems', label: 'Problems', items: problems });
+      if (state.found.shadowed.length) groups.push({ kind: 'group', id: 'unused', label: 'Unused kit copies', collapsed: true,
+        items: state.found.shadowed.map((k) => ({ kind: 'detail', label: path.basename(k.dir), description: `${k.desc.machine} comes from ${kitOf(k.desc.machine).dir}`, tooltip: `${k.dir}\nnot used: the first kit found for ${k.desc.machine} wins (${kitOf(k.desc.machine).dir})`, icon: 'copy', file: path.join(k.dir, 'retrokit.json') })) });
       if (!state.project && !state.found.kits.length) return [];
       return groups;
     }
@@ -86,7 +88,7 @@ class Tree {
 
   getTreeItem(node) {
     if (node.kind === 'group') {
-      const it = new vscode.TreeItem(node.label, vscode.TreeItemCollapsibleState.Expanded);
+      const it = new vscode.TreeItem(node.label, node.collapsed ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.Expanded);
       it.id = `group:${node.id}`;
       it.contextValue = `group-${node.id}`;
       if (node.id === 'targets') it.iconPath = new vscode.ThemeIcon('project');
@@ -150,8 +152,6 @@ function problemNodes() {
   const nodes = [];
   for (const k of state.found.broken)
     nodes.push({ kind: 'detail', label: path.basename(k.dir), description: k.problems.join('; '), icon: 'error', file: path.join(k.dir, 'retrokit.json') });
-  for (const k of state.found.shadowed)
-    nodes.push({ kind: 'detail', label: path.basename(k.dir), description: `not used: ${k.desc.machine} comes from ${kitOf(k.desc.machine).dir}`, icon: 'info' });
   if (state.project) {
     for (const p of state.project.problems)
       nodes.push({ kind: 'detail', label: project.FILE, description: p, icon: 'error', file: state.project.file });
@@ -305,6 +305,26 @@ async function shotAll() {
 }
 
 // ---- the panel ----------------------------------------------------------------------------
+/** The shots of earlier runs from .retroworkbench/shots/, so the panel has them after a restart. */
+function loadSavedShots() {
+  const dir = path.join(shotStore(), 'shots');
+  for (const machine of fs.readdirSync(dir)) {
+    if (state.shots.has(machine)) continue;
+    const d = path.join(dir, machine), png = path.join(d, 'shot.png'), txt = path.join(d, 'shot.txt');
+    let cmd = '';
+    try { cmd = fs.readFileSync(path.join(d, 'command.txt'), 'utf8'); } catch { continue; }
+    const ok = /\nexit 0\n/.test(cmd);
+    const when = fs.statSync(path.join(d, 'command.txt')).mtime;
+    state.shots.set(machine, {
+      machine, name: kitOf(machine)?.desc.name || machine, state: ok ? 'ok' : 'failed',
+      when: `${when.toLocaleDateString()} ${when.toLocaleTimeString()}`,
+      png: ok && fs.existsSync(png) ? png : null,
+      txt: ok && fs.existsSync(txt) ? fs.readFileSync(txt, 'utf8') : null,
+      detail: ok ? 'from an earlier run' : 'failed in an earlier run',
+    });
+  }
+}
+
 function showPanel() {
   if (shotPanel) { shotPanel.reveal(undefined, true); updatePanel(); return; }
   shotPanel = vscode.window.createWebviewPanel('retroWorkbench.shots', 'Retro Workbench: shots',
@@ -482,7 +502,7 @@ function activate(context) {
     vscode.workspace.onDidChangeWorkspaceFolders(() => refresh()),
     vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration('retroWorkbench')) refresh(); }));
 
-  const ready = refresh();
+  const ready = refresh().then(() => { try { loadSavedShots(); updatePanel(); } catch (e) { out.appendLine(`saved shots: ${e.message}`); } });
   // for the integration test and for other extensions
   return { ready, refresh, state, build, shot, shotAll, mcpConnect, kitOf, targetOf, shotStore };
 }

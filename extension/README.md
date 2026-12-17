@@ -7,6 +7,21 @@ the extension reads each kit's `retrokit.json` and calls them. See [../CONCEPT.m
 
 Plain JavaScript, no dependencies, no build step.
 
+![Quest of the Four: eight machines in the shots panel](docs/quest-of-the-four.png)
+
+*Quest of the Four: all eight clients built, shot and in the game against a local server - the
+Machines view on the left, the shots panel on the right.*
+
+![Retro Game Battle: four machines at the game menu](docs/retro-game-battle.png)
+
+*Retro Game Battle: the four C clients through the menu (server, PIN, game 1) to "waiting for
+opponent", the other installed kits below.*
+
+The screenshots are taken by `RWB_PROJECT=<project> RWB_SCREENSHOT=<file.png> tools/itest.sh`
+(VS Code as an X11 window through Xwayland, captured with ImageMagick's `import`). The panel
+shows the last shots of a project after a restart, and every screen at 4:3, as the machines'
+monitors did.
+
 ## Try it
 
 ```sh

@@ -40,7 +40,27 @@ cat > "$W/project/retroworkbench.json" <<JSON
 JSON
 printf '{ "retroWorkbench.kitFolders": ["%s"], "retroWorkbench.searchNearProject": false }\n' "$FAMILY" > "$W/project/.vscode/settings.json"
 fi
-RWB_PROJECT_MODE=${RWB_PROJECT:+1} RESULT_FILE="$W/result.json" "$CODE" --wait --new-window --disable-workspace-trust --skip-welcome --skip-release-notes \
+# RWB_SCREENSHOT=file.png (with RWB_PROJECT): VS Code as an X11 window (Xwayland), the Retro
+# Workbench view + project file + shots panel, captured with ImageMagick's import
+SHOTARGS=
+if [ -n "$RWB_SCREENSHOT" ]; then
+    [ -n "$RWB_PROJECT" ] || { echo "itest: RWB_SCREENSHOT needs RWB_PROJECT" >&2; exit 2; }
+    command -v import >/dev/null && command -v xwininfo >/dev/null || { echo "itest: needs ImageMagick (import) and xwininfo" >&2; exit 2; }
+    SHOTARGS=--ozone-platform=x11
+    rm -f "$W/ready" "$W/done"
+    mkdir -p "$W/user/User"
+    cat > "$W/user/User/settings.json" <<JSON
+{ "window.newWindowDimensions": "maximized", "workbench.startupEditor": "none",
+  "workbench.secondarySideBar.defaultVisibility": "hidden", "chat.disableAIFeatures": true,
+  "workbench.tips.enabled": false, "window.commandCenter": false, "workbench.colorTheme": "Default Dark Modern" }
+JSON
+    (   for i in $(seq 1 600); do [ -f "$W/ready" ] && break; sleep 1; done
+        id=$(xwininfo -root -tree | grep -i 'Extension Development Host' | grep -v '"Extension Development Host"' | head -1 | awk '{print $1}')
+        [ -n "$id" ] && import -window "$id" "$RWB_SCREENSHOT" && echo "screenshot: $RWB_SCREENSHOT"
+        touch "$W/done" ) &
+fi
+RWB_SCREENSHOT_MODE=${RWB_SCREENSHOT:+1} RWB_READY_FILE="$W/ready" RWB_DONE_FILE="$W/done" \
+RWB_PROJECT_MODE=${RWB_PROJECT:+1} RESULT_FILE="$W/result.json" "$CODE" $SHOTARGS --wait --new-window --disable-workspace-trust --skip-welcome --skip-release-notes \
   --user-data-dir "$W/user" --extensions-dir "$W/extensions" \
   --extensionDevelopmentPath="$EXT" --extensionTestsPath="$EXT/test/integration/index.js" "$PROJECT" \
   > "$W/vscode.log" 2>&1 || true
