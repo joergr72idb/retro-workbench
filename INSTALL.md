@@ -54,6 +54,9 @@ To try it without installing anything: `code --extensionDevelopmentPath=$PWD/ret
 
 ## 4. Use it
 
+The first time you open a project, the **Get Started** page opens: four steps from the kits to the
+first shot (again later: **Retro Workbench: Welcome**).
+
 1. Open a project folder in VS Code (e.g. `quest-of-the-four`), click the **Retro Workbench** icon in
    the activity bar: the **Machines** view lists the project's machines with their kit status.
 2. Per machine: **Build**, **Run** (emulator window), **Shot** (headless run, screenshot + text

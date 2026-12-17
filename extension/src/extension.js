@@ -495,6 +495,13 @@ function activate(context) {
     if (fs.existsSync(readme)) vscode.commands.executeCommand('markdown.showPreview', vscode.Uri.file(readme));
   }));
   reg('retroWorkbench.initProject', guard(initProject));
+  reg('retroWorkbench.welcome', () => openWelcome());
+  // The Get Started page once, on the first start after installing (VS Code itself may already
+  // have opened it on install: workbench.welcomePage.walkthroughs.openOnInstall). Not in tests.
+  if (!context.globalState.get('welcomeShown') && context.extensionMode !== vscode.ExtensionMode.Test) {
+    context.globalState.update('welcomeShown', true);
+    openWelcome();
+  }
 
   const watcher = vscode.workspace.createFileSystemWatcher(`**/${project.FILE}`);
   watcher.onDidChange(() => refresh()); watcher.onDidCreate(() => refresh()); watcher.onDidDelete(() => refresh());
@@ -505,6 +512,12 @@ function activate(context) {
   const ready = refresh().then(() => { try { loadSavedShots(); updatePanel(); } catch (e) { out.appendLine(`saved shots: ${e.message}`); } });
   // for the integration test and for other extensions
   return { ready, refresh, state, build, shot, shotAll, mcpConnect, kitOf, targetOf, shotStore };
+}
+
+// the walkthrough of package.json (contributes.walkthroughs), as VS Code's Help > Welcome shows it
+function openWelcome() {
+  return vscode.commands.executeCommand('workbench.action.openWalkthrough',
+    `${ctx.extension.id}#welcome`, false);
 }
 
 function deactivate() {

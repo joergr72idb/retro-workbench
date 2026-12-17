@@ -5,6 +5,8 @@
   "version": "0.1.0",
   "publisher": "joergr72idb",
   "license": "GPL-3.0-or-later",
+  "icon": "media/icon.png",
+  "galleryBanner": { "color": "#1e1e1e", "theme": "dark" },
   "engines": { "vscode": "^1.90.0" },
   "categories": ["Other", "Debuggers"],
   "keywords": ["retro", "atari", "c64", "cpc", "apple ii", "fujinet", "emulator", "mcp"],
@@ -39,7 +41,41 @@
       { "command": "retroWorkbench.mcpDisconnect", "title": "Disconnect MCP", "category": "Retro Workbench", "icon": "$(debug-disconnect)" },
       { "command": "retroWorkbench.stop", "title": "Stop (make stop)", "category": "Retro Workbench", "icon": "$(debug-stop)" },
       { "command": "retroWorkbench.initProject", "title": "Create a project file (retroworkbench.json)", "category": "Retro Workbench", "icon": "$(new-file)" },
-      { "command": "retroWorkbench.openKit", "title": "Open the kit's README", "category": "Retro Workbench", "icon": "$(book)" }
+      { "command": "retroWorkbench.openKit", "title": "Open the kit's README", "category": "Retro Workbench", "icon": "$(book)" },
+      { "command": "retroWorkbench.welcome", "title": "Welcome (Get Started)", "category": "Retro Workbench", "icon": "$(rocket)" }
+    ],
+    "walkthroughs": [
+      {
+        "id": "welcome",
+        "title": "Retro Workbench: Prompt & Solder",
+        "description": "Write software for vintage computers - build, run and screenshot it on eight machines from one project.",
+        "steps": [
+          {
+            "id": "hello", "title": "Welcome to the workbench",
+            "description": "One place to write software for retro computers: Atari XL, C64, Apple II, Amstrad/Schneider CPC, Atari ST, IBM PC, Sinclair QL and ZX Spectrum. The development kits do the work - compilers, emulators, screenshots - and the workbench drives them.\n[Open the Machines view](command:workbench.view.extension.retroWorkbench)",
+            "media": { "image": "media/logo.png", "altText": "The Prompt & Solder badge: a robot with a screwdriver and a circuit board - vintage computing and networking" },
+            "completionEvents": ["onView:retroWorkbench.machines"]
+          },
+          {
+            "id": "kits", "title": "Set up your kits",
+            "description": "A kit is a folder with a retrokit.json, next to your project. Set each one up once with its tools/setup-linux.sh (or setup-macos.sh); make check says ready. The Machines view shows every kit with its state.\n[Find kits and check them](command:retroWorkbench.refresh)\n[Kit folders setting](command:workbench.action.openSettings?%22retroWorkbench.kitFolders%22)",
+            "media": { "image": "media/logo.png", "altText": "The Prompt & Solder badge" },
+            "completionEvents": ["onCommand:retroWorkbench.refresh"]
+          },
+          {
+            "id": "project", "title": "Open or start a project",
+            "description": "A project lists its machines in retroworkbench.json: where each one builds and which file it makes. Open a project folder, or create the file for the machines you pick.\n[Open a folder](command:workbench.action.files.openFolder)\n[Create a project file](command:retroWorkbench.initProject)",
+            "media": { "image": "media/logo.png", "altText": "The Prompt & Solder badge" },
+            "completionEvents": ["onCommand:retroWorkbench.initProject"]
+          },
+          {
+            "id": "shots", "title": "Build and shot every machine",
+            "description": "One button builds the program for every machine, runs each one headless and shows all screens side by side - screenshot and text screen.\n[Build and shot all](command:retroWorkbench.shotAll)",
+            "media": { "image": "media/walkthrough-shots.jpg", "altText": "Quest of the Four in VS Code: eight machines built and shot" },
+            "completionEvents": ["onCommand:retroWorkbench.shotAll"]
+          }
+        ]
+      }
     ],
     "menus": {
       "view/title": [

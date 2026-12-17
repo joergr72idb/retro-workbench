@@ -22,7 +22,7 @@ FOLDERS = ["src", "media"]
 STAMP = (2026, 1, 1, 0, 0, 0)            # every entry's time: same sources -> same .vsix
 
 TYPES = {".json": "application/json", ".js": "application/javascript", ".md": "text/markdown",
-         ".svg": "image/svg+xml", ".png": "image/png", ".txt": "text/plain",
+         ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".txt": "text/plain",
          ".vsixmanifest": "text/xml"}
 
 

@@ -1,5 +1,7 @@
 # Retro Workbench - the VS Code extension (MVP)
 
+<p align="center"><img src="media/logo.png" width="256" alt="Prompt &amp; Solder: vintage computing and networking"></p>
+
 One dashboard for the retro development kits: it finds the kits, checks them, builds and
 screenshots a program on several machines, and connects to a running emulator through the kit's
 MCP server. The kits do all the work (`make check`, `make`, `make run`, `make shot`, `make mcp`);
@@ -28,7 +30,11 @@ monitors did.
 code --extensionDevelopmentPath=$PWD /path/to/your/project
 ```
 
-The **Retro Workbench** icon in the activity bar opens the **Machines** view:
+On its first start the extension opens its **Get Started** page (a VS Code walkthrough: the
+Prompt & Solder badge and four steps - kits, project, build and shot); later through
+**Retro Workbench: Welcome** in the command palette, or Help > Welcome.
+
+The **Retro Workbench** icon in the activity bar (the robot of the badge) opens the **Machines** view:
 
 - **Kits** are found next to the opened folder (its parent folder), in its `devkits/` folder, and
   in the folders of the setting `retroWorkbench.kitFolders`. The first kit for a machine wins;
