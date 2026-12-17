@@ -29,12 +29,13 @@
     "check": "make check",
     "build": "make",
     "run":   "make run PROGRAM={file}",
-    "shot":  "make shot PROGRAM={file} FRAMES={frames} KEYS={keys}",
+    "shot":  "make shot PROGRAM={file} SHOT_MS={ms} KEYS={keys}",
     "mcp":   "make mcp PROGRAM={file}",
     "stop":  null
   },
   "shot": {
     "outputs": ["build/shot.png", "build/shot.scr", "build/shot.txt"],
+    "shot_ms": { "variable": "SHOT_MS", "since": "6276f0c", "becomes": "FRAMES = ms x 50 / 1000" },
     "fps": 50,
     "frames_mean": "emulated frames AFTER the tape has loaded (default 400), then KEYS",
     "keys": ["wait N", "type TEXT", "enter", "key K+K", "down K", "up K", "shot F", "nmi", "reset"],

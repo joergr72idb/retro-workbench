@@ -31,12 +31,13 @@
     "check": "make check",
     "build": "make",
     "run":   "make run PROGRAM={file}",
-    "shot":  "make shot PROGRAM={file} FRAMES={frames} KEYS={keys}",
+    "shot":  "make shot PROGRAM={file} SHOT_MS={ms} KEYS={keys}",
     "mcp":   "make mcp PROGRAM={file}",
     "stop":  null
   },
   "shot": {
     "outputs": ["build/shot.png", "build/shot-NAME.png (shot NAME in KEYS)", "build/shot.peek (PEEK=addr:len)"],
+    "shot_ms": { "variable": "SHOT_MS", "since": "bdd6f4d", "becomes": "FRAMES = ms x 50 / 1000" },
     "fps": 50,
     "frames_mean": "emulated frames from power-on (default 500); the QL boots in about 100",
     "keys": ["wait N", "type TEXT", "key NAME (CTRL+x ALT+x SHIFT+x)", "shot NAME"],

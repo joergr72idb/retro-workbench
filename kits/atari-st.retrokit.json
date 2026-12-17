@@ -33,12 +33,13 @@
     "check": "make check",
     "build": "make",
     "run":   "make run PROGRAM={file}",
-    "shot":  "make shot PROGRAM={file} SECONDS={seconds} KEYS={keys}",
+    "shot":  "make shot PROGRAM={file} SHOT_MS={ms} KEYS={keys}",
     "mcp":   "make mcp PROGRAM={file}",
     "stop":  null
   },
   "shot": {
     "outputs": ["build/shot.png"],
+    "shot_ms": { "variable": "SHOT_MS", "since": "994bd61", "becomes": "SECONDS = ms / 1000, rounded up" },
     "fps": 50,
     "frames_mean": "no frames: SECONDS of wall clock (default 8); EmuTOS boots in about 5 s",
     "keys": ["CHAR", "SCANCODE (57 space, 28 Return, 01 Esc)"],

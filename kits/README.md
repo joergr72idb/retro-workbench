@@ -19,7 +19,7 @@ Every path in a file is relative to the kit folder.
 | `emulator`, `roms` | emulator, and ROMs the user brings (with a fallback, if there is one) |
 | `setup` | setup scripts, parts that can be rebuilt one by one |
 | `program` | output formats, and **how a project hands its program to the kit** (`give_as`) |
-| `commands` | the make calls, `check` first (is the kit ready?); `{file}`, `{frames}`, `{keys}` are filled in by the extension |
+| `commands` | the make calls, `check` first (is the kit ready?); `{file}`, `{ms}`, `{keys}` are filled in by the extension |
 | `shot` | result files, frame rate, what `FRAMES` counts, key script commands, extra needs, clean-up |
 | `mcp` | the MCP server: name, transport (stdio or http), how it starts |
 | `ports` | make variables for ports, with defaults, so the extension can spot clashes |
@@ -37,7 +37,11 @@ decide before the format is fixed:
    and Atari ST kits now copy the file themselves; the QL kit maps its folder and starts it. The old variables still work. `give_as` keeps the
    CPC and Atari ST name rules (8 characters, `.BIN`/`.BAS` or `.TOS`/`.PRG`), which the extension can check before calling
    make.
-2. **`FRAMES` means different things - or does not exist.** Atari: the whole run (atari800 stops at the end of the key
+2. **`FRAMES` means different things - or does not exist.** **Partly solved 2026-12-17:** all eight
+   kits take `SHOT_MS=ms`, how long `make shot` runs in milliseconds (Atari XL 6a10503, C64 037c309,
+   CPC ce72fcb, Apple II c986ee1, Atari ST 994bd61, PC 46d3f6a, QL bdd6f4d, ZX Spectrum 6276f0c);
+   each kit converts it (`shot.shot_ms.becomes`). Still different: the starting point (below), and
+   `wait N` inside `KEYS`. Before: Atari: the whole run (atari800 stops at the end of the key
    script). C64: wall clock from the start. CPC: real time, counted from `CMD`. Apple II: emulated frames from
    power-on, and at **60** frames per second (the others: 50, PAL). QL: emulated frames from power-on.
    ZX Spectrum: emulated frames *after the tape has loaded*. Atari ST: no frames at all, `SECONDS`
@@ -81,4 +85,5 @@ decide before the format is fixed:
 12. **Network:** the QL kit has none yet (`network.hardware` is `none yet`): an extension must not
     offer network features for it.
 
-Point 2 (a common time unit) is the next candidate for a small change in the kits, like points 1 and 6 were.
+Point 2 is solved for the run length; a common starting point and milliseconds inside `KEYS` would
+need changes in the kits' key tools (the QL's inside sQLux), so they stay open.

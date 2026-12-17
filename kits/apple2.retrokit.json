@@ -34,12 +34,13 @@
     "check": "make check",
     "build": "make",
     "run":   "make run PROGRAM={file}",
-    "shot":  "make shot PROGRAM={file} FRAMES={frames} KEYS={keys}",
+    "shot":  "make shot PROGRAM={file} SHOT_MS={ms} KEYS={keys}",
     "mcp":   "make mcp PROGRAM={file}",
     "stop":  null
   },
   "shot": {
     "outputs": ["build/shot.png", "build/shot.txt", "build/shot.wav", "build/shot.fujinet.log"],
+    "shot_ms": { "variable": "SHOT_MS", "since": "c986ee1", "becomes": "FRAMES = ms x 60 / 1000" },
     "fps": 60,
     "frames_mean": "emulated frames from power-on (the emulator runs at real speed)",
     "keys": ["wait N", "type TEXT", "key NAME [N]", "joy DIR [N]", "button B [N]"],

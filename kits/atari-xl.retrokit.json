@@ -32,12 +32,13 @@
     "check": "make check",
     "build": "make",
     "run":   "make run PROGRAM={file}",
-    "shot":  "make shot PROGRAM={file} FRAMES={frames} KEYS={keys}",
+    "shot":  "make shot PROGRAM={file} SHOT_MS={ms} KEYS={keys}",
     "mcp":   "make mcp PROGRAM={file}",
     "stop":  "make stop"
   },
   "shot": {
     "outputs": ["build/shot.png", "build/shot.avi"],
+    "shot_ms": { "variable": "SHOT_MS", "since": "6a10503", "becomes": "FRAMES = ms x 50 / 1000" },
     "fps": 50,
     "frames_mean": "whole run: atari800 quits at the end of the key script",
     "keys": ["wait N", "type TEXT", "key NAME [N]", "joy DIR [N]", "joy1 DIR [N]"],

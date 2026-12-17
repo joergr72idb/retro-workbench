@@ -30,12 +30,13 @@
     "check": "make check",
     "build": "make",
     "run":   "make run PROGRAM={file}",
-    "shot":  "make shot PROGRAM={file} FRAMES={frames} KEYS={keys}",
+    "shot":  "make shot PROGRAM={file} SHOT_MS={ms} KEYS={keys}",
     "mcp":   "make mcp PROGRAM={file}",
     "stop":  "make stop"
   },
   "shot": {
     "outputs": ["build/shot.png", "build/shot.txt", "build/shot.wav"],
+    "shot_ms": { "variable": "SHOT_MS", "since": "037c309", "becomes": "FRAMES = ms x 50 / 1000" },
     "fps": 50,
     "frames_mean": "wall clock from the start (VICE runs at real speed)",
     "keys": ["wait N", "type TEXT", "key NAME", "press NAME[+NAME] [N]", "joy DIR [N]", "joy1 DIR [N]"],
