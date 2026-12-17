@@ -57,6 +57,9 @@ Without a project file, Build/Shot/Run ask for the program file once per machine
 installer format, made with Python alone (no Node, npm or `vsce`). It holds what runs:
 `package.json`, this README, `LICENSE`, `src/` and `media/`; no tests, no tools. Same sources give
 the same bytes (fixed file order and timestamps).
+The packed README is this one for VS Code's extension page, which loads images from https only:
+local images are left out (the logo is the page's icon), links outside the package point to the
+GitHub repository.
 
 ```sh
 python3 -I tools/package.py

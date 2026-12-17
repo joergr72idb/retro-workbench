@@ -44,6 +44,12 @@ function projectRoot() {
 }
 
 async function refresh() {
+  if (!vscode.workspace.isTrusted) {          // Restricted Mode: no make check, an empty view (its
+    state.found = { kits: [], shadowed: [], broken: [] };   // welcome text says why)
+    state.project = null; state.targets = []; state.otherKits = [];
+    tree.changed();
+    return;
+  }
   state.found = kits.findKits(searchDirs());
   const root = projectRoot();
   state.project = root ? project.readProject(root) : null;
@@ -438,8 +444,18 @@ async function initProject() {
 }
 
 // ---- activation ---------------------------------------------------------------------------
+// Every command but Welcome runs through guard: none of them runs in Restricted Mode (they call
+// the kits' make commands), they say why instead.
+async function untrusted() {
+  const pick = await vscode.window.showWarningMessage(
+    'Retro Workbench is switched off in Restricted Mode: it runs the kits\' make commands, and this folder is not trusted.',
+    'Trust this folder');
+  if (pick) vscode.commands.executeCommand('workbench.trust.manage');
+}
+
 function guard(fn) {
   return async (...a) => {
+    if (!vscode.workspace.isTrusted) return untrusted();
     try { return await fn(...a); } catch (e) {
       out.appendLine(`error: ${e.stack || e.message}`);
       vscode.window.showErrorMessage(`Retro Workbench: ${e.message}`);
@@ -509,7 +525,10 @@ function activate(context) {
     vscode.workspace.onDidChangeWorkspaceFolders(() => refresh()),
     vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration('retroWorkbench')) refresh(); }));
 
-  const ready = refresh().then(() => { try { loadSavedShots(); updatePanel(); } catch (e) { out.appendLine(`saved shots: ${e.message}`); } });
+  const start = () => refresh().then(() => { try { loadSavedShots(); updatePanel(); } catch (e) { out.appendLine(`saved shots: ${e.message}`); } });
+  // in Restricted Mode refresh() finds nothing; trusting the folder starts the workbench, no reload
+  context.subscriptions.push(vscode.workspace.onDidGrantWorkspaceTrust(() => start()));
+  const ready = start();
   // for the integration test and for other extensions
   return { ready, refresh, state, build, shot, shotAll, mcpConnect, kitOf, targetOf, shotStore };
 }

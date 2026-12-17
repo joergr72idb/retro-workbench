@@ -11,6 +11,7 @@ order and timestamps, so the same sources give the same bytes.
 """
 import json
 import os
+import re
 import sys
 import zipfile
 from xml.sax.saxutils import escape
@@ -24,6 +25,60 @@ STAMP = (2026, 1, 1, 0, 0, 0)            # every entry's time: same sources -> s
 TYPES = {".json": "application/json", ".js": "application/javascript", ".md": "text/markdown",
          ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".txt": "text/plain",
          ".vsixmanifest": "text/xml"}
+
+
+def readme(p, names):
+    """The README as VS Code's extension page shows it. That page loads images from https only -
+    neither relative paths nor data: URIs (tested with VS Code 1.148, .vsix install) - so local
+    images are left out (one on its own line with its caption paragraph); the logo is the page's
+    icon anyway. Links outside the package point to the repository (package.json "repository"),
+    or lose their link without one."""
+    repo = (p.get("repository") or {}).get("url", "").removesuffix(".git")
+    packed = set(n.replace(os.sep, "/") for n in names)
+
+    def inside(src):
+        rel = os.path.relpath(os.path.normpath(os.path.join(EXT, src)), EXT).replace(os.sep, "/")
+        return rel if rel in packed else None
+
+    def repo_url(target):
+        path, _, frag = target.partition("#")
+        rel = os.path.relpath(os.path.normpath(os.path.join(EXT, path)), os.path.join(EXT, "..")).replace(os.sep, "/")
+        return "%s/blob/HEAD/%s%s" % (repo, rel, "#" + frag if frag else "") if repo else None
+
+    local = lambda u: not re.match(r"[a-z][a-z0-9+.-]*:|#", u)
+    out, lines, i = [], open(os.path.join(EXT, "README.md"), encoding="utf-8").read().split("\n"), 0
+    while i < len(lines):
+        line = lines[i]
+        m = re.fullmatch(r"\s*!\[[^\]]*\]\(([^)\s]+)\)\s*", line)          # an image on its own line
+        if m and local(m.group(1)):
+            i += 1
+            while i < len(lines) and not lines[i].strip():
+                i += 1
+            if i < len(lines) and lines[i].lstrip().startswith("*"):       # its caption paragraph
+                while i < len(lines) and lines[i].strip():
+                    i += 1
+            continue
+        def img_md(m):
+            alt, src = m.group(1), m.group(2)
+            if not local(src):
+                return m.group(0)
+            return ""
+        def img_html(m):
+            return m.group(0) if not local(m.group(1)) else ""
+        def link(m):
+            text, target = m.group(1), m.group(2)
+            if not local(target) or inside(target.partition("#")[0]):
+                return m.group(0)
+            url = repo_url(target)
+            return "[%s](%s)" % (text, url) if url else text
+        line = re.sub(r"!\[([^\]]*)\]\(([^)\s]+)\)", img_md, line)
+        line = re.sub(r'<img\b[^>]*\bsrc="([^"]+)"[^>]*>', img_html, line)
+        if re.fullmatch(r"\s*<p[^>]*>\s*</p>\s*", line):                  # the logo's empty paragraph
+            line = ""
+        line = re.sub(r"(?<!!)\[([^\]]+)\]\(([^)\s]+)\)", link, line)
+        out.append(line)
+        i += 1
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).encode("utf-8")   # no gaps where images went
 
 
 def files():
@@ -108,7 +163,8 @@ def main():
         add(z, "[Content_Types].xml", content_types(names))
         add(z, "extension.vsixmanifest", manifest(p))
         for n in names:
-            add(z, "extension/" + n.replace(os.sep, "/"), open(os.path.join(EXT, n), "rb").read())
+            data = readme(p, names) if n == "README.md" else open(os.path.join(EXT, n), "rb").read()
+            add(z, "extension/" + n.replace(os.sep, "/"), data)
     print("%s (%d files, %d bytes)" % (out, len(names), os.path.getsize(out)))
     print("install: code --install-extension %s" % out)
 

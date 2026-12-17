@@ -5,12 +5,19 @@
   "version": "0.1.0",
   "publisher": "joergr72idb",
   "license": "GPL-3.0-or-later",
+  "repository": { "type": "git", "url": "https://github.com/joergr72idb/retro-workbench" },
   "icon": "media/icon.png",
   "galleryBanner": { "color": "#1e1e1e", "theme": "dark" },
   "engines": { "vscode": "^1.90.0" },
   "categories": ["Other", "Debuggers"],
   "keywords": ["retro", "atari", "c64", "cpc", "apple ii", "fujinet", "emulator", "mcp"],
   "main": "./src/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Retro Workbench runs the kits' make commands (check, build, run, shot) in the project and kit folders. In Restricted Mode it shows only the Get Started page and why it is switched off: trust the folder to use it."
+    }
+  },
   "activationEvents": ["workspaceContains:retroworkbench.json", "workspaceContains:retrokit.json"],
   "contributes": {
     "viewsContainers": {
@@ -26,6 +33,12 @@
     "viewsWelcome": [
       {
         "view": "retroWorkbench.machines",
+        "when": "!isWorkspaceTrusted",
+        "contents": "Retro Workbench is switched off in Restricted Mode: it runs the kits' make commands (check, build, run, shot), and this folder is not trusted yet.\n[Trust this folder](command:workbench.trust.manage)\n[Get Started](command:retroWorkbench.welcome)"
+      },
+      {
+        "view": "retroWorkbench.machines",
+        "when": "isWorkspaceTrusted",
         "contents": "No kit found. Kits are folders with a retrokit.json: next to this folder, in its devkits/ folder, or in the folders of the setting Retro Workbench: Kit Folders.\n[Open settings](command:workbench.action.openSettings?%22retroWorkbench%22)\n[Refresh](command:retroWorkbench.refresh)"
       }
     ],
