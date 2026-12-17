@@ -44,6 +44,7 @@
     "fps": 60,
     "frames_mean": "emulated frames from power-on (the emulator runs at real speed)",
     "keys": ["wait N", "type TEXT", "key NAME [N]", "joy DIR [N]", "button B [N]"],
+    "key_core": {"since": "cbe5c1f", "wait": "wait Nms", "bare_wait": "frames", "joy": "paddles as a joystick, fire = button 0"},
     "needs": [],
     "after": null,
     "extra": "PEEK=addr:len [PEEK_EVERY=N] prints memory at the end / every N frames"

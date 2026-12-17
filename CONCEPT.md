@@ -234,4 +234,7 @@ If that feels good in daily use, next would come:
    - **`make shot` cleans up itself:** no `make stop` afterwards (C64, CPC). *Done 2026-12-17.*
    - **A common key script core:** `wait` (in milliseconds), `type`, `key` (RETURN, SPACE, ESC,
      cursor keys), `joy` (up, down, left, right, fire) with the same meaning in all eight key tools.
+     *Done 2026-12-17:* `wait 500ms` is milliseconds everywhere, a bare `wait N` keeps each kit's
+     old unit (decided: unit suffix, so older scripts keep working).
+   All four kit differences of decision 9 are removed.
 

@@ -40,7 +40,8 @@
     "shot_ms": { "variable": "SHOT_MS", "since": "bdd6f4d", "becomes": "FRAMES = ms x 50 / 1000" },
     "fps": 50,
     "frames_mean": "emulated frames from power-on (default 500); the QL boots in about 100",
-    "keys": ["wait N", "type TEXT", "key NAME (CTRL+x ALT+x SHIFT+x)", "shot NAME"],
+    "keys": ["wait N", "type TEXT", "key NAME (CTRL+x ALT+x SHIFT+x)", "joy DIR", "shot NAME"],
+    "key_core": {"since": "6aa17e0", "wait": "wait Nms", "bare_wait": "frames", "joy": "CTL1 = cursor keys, fire = SPACE"},
     "needs": [],
     "after": null
   },

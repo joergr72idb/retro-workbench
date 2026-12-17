@@ -24,7 +24,7 @@ Every path in a file is relative to the kit folder.
 | `setup` | setup scripts, parts that can be rebuilt one by one |
 | `program` | output formats, and **how a project hands its program to the kit** (`give_as`) |
 | `commands` | the make calls, `check` first (is the kit ready?); `{file}`, `{ms}`, `{keys}` are filled in by the extension |
-| `shot` | result files, frame rate, what `FRAMES` counts, key script commands, extra needs, clean-up |
+| `shot` | result files, frame rate, what `FRAMES` counts, key script commands and the key core (`key_core`), extra needs, clean-up |
 | `mcp` | the MCP server: name, transport (stdio or http), how it starts |
 | `ports` | make variables for ports, with defaults, so the extension can spot clashes |
 
@@ -53,14 +53,15 @@ decide before the format is fixed:
    inside `KEYS` (`step MS`, `until MS TEXT`). A common unit (milliseconds from the program start?)
    would need a change in five kits. Fine for people,
    confusing for a tool that runs the same test on all machines. Field `shot.frames_mean` records it.
-3. **Key scripts are similar, not the same.** *Decided (9): a common core in all eight kits.* Atari XL, C64, CPC and Apple II have `wait`, `type`, `key`, `joy`. The Atari has
-   `joy1` and key hold times. The C64 has `press` (keyboard matrix) and `joy1`. The CPC has
-   `joy` only for joystick 0. The Apple II has `joy` (paddles as a joystick) and `button` instead of
-   fire. A shared core set (`wait`, `type`, `key`, `joy`) works on those four; fire differs
-   (`joy fire`, `joy DIR+fire`, Ctrl on the CPC, `button 0` on the Apple II). The other four kits
-   are further apart: QL and ZX have `wait`/`type`/`key` but no joystick; the PC has `type`, `step`,
-   `until` and 86Box's own commands; the Atari ST takes a plain list of characters and scan codes,
-   all sent at half of `SECONDS`.
+3. ~~**Key scripts are similar, not the same.**~~ **Solved 2026-12-17 (decision 9):** all eight kits
+   understand the core `wait Nms` (milliseconds), `type TEXT` (`\n` = Return), `key NAME` (at least
+   RETURN ENTER SPACE ESC UP DOWN LEFT RIGHT), `joy DIR` (up down left right fire). A bare `wait N`
+   keeps each kit's old unit (frames; ms on the PC and ST), so older scripts still run. Machines
+   without a joystick in the kit map `joy` to keys (PC and ST: cursor keys and Space, ZX: a cursor
+   joystick 5 6 7 8 / 0, QL: CTL1 = cursor keys and SPACE); the Apple II's fire is button 0. Extras
+   stay per kit (`joy1`, `press`, `button`, `shot`, `nmi`, `until`, ...) - field `shot.key_core`.
+   Kits: Atari XL f3023f8, C64 01d00bb, CPC a3d91c8, Apple II cbe5c1f, Atari ST a227157 (new script
+   player; the old form still works), PC aeeb844, QL 6aa17e0, ZX Spectrum 8c55b1c.
 4. **Shot results differ.** *Partly solved 2026-12-17 (decision 9):* every kit writes `build/shot.png`
    and `build/shot.txt` (the text screen as plain text: ASCII, inverse as normal, graphics as `#`).
    Atari XL (bcf8b31) reads it from memory (the display list), CPC (a526dc0), Atari ST (4e807a6)

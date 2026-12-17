@@ -43,6 +43,7 @@
     "fps": 50,
     "frames_mean": "real time, counted from CMD",
     "keys": ["wait N", "type TEXT", "key NAME", "joy DIR [N]"],
+    "key_core": {"since": "a3d91c8", "wait": "wait Nms", "bare_wait": "frames", "joy": "cursor keys + Ctrl (the emulator joystick emulation = joystick 0)"},
     "needs": ["a desktop session (hidden emulator window)"],
     "after": null
   },

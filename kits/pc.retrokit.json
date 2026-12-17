@@ -41,7 +41,8 @@
     "shot_ms": { "variable": "SHOT_MS", "since": "46d3f6a", "becomes": "a final step MS after the DOS prompt and KEYS" },
     "fps": null,
     "frames_mean": "no frames: the run waits for the B:\\> prompt, then KEYS; time is moved on with 'step MS' / 'until MS TEXT' in KEYS",
-    "keys": ["type TEXT", "step MS", "until MS TEXT", "key down/up SCANCODE", "86Box automation commands"],
+    "keys": ["wait Nms", "type TEXT", "key NAME", "joy DIR", "step MS", "until MS TEXT", "key down/up SCANCODE", "86Box automation commands"],
+    "key_core": {"since": "aeeb844", "wait": "wait Nms", "bare_wait": "ms", "joy": "cursor keys, fire = Space (no joystick in the kit's AT)"},
     "needs": [],
     "after": null
   },

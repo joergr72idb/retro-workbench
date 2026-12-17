@@ -42,7 +42,8 @@
     "shot_ms": { "variable": "SHOT_MS", "since": "994bd61", "becomes": "SECONDS = ms / 1000, rounded up" },
     "fps": 50,
     "frames_mean": "no frames: SECONDS of wall clock (default 8); EmuTOS boots in about 5 s",
-    "keys": ["CHAR", "SCANCODE (57 space, 28 Return, 01 Esc)"],
+    "keys": ["wait Nms", "type TEXT", "key NAME (MOD+KEY, scan code)", "joy DIR", "old form: CHAR / SCANCODE list at SECONDS/2"],
+    "key_core": {"since": "a227157", "wait": "wait Nms", "bare_wait": "ms", "joy": "cursor keys, fire = Space (Hatari FIFO has no joystick events)"},
     "keys_note": "a list, not a script: all keys are sent one after another at half of SECONDS",
     "needs": [],
     "after": null

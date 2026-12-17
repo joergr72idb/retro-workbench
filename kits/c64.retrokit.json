@@ -40,6 +40,7 @@
     "fps": 50,
     "frames_mean": "wall clock from the start (VICE runs at real speed)",
     "keys": ["wait N", "type TEXT", "key NAME", "press NAME[+NAME] [N]", "joy DIR [N]", "joy1 DIR [N]"],
+    "key_core": {"since": "01d00bb", "wait": "wait Nms", "bare_wait": "frames", "joy": "joystick port 2 (joy1 = port 1); ESC = RUN/STOP"},
     "needs": [],
     "after": null
   },

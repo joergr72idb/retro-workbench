@@ -42,6 +42,7 @@
     "fps": 50,
     "frames_mean": "whole run: atari800 quits at the end of the key script",
     "keys": ["wait N", "type TEXT", "key NAME [N]", "joy DIR [N]", "joy1 DIR [N]"],
+    "key_core": {"since": "f3023f8", "wait": "wait Nms", "bare_wait": "frames", "joy": "joystick 0 (joy1 = joystick 1)"},
     "needs": ["ffmpeg"],
     "after": null
   },
