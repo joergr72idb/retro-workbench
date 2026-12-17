@@ -70,6 +70,8 @@ format is in [extension/README.md](extension/README.md).
 Network clients need their server running for a meaningful shot (Quest: `python3
 server/quest_server.py`, Retro Game Battle: `python3 server/game_battle_server.py`).
 
+Working with Claude Code (an AI assistant) in the same VS Code: [docs/howto-claude-code.md](docs/howto-claude-code.md).
+
 ## If something is not found
 
 - A machine shows **not ready**: run that kit's setup script, then **Refresh** in the view.

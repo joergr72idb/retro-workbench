@@ -10,6 +10,10 @@ The VS Code extension (MVP, first slice 2026-12-17): [extension/](extension/READ
 
 Setting it up: [INSTALL.md](INSTALL.md).
 
+With an AI assistant: [docs/howto-claude-code.md](docs/howto-claude-code.md) - Claude Code in VS Code
+writes a network program (the weather in Celle over TCP) for one machine, the workbench builds and
+shoots it, Claude ports it to the other seven.
+
 ## Example
 
 ![Quest of the Four in VS Code: eight machines built, shot and in the game](examples/vscode-quest-of-the-four.png)
