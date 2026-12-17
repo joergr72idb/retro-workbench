@@ -70,7 +70,8 @@ RWB_PROJECT=../../my-game tools/itest.sh   # a real project: every target built 
 ```
 
 First real project (2026-12-17): Quest of the Four, eight clients (Atari XL, C64, Apple II, CPC,
-Atari ST, PC, QL, ZX Spectrum), all built, shot and in the game against a local server.
+Atari ST, PC, QL, ZX Spectrum), all built, shot and in the game against a local server. Second:
+Retro Game Battle, four clients, each through the game menu to "WAITING FOR OPPONENT...".
 
 No Node needed: `tools/node.sh` uses a `node` from the PATH, else the Node inside VS Code. The
 integration test runs VS Code with its own settings and extension folders (yours are not touched),
@@ -80,7 +81,7 @@ MCP-without-emulator step) and a desktop session; it opens a VS Code window for 
 ## Status
 
 MVP step 2 of [CONCEPT.md](../CONCEPT.md), first slice (2026-12-17): kits, check, build, run, shot,
-shots panel, MCP tools; step 3 started with Quest of the Four. Tested on Linux. Not yet: a `.vsix` package, the "add machine" step from
+shots panel, MCP tools; step 3 (Quest of the Four, Retro Game Battle) done. Tested on Linux. Not yet: a `.vsix` package, the "add machine" step from
 a kit template, debugging views (breakpoints, memory) on top of the MCP tools, macOS/WSL2 runs.
 
 ## Licence

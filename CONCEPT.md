@@ -183,7 +183,9 @@ Small enough to finish, big enough to tell whether it is worth more:
    (eight clients on one core). *Quest done 2026-12-17:* its `retroworkbench.json` lists all eight
    clients; the extension built and shot each one, and all eight joined a local server. The project
    file got an optional per-machine `shot.command` for clients that need a bridge or driver around
-   the emulator (Atari ST, QL). Retro Game Battle is next.
+   the emulator (Atari ST, QL). *Retro Game Battle done 2026-12-17:* four clients, each built,
+   shot with the menu keys in milliseconds and at "WAITING FOR OPPONENT..." on a local server.
+   Both test projects work: MVP step 3 is done.
 
 If that feels good in daily use, next would come:
 
