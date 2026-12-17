@@ -7,6 +7,10 @@ Spectrum 25856d5 (the drafts that were here moved there, without their `since` f
 itself every feature is there). Each file describes what the kit's Makefile does. This page is the
 format and the notes from writing it; the files themselves live in the kits.
 
+The 9th kit, **Commodore Amiga** (`development-kit-amiga-and-fujinet`, 2026-12-17, machine `amiga`),
+carries its file from the start: FujiNet on the serial port (FujiBus to FujiNet-PC's RS232 build),
+`mcp` and `keys` not yet (`null` / empty).
+
 Every path in a file is relative to the kit folder.
 
 ## The fields

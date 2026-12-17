@@ -9,7 +9,7 @@ connection. It is a small program, and it tests the whole network path of each m
 finished project is in `../retro-weather` (private, local). This is what "Build and shot all target
 machines" shows for it:
 
-![Retro Weather on eight machines](images/retro-weather-all.png)
+![Retro Weather on nine machines](images/retro-weather-all.png)
 
 ## 1. What you need
 
@@ -140,6 +140,10 @@ Good order for the eight machines, from easy to hard:
 5. **Atari ST, Sinclair QL**: no fujinet-lib. A small shim gives them the same `network_*` calls
    (STinG on the ST, fujinet-ql's `n1_` driver on the QL). Quest of the Four has both. Tell Claude
    where to find them.
+6. **Amiga** (the 9th kit, `development-kit-amiga-and-fujinet`): vbcc, and FujiNet on the serial
+   port through the kit's `lib/fujinet`. It has the same `network_*` calls, so it is like the
+   Atari XL again. Only the city has to go into a header, because vbcc's `vc` loses the quotes of
+   a `-D` string.
 
 ## 7. Let Claude look into the emulator (MCP)
 
