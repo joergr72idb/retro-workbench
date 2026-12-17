@@ -1,0 +1,52 @@
+{
+  "retrokit": "0.1",
+  "kit": "development-kit-cpc-and-m4",
+  "machine": "cpc",
+  "name": "Amstrad/Schneider CPC",
+  "cpu": "Z80",
+  "screen": { "columns": 40, "rows": 25, "other_modes": ["80x25 (mode 2)", "20x25 (mode 0)"] },
+  "languages": [
+    { "id": "c",     "tool": "SDCC (-mz80, kit crt0 at &4000)" },
+    { "id": "asm",   "tool": "RASM" },
+    { "id": "basic", "tool": "Locomotive BASIC (.BAS files on the M4 SD card)" }
+  ],
+  "network": {
+    "hardware": "m4",
+    "emulated_by": "CPCSyntaxError's built-in M4 emulation",
+    "library": { "include": ["lib/cpc", "lib/m4"], "optional": "src/fujinet-network-cpc/include (fujinet-lib calls, setup part fujinet)" }
+  },
+  "emulator": "CPCSyntaxError (pinned tag)",
+  "roms": [],
+  "setup": {
+    "linux": "tools/setup-linux.sh",
+    "macos": "tools/setup-macos.sh",
+    "parts": ["rasm", "idsk", "cpcse", "fujinet (optional)"],
+    "system_tools": ["sdcc"],
+    "ready_when": ["opt/rasm/rasm", "opt/idsk/iDSK", "opt/cpcse/cpcse"]
+  },
+  "program": {
+    "formats": ["bin", "bas", "dsk"],
+    "give_as": { "copy_to": "m4sd/", "variable": "CMD", "value": "RUN\"{NAME}\"" }
+  },
+  "commands": {
+    "build": "make",
+    "run":   "make run",
+    "shot":  "make shot CMD={cmd} FRAMES={frames} KEYS={keys}",
+    "mcp":   "make mcp",
+    "stop":  "make stop"
+  },
+  "shot": {
+    "outputs": ["build/shot.png"],
+    "fps": 50,
+    "frames_mean": "real time, counted from CMD",
+    "keys": ["wait N", "type TEXT", "key NAME", "joy DIR [N]"],
+    "needs": ["a desktop session (hidden emulator window)"],
+    "after": "make stop (stops the test web server)"
+  },
+  "mcp": { "name": "cpcse", "transport": "http", "url": "http://127.0.0.1:6129/mcp", "started_by": "make mcp" },
+  "ports": {
+    "WWW_PORT": { "default": 8765, "proto": "tcp", "what": "local test web server (samples/www)" },
+    "API_PORT": { "default": 6128, "proto": "tcp", "what": "emulator command API (shot, mcp)" },
+    "MCP_PORT": { "default": 6129, "proto": "tcp", "what": "emulator MCP server" }
+  }
+}

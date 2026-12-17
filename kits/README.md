@@ -1,0 +1,59 @@
+# retrokit.json drafts
+
+Draft 0.1 (2026-12-17) of the kit description file from [CONCEPT.md](../CONCEPT.md), section 3A, for
+three kits: Atari XL, C64, CPC. Each file describes what the kit's Makefile **already does today**.
+Nothing here is in the kits yet; once the format is agreed, each file moves into its kit as
+`retrokit.json`.
+
+Every path in a file is relative to the kit folder.
+
+## The fields
+
+| Field | Meaning |
+|---|---|
+| `retrokit` | format version |
+| `kit`, `machine`, `name` | repository name, machine name from NAMING.md, display name |
+| `cpu`, `screen` | for the project: what the core may assume |
+| `languages` | language id + the tool that builds it |
+| `network` | hardware on the real machine, what emulates it, where the network library is |
+| `emulator`, `roms` | emulator, and ROMs the user brings (with a fallback, if there is one) |
+| `setup` | setup scripts, parts that can be rebuilt one by one, files that show the kit is ready |
+| `program` | output formats, and **how a project hands its program to the kit** (`give_as`) |
+| `commands` | the make calls; `{file}`, `{frames}`, `{keys}`, `{cmd}`, `{NAME}` are filled in by the extension |
+| `shot` | result files, frame rate, what `FRAMES` counts, key script commands, extra needs, clean-up |
+| `mcp` | the MCP server: name, transport (stdio or http), how it starts |
+| `ports` | make variables for ports, with defaults, so the extension can spot clashes |
+
+## What writing them showed
+
+The kits agree on the make targets, but not on everything around them. These are the points to
+decide before the format is fixed:
+
+1. **How a program gets into the kit differs.** Atari: `XEX=file`. C64: `PRG=file`. CPC: no
+   variable; the program is copied into the kit's `m4sd/` (the emulated M4's SD card) and started
+   by typing `CMD='RUN"NAME"'`. Retro Game Battle's hands-free test does exactly that. The draft
+   describes it with `give_as`. Better long term: one common variable in every kit (for example
+   `PROGRAM=`), with the CPC kit doing the copy itself.
+2. **`FRAMES` means different things.** Atari: the whole run (atari800 stops at the end of the key
+   script). C64: wall clock from the start. CPC: real time, counted from `CMD`. Fine for people,
+   confusing for a tool that runs the same test on all machines. Field `shot.frames_mean` records it.
+3. **Key scripts are similar, not the same.** All have `wait`, `type`, `key`, `joy`. The Atari has
+   `joy1` and key hold times. The C64 has `press` (keyboard matrix) and `joy1`. The CPC has
+   `joy` only for joystick 0. A shared core set (`wait`, `type`, `key`, `joy`) works on all three.
+4. **Shot results differ.** All write `build/shot.png`. The C64 also writes `shot.txt` (the text
+   screen as text, very useful for automatic checks) and `shot.wav`. The Atari also writes the
+   whole run as `shot.avi`.
+5. **MCP servers differ in transport.** Atari and C64: own Python servers over stdio, after
+   `make mcp`. CPC: the emulator's own server over HTTP on port 6129. The extension must support
+   both.
+6. **There is no setup check target.** CONCEPT.md's draft used `make check`; no kit has it. The
+   drafts use `setup.ready_when` (files that exist once the setup ran) for now. A real
+   `make check` in every kit would be better: it could also report missing ROMs or system tools
+   (`ffmpeg` for the Atari shot, `sdcc` for the CPC).
+7. **Clean-up after a shot differs.** C64 and CPC need a `make stop` afterwards (FujiNet-PC or the
+   test web server keep running); the Atari kit stops its FujiNet-PC itself.
+8. **The CPC shot needs a desktop session** (hidden emulator window); the Atari and C64 shots run
+   fully headless.
+
+Points 1, 2 and 6 are small Makefile changes in the kits. Making them now would keep the format
+simple.
