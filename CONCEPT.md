@@ -130,7 +130,7 @@ This header is worth more than the extension itself: it makes ports predictable,
 
 ## 6. Open questions
 
-*The first three groups below are decided: see section 8.*
+*Decided in section 8: "Who is it for?", "Which languages?" and "What makes a kit importable?".*
 
 **Who is it for?**
 - Just the two of us, for trainees in a course, or for the retro community? That decides how much
