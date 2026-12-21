@@ -10,6 +10,7 @@ const project = require('./project');
 const { run } = require('./runner');
 const { McpClient, contentOf, argTemplate } = require('./mcp');
 const panel = require('./panel');
+const agents = require('./agents');
 
 const state = {
   found: { kits: [], shadowed: [], broken: [] },
@@ -255,6 +256,8 @@ async function shot(machine, opts = {}) {
   state.shots.set(machine, record);
   updatePanel();
   return busy(machine, 'shot', async () => {
+    // the shot files of an earlier run go first: a shot that writes nothing must not show old ones
+    for (const rel of outputs) fs.rmSync(path.join(cwd, rel), { force: true });
     const r = await run(cmd, cwd, { log: logRun(machine, cmd, cwd), signal: opts.signal });
     const dest = path.join(shotStore(), 'shots', machine);
     fs.mkdirSync(dest, { recursive: true });
@@ -279,35 +282,107 @@ async function shot(machine, opts = {}) {
   });
 }
 
-async function shotAll() {
-  if (!state.project) {
-    vscode.window.showInformationMessage('Build and shot all needs a project file (retroworkbench.json) with the target machines.', 'Create one')
-      .then((a) => { if (a) vscode.commands.executeCommand('retroWorkbench.initProject'); });
-    return [];
-  }
-  const targets = state.targets.filter((t) => t.kit);
+/**
+ * Verify: build, then shot (which deletes the old shot files first), for each machine one after
+ * another (kits share ports: FujiNet-PC, web servers). Returns [{ machine, ok, stage }].
+ */
+async function verify(machines) {
+  const list = machines.filter((m) => kitOf(m));
+  if (!list.length) return [];
+  // a machine outside the project needs its program picked before the run, not halfway through
+  for (const m of list) if (!targetOf(m) && !(await programFor(m))) return [];
   showPanel();
   const results = [];
-  await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'Build and shot', cancellable: true }, async (progress, token) => {
+  const title = list.length === 1 ? `Verify ${kitOf(list[0]).desc.name}` : `Verify ${list.length} machines`;
+  await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title, cancellable: true }, async (progress, token) => {
     const ac = new AbortController();
     token.onCancellationRequested(() => ac.abort());
-    for (const t of targets) {       // one after another: kits share ports (FujiNet-PC, web servers)
+    for (const m of list) {
       if (ac.signal.aborted) break;
-      progress.report({ message: t.kit.desc.name, increment: 100 / targets.length });
-      const b = await build(t.machine, ac.signal);
+      const name = kitOf(m).desc.name;
+      progress.report({ message: name, increment: 100 / list.length });
+      const b = await build(m, ac.signal);
       if (!b || b.code !== 0) {
-        state.shots.set(t.machine, { machine: t.machine, name: t.kit.desc.name, state: 'failed', when: new Date().toLocaleTimeString(), detail: 'build failed - see the output "Retro Workbench"' });
+        state.shots.set(m, { machine: m, name, state: 'failed', when: new Date().toLocaleTimeString(), detail: 'build failed - see the output "Retro Workbench"' });
         updatePanel();
-        results.push({ machine: t.machine, ok: false, stage: 'build' });
+        results.push({ machine: m, ok: false, stage: 'build' });
         continue;
       }
-      const s = await shot(t.machine, { signal: ac.signal });
-      results.push({ machine: t.machine, ok: !!s && s.code === 0, stage: 'shot' });
+      const s = await shot(m, { signal: ac.signal, file: targetOf(m) ? undefined : await programFor(m, false) });
+      results.push({ machine: m, ok: !!s && s.code === 0, stage: 'shot' });
     }
   });
   const bad = results.filter((r) => !r.ok);
-  if (bad.length) vscode.window.showWarningMessage(`Shots: ${results.length - bad.length} ok, failed: ${bad.map((r) => `${r.machine} (${r.stage})`).join(', ')}`);
+  if (bad.length) vscode.window.showWarningMessage(`Verify: ${results.length - bad.length} ok, failed: ${bad.map((r) => `${r.machine} (${r.stage})`).join(', ')}`);
+  else if (results.length) vscode.window.setStatusBarMessage(`Verify: ${results.length} ok`, 5000);
   return results;
+}
+
+async function shotAll() {
+  if (!state.project) {
+    vscode.window.showInformationMessage('Verify all needs a project file (retroworkbench.json) with the target machines.', 'Create one')
+      .then((a) => { if (a) vscode.commands.executeCommand('retroWorkbench.initProject'); });
+    return [];
+  }
+  return verify(state.targets.filter((t) => t.kit).map((t) => t.machine));
+}
+
+// ---- for AI agents: MCP config files and AGENTS.md ----------------------------------------
+/** The machines to write for: the project's targets that have a kit, else the kits the user picks. */
+async function agentMachines(what) {
+  if (state.project) return state.targets.filter((t) => t.kit).map((t) => t.kit);
+  const picks = await vscode.window.showQuickPick(
+    state.found.kits.filter((k) => k.desc.mcp).map((k) => ({ label: k.desc.name, description: k.desc.machine, kit: k })),
+    { canPickMany: true, placeHolder: `${what}: which machines?` });
+  return picks ? picks.map((p) => p.kit) : null;
+}
+
+function workspaceRoot() {
+  return state.project ? state.project.root : (vscode.workspace.workspaceFolders || [])[0]?.uri.fsPath;
+}
+
+async function generateMcp() {
+  const root = workspaceRoot();
+  if (!root) { vscode.window.showErrorMessage('Open a folder first.'); return null; }
+  const selected = await agentMachines('MCP config');
+  if (!selected) return null;
+  const done = [], failed = [];
+  for (const f of agents.MCP_FILES) {
+    const file = path.join(root, f.file);
+    let text = null;
+    try { text = fs.readFileSync(file, 'utf8'); } catch { /* no file yet */ }
+    try {
+      const r = agents.mergeMcp(text, f.key, selected, state.found.kits);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, r.text);
+      done.push(`${f.file} (${r.added.join(', ') || 'no servers'}${r.removed.length ? `; removed ${r.removed.join(', ')}` : ''})`);
+      out.appendLine(`MCP config: ${file}: ${r.added.length} kit servers${r.removed.length ? `, removed ${r.removed.join(', ')}` : ''}`);
+    } catch (e) {
+      failed.push(`${f.file}: ${e.message}`);
+    }
+  }
+  if (failed.length) vscode.window.showErrorMessage(`MCP config not written: ${failed.join('; ')}`);
+  if (done.length) vscode.window.showInformationMessage(
+    `Written: ${done.join(', ')}. The paths are absolute (this computer only): keep these files out of git. ` +
+    'Start the emulator for a server first (machine menu > Start the emulator for MCP).');
+  return { done, failed };
+}
+
+async function syncAgents() {
+  if (!state.project) {
+    vscode.window.showInformationMessage('Sync AGENTS.md needs a project file (retroworkbench.json) with the target machines.', 'Create one')
+      .then((a) => { if (a) vscode.commands.executeCommand('retroWorkbench.initProject'); });
+    return null;
+  }
+  const root = state.project.root;
+  const read = (f) => { try { return fs.readFileSync(path.join(root, f), 'utf8'); } catch { return null; } };
+  const agentsMd = agents.applyBlock(read('AGENTS.md'), agents.agentsBlock(state.project, state.targets));
+  const claudeMd = agents.claudeText(read('CLAUDE.md'));
+  fs.writeFileSync(path.join(root, 'AGENTS.md'), agentsMd);
+  if (claudeMd !== read('CLAUDE.md')) fs.writeFileSync(path.join(root, 'CLAUDE.md'), claudeMd);
+  out.appendLine(`AGENTS.md: block for ${state.targets.length} machines written in ${root}`);
+  await vscode.window.showTextDocument(vscode.Uri.file(path.join(root, 'AGENTS.md')), { preview: true });
+  return { agents: path.join(root, 'AGENTS.md'), claude: path.join(root, 'CLAUDE.md') };
 }
 
 // ---- the panel ----------------------------------------------------------------------------
@@ -478,7 +553,7 @@ function activate(context) {
   out = vscode.window.createOutputChannel('Retro Workbench');
   tree = new Tree();
   const reg = (id, fn) => context.subscriptions.push(vscode.commands.registerCommand(id, fn));
-  context.subscriptions.push(out, vscode.window.createTreeView('retroWorkbench.machines', { treeDataProvider: tree, showCollapseAll: true }));
+  context.subscriptions.push(out, vscode.window.createTreeView('retroWorkbench.machines', { treeDataProvider: tree, showCollapseAll: true, canSelectMany: true }));
 
   reg('retroWorkbench.refresh', guard(refresh));
   reg('retroWorkbench.build', onMachine(async (m) => {
@@ -497,6 +572,22 @@ function activate(context) {
   }, 'Run on which machine?'));
   reg('retroWorkbench.shot', onMachine(async (m) => { showPanel(); return shot(m); }, 'Shot on which machine?'));
   reg('retroWorkbench.shotAll', guard(shotAll));
+  // Verify on one machine, on the machines selected in the tree (VS Code passes the clicked node
+  // and the selection), or on the ones picked from a list
+  reg('retroWorkbench.verify', guard(async (node, nodes) => {
+    let machines = (Array.isArray(nodes) && nodes.length ? nodes : [node]).map(machineArg).filter((m) => m && kitOf(m));
+    if (!machines.length) {
+      const picks = await vscode.window.showQuickPick(
+        [...state.targets.filter((t) => t.kit).map((t) => t.kit), ...state.otherKits]
+          .map((k) => ({ label: k.desc.name, description: k.desc.machine, picked: !!targetOf(k.desc.machine), machine: k.desc.machine })),
+        { canPickMany: true, placeHolder: 'Verify (build + shot) which machines?' });
+      if (!picks) return [];
+      machines = picks.map((p) => p.machine);
+    }
+    return verify(machines);
+  }));
+  reg('retroWorkbench.generateMcp', guard(generateMcp));
+  reg('retroWorkbench.syncAgents', guard(syncAgents));
   reg('retroWorkbench.showShots', guard(async () => showPanel()));
   reg('retroWorkbench.stop', onMachine(async (m) => {
     const kit = kitOf(m);
@@ -530,7 +621,7 @@ function activate(context) {
   context.subscriptions.push(vscode.workspace.onDidGrantWorkspaceTrust(() => start()));
   const ready = start();
   // for the integration test and for other extensions
-  return { ready, refresh, state, build, shot, shotAll, mcpConnect, kitOf, targetOf, shotStore };
+  return { ready, refresh, state, build, shot, shotAll, verify, generateMcp, syncAgents, mcpConnect, kitOf, targetOf, shotStore };
 }
 
 // the walkthrough of package.json (contributes.walkthroughs), as VS Code's Help > Welcome shows it

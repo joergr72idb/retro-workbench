@@ -47,7 +47,10 @@
       { "command": "retroWorkbench.build", "title": "Build", "category": "Retro Workbench", "icon": "$(tools)" },
       { "command": "retroWorkbench.run", "title": "Run in the emulator", "category": "Retro Workbench", "icon": "$(play)" },
       { "command": "retroWorkbench.shot", "title": "Shot (headless run + screenshot)", "category": "Retro Workbench", "icon": "$(device-camera)" },
-      { "command": "retroWorkbench.shotAll", "title": "Build and shot all target machines", "category": "Retro Workbench", "icon": "$(run-all)" },
+      { "command": "retroWorkbench.shotAll", "title": "Verify all target machines (build + shot)", "category": "Retro Workbench", "icon": "$(run-all)" },
+      { "command": "retroWorkbench.verify", "title": "Verify (build + shot)", "category": "Retro Workbench", "icon": "$(verified)" },
+      { "command": "retroWorkbench.generateMcp", "title": "Write the MCP config for AI agents (.vscode/mcp.json, .mcp.json)", "category": "Retro Workbench", "icon": "$(plug)" },
+      { "command": "retroWorkbench.syncAgents", "title": "Sync AGENTS.md and CLAUDE.md with the target machines", "category": "Retro Workbench", "icon": "$(sparkle)" },
       { "command": "retroWorkbench.showShots", "title": "Show the shots", "category": "Retro Workbench", "icon": "$(preview)" },
       { "command": "retroWorkbench.mcpStart", "title": "Start the emulator for MCP (make mcp)", "category": "Retro Workbench", "icon": "$(debug-alt)" },
       { "command": "retroWorkbench.mcpCall", "title": "Call an MCP tool", "category": "Retro Workbench", "icon": "$(symbol-method)" },
@@ -82,8 +85,8 @@
             "completionEvents": ["onCommand:retroWorkbench.initProject"]
           },
           {
-            "id": "shots", "title": "Build and shot every machine",
-            "description": "One button builds the program for every machine, runs each one headless and shows all screens side by side - screenshot and text screen.\n[Build and shot all](command:retroWorkbench.shotAll)",
+            "id": "shots", "title": "Verify every machine",
+            "description": "One button builds the program for every machine, runs each one headless and shows all screens side by side - screenshot and text screen.\n[Verify all](command:retroWorkbench.shotAll)",
             "media": { "image": "media/walkthrough-shots.jpg", "altText": "Quest of the Four in VS Code: eight machines built and shot" },
             "completionEvents": ["onCommand:retroWorkbench.shotAll"]
           }
@@ -94,12 +97,16 @@
       "view/title": [
         { "command": "retroWorkbench.shotAll", "when": "view == retroWorkbench.machines", "group": "navigation@1" },
         { "command": "retroWorkbench.showShots", "when": "view == retroWorkbench.machines", "group": "navigation@2" },
-        { "command": "retroWorkbench.refresh", "when": "view == retroWorkbench.machines", "group": "navigation@3" }
+        { "command": "retroWorkbench.refresh", "when": "view == retroWorkbench.machines", "group": "navigation@3" },
+        { "command": "retroWorkbench.generateMcp", "when": "view == retroWorkbench.machines", "group": "agents@1" },
+        { "command": "retroWorkbench.syncAgents", "when": "view == retroWorkbench.machines", "group": "agents@2" }
       ],
       "view/item/context": [
         { "command": "retroWorkbench.build", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "inline@1" },
         { "command": "retroWorkbench.run", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "inline@2" },
         { "command": "retroWorkbench.shot", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "inline@3" },
+        { "command": "retroWorkbench.verify", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "inline@4" },
+        { "command": "retroWorkbench.verify", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "1_run@0" },
         { "command": "retroWorkbench.build", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "1_run@1" },
         { "command": "retroWorkbench.run", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "1_run@2" },
         { "command": "retroWorkbench.shot", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "1_run@3" },

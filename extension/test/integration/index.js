@@ -90,6 +90,45 @@ async function run() {
       t.build = 'echo broken >&2; exit 2';
       try { const r = await api.build('c64'); assert.strictEqual(r.code, 2); } finally { t.build = saved; }
     });
+    await step('verify one machine: old shot files are deleted first', async () => {
+      const kit = api.kitOf('c64');
+      const stale = path.join(kit.dir, 'build', 'shot.txt');
+      fs.writeFileSync(stale, 'STALE\n');
+      const [r] = await api.verify(['c64']);
+      assert.ok(r && r.ok, JSON.stringify(r));
+      const txt = fs.readFileSync(path.join(api.shotStore(), 'shots', 'c64', 'shot.txt'), 'utf8');
+      assert.ok(!txt.includes('STALE'), 'the copy is the new shot');
+      return txt.split('\n').filter(Boolean).slice(0, 2).join(' | ');
+    });
+    await step('MCP config files written, own servers kept', async () => {
+      const root = s.project.root;
+      fs.writeFileSync(path.join(root, '.mcp.json'), JSON.stringify({ mcpServers: { mine: { command: 'x', args: [] } } }));
+      const r = await api.generateMcp();
+      assert.deepStrictEqual(r.failed, []);
+      const cc = JSON.parse(fs.readFileSync(path.join(root, '.mcp.json'), 'utf8')).mcpServers;
+      const vs = JSON.parse(fs.readFileSync(path.join(root, '.vscode', 'mcp.json'), 'utf8')).servers;
+      assert.ok(cc.mine, 'own server kept');
+      for (const m of ['c64', 'atari-xl', 'atari-st', 'ql']) {
+        const name = api.kitOf(m).desc.mcp.name;
+        assert.ok(cc[name] && vs[name], name);
+        assert.ok(fs.existsSync(cc[name].args[cc[name].args.length - 1]), `${name}: script exists`);
+      }
+      assert.ok(!Object.values(cc).some((e) => (e.args || []).includes('mcp')), 'no make mcp as a server');
+      return r.done.join('\n');
+    });
+    await step('AGENTS.md block written twice, own text kept, CLAUDE.md imports it', async () => {
+      const root = s.project.root;
+      fs.writeFileSync(path.join(root, 'AGENTS.md'), '# Our rules\n\nKeep it small.\n');
+      await api.syncAgents();
+      const once = fs.readFileSync(path.join(root, 'AGENTS.md'), 'utf8');
+      await api.syncAgents();
+      const twice = fs.readFileSync(path.join(root, 'AGENTS.md'), 'utf8');
+      assert.strictEqual(twice, once, 'the same text on the second run');
+      assert.ok(once.startsWith('# Our rules\n\nKeep it small.\n'));
+      assert.ok(once.includes('### Commodore 64 (`c64`)') && once.includes('### vic20'));
+      assert.strictEqual(fs.readFileSync(path.join(root, 'CLAUDE.md'), 'utf8'), '@AGENTS.md\n');
+      return `${once.split('\n').length} lines`;
+    });
     await step('shots panel opens', async () => { await vscode.commands.executeCommand('retroWorkbench.showShots'); });
     await step('MCP: connect to the CPC bridge without an emulator', async () => {
       const c = await api.mcpConnect('cpc');

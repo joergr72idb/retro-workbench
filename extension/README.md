@@ -45,9 +45,22 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
   for MCP** (`make mcp` in a terminal, then the extension connects to the kit's MCP server over stdio)
   and **Call an MCP tool** (pick a tool, give its arguments as JSON; text goes to the output
   "Retro Workbench", screenshots to the panel).
-- **Build and shot all target machines** (the button above the view) builds and shoots every
-  target of the project, one machine after another (kits share ports), and shows all screens side
-  by side.
+- **Verify** (per machine, or on several machines selected with Ctrl/Shift in the view): build,
+  delete the old shot files, shot, and refresh the panel, one machine after another (kits share
+  ports). A shot that writes nothing shows no old picture. **Verify all target machines** (the
+  button above the view) does it for every target of the project and shows all screens side by side.
+- For AI agents (the `...` menu above the view):
+  - **Write the MCP config** adds a server per target machine to `.vscode/mcp.json` (VS Code) and
+    `.mcp.json` (Claude Code): the kit's stdio server (`python3 <kit>/tools/xx_mcp.py`, an
+    absolute path, so keep these files out of git), not `make mcp`, which starts the emulator the
+    server talks to. Other servers in the files stay; servers of machines no longer targeted go.
+    Files with comments (JSONC) are not touched.
+  - **Sync AGENTS.md** writes a block per target machine between
+    `<!-- retro-workbench:begin ... -->` and `<!-- retro-workbench:end -->`: kit, program, build and
+    shot commands (with `PROGRAM=`, `SHOT_MS=`, `KEYS=`), the key script and its `wait`, where the shot
+    files land, and how to start the emulator for the MCP server. Paths are relative to the project,
+    so the file can be committed. Text outside the markers is never changed. `CLAUDE.md` gets the
+    line `@AGENTS.md` (once), so Claude Code reads the same block.
 
 Without a project file, Build/Shot/Run ask for the program file once per machine.
 

@@ -6,7 +6,7 @@ the workbench builds and tests it, and Claude ports it to the other seven machin
 
 The example is **Retro Weather**: the temperature in Celle, fetched from the internet over a raw TCP
 connection. It is a small program, and it tests the whole network path of each machine. The
-finished project is in `../retro-weather` (private, local). This is what "Build and shot all target
+finished project is in `../retro-weather` (private, local). This is what "Verify all target
 machines" shows for it:
 
 ![Retro Weather on nine machines](images/retro-weather-all.png)
@@ -127,7 +127,7 @@ Ask Claude to add one machine at a time. The prompt names the kit and how to che
 > machine to retroworkbench.json. Build it and run `make shot` until atari/build/shot.txt shows
 > the temperature.
 
-After each machine, use **Build and shot all target machines** (the toolbar of the workbench
+After each machine, use **Verify all target machines** (the toolbar of the workbench
 view). It builds and shoots every target and shows all screens side by side. Something that worked
 before and now fails is visible at once.
 
