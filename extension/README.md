@@ -49,6 +49,15 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
   delete the old shot files, shot, and refresh the panel, one machine after another (kits share
   ports). A shot that writes nothing shows no old picture. **Verify all target machines** (the
   button above the view) does it for every target of the project and shows all screens side by side.
+- **Compiler messages in the Problems view**: after each build the workbench reads the output of
+  cc65, ca65, SDCC (with its assembler sdasz80) and GCC and lists errors and warnings with file and
+  line, clickable. The source column names the machine and the compiler (`c64 (cc65)`,
+  `atari-st (gcc)`), so a shared C core built by several kits shows every machine's messages; a
+  good build takes only its own machine's messages away. Paths are resolved from the build folder,
+  through `make[1]: Entering directory` lines, and, for a build that changed folder itself, by
+  looking below it (one match only). Linker messages carry no line and stay in the output
+  "Retro Workbench". (VS Code's own problem matchers only watch tasks; the workbench runs make
+  itself, so it reads the output.)
 - For AI agents (the `...` menu above the view):
   - **Write the MCP config** adds a server per target machine to `.vscode/mcp.json` (VS Code) and
     `.mcp.json` (Claude Code): the kit's stdio server (`python3 <kit>/tools/xx_mcp.py`, an

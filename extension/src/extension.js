@@ -11,6 +11,7 @@ const { run } = require('./runner');
 const { McpClient, contentOf, argTemplate } = require('./mcp');
 const panel = require('./panel');
 const agents = require('./agents');
+const problems = require('./problems');
 
 const state = {
   found: { kits: [], shadowed: [], broken: [] },
@@ -21,8 +22,9 @@ const state = {
   shots: new Map(),    // machine -> shot record for the panel
   mcp: new Map(),      // machine -> McpClient
   busy: new Map(),     // machine -> what runs now
+  problems: new Map(), // machine -> compiler messages of its last build
 };
-let out, tree, shotPanel, ctx;
+let out, tree, shotPanel, ctx, diagnostics;
 
 // ---- finding kits and the project ---------------------------------------------------------
 function expand(p, base) {
@@ -221,9 +223,49 @@ async function build(machine, signal) {
   const cwd = t ? t.dir : kit.dir;
   if (!cmd) return { code: 0, output: '' };
   return busy(machine, 'building', async () => {
+    state.problems.delete(machine);
+    publishProblems();
     const r = await run(cmd, cwd, { log: logRun(machine, cmd, cwd), signal });
     if (r.code !== 0) out.appendLine(`[${machine}] build failed (exit ${r.code})`);
+    const found = problems.parse(r.output, cwd);
+    state.problems.set(machine, found);
+    publishProblems();
+    r.errors = found.filter((d) => d.severity === 'error').length;
+    r.warnings = found.filter((d) => d.severity === 'warning').length;
     return r;
+  });
+}
+
+/**
+ * The compiler messages of every machine's last build in the Problems view. Kept per machine and
+ * put together per file: a shared C core built by several kits shows each machine's messages,
+ * the machine in the source column (c64 (cc65), cpc (sdcc)).
+ */
+function publishProblems() {
+  if (!diagnostics) return;
+  const SEV = { error: vscode.DiagnosticSeverity.Error, warning: vscode.DiagnosticSeverity.Warning, info: vscode.DiagnosticSeverity.Information };
+  const byFile = new Map();
+  for (const [machine, list] of state.problems) {
+    for (const d of list) {
+      const line = Math.max(0, d.line - 1), col = Math.max(0, d.column - 1);
+      const range = d.column ? new vscode.Range(line, col, line, col + 1) : new vscode.Range(line, 0, line, Number.MAX_SAFE_INTEGER);
+      const diag = new vscode.Diagnostic(range, d.message, SEV[d.severity]);
+      diag.source = `${machine} (${d.tool})`;
+      if (d.code) diag.code = d.code;
+      if (!byFile.has(d.file)) byFile.set(d.file, []);
+      byFile.get(d.file).push(diag);
+    }
+  }
+  diagnostics.clear();
+  for (const [file, list] of byFile) diagnostics.set(vscode.Uri.file(file), list);
+}
+
+function buildFailed(machine, r) {
+  const counts = r.errors || r.warnings ? ` ${r.errors} errors, ${r.warnings} warnings.` : '';
+  const actions = r.errors || r.warnings ? ['Show Problems', 'Show Output'] : ['Show Output'];
+  vscode.window.showErrorMessage(`${kitOf(machine).desc.name}: build failed (exit ${r.code}).${counts}`, ...actions).then((a) => {
+    if (a === 'Show Problems') vscode.commands.executeCommand('workbench.actions.view.problems');
+    if (a === 'Show Output') out.show(true);
   });
 }
 
@@ -303,7 +345,8 @@ async function verify(machines) {
       progress.report({ message: name, increment: 100 / list.length });
       const b = await build(m, ac.signal);
       if (!b || b.code !== 0) {
-        state.shots.set(m, { machine: m, name, state: 'failed', when: new Date().toLocaleTimeString(), detail: 'build failed - see the output "Retro Workbench"' });
+        const counts = b && (b.errors || b.warnings) ? ` (${b.errors} errors, ${b.warnings} warnings: see Problems)` : '';
+        state.shots.set(m, { machine: m, name, state: 'failed', when: new Date().toLocaleTimeString(), detail: `build failed${counts} - see the output "Retro Workbench"` });
         updatePanel();
         results.push({ machine: m, ok: false, stage: 'build' });
         continue;
@@ -553,12 +596,13 @@ function activate(context) {
   out = vscode.window.createOutputChannel('Retro Workbench');
   tree = new Tree();
   const reg = (id, fn) => context.subscriptions.push(vscode.commands.registerCommand(id, fn));
-  context.subscriptions.push(out, vscode.window.createTreeView('retroWorkbench.machines', { treeDataProvider: tree, showCollapseAll: true, canSelectMany: true }));
+  diagnostics = vscode.languages.createDiagnosticCollection('retro-workbench');
+  context.subscriptions.push(out, diagnostics, vscode.window.createTreeView('retroWorkbench.machines', { treeDataProvider: tree, showCollapseAll: true, canSelectMany: true }));
 
   reg('retroWorkbench.refresh', guard(refresh));
   reg('retroWorkbench.build', onMachine(async (m) => {
     const r = await build(m);
-    if (r && r.code !== 0) { out.show(true); vscode.window.showErrorMessage(`${kitOf(m).desc.name}: build failed (exit ${r.code}).`); }
+    if (r && r.code !== 0) buildFailed(m, r);
     tree.changed();
     return r;
   }, 'Build for which machine?'));
@@ -621,7 +665,7 @@ function activate(context) {
   context.subscriptions.push(vscode.workspace.onDidGrantWorkspaceTrust(() => start()));
   const ready = start();
   // for the integration test and for other extensions
-  return { ready, refresh, state, build, shot, shotAll, verify, generateMcp, syncAgents, mcpConnect, kitOf, targetOf, shotStore };
+  return { ready, refresh, state, diagnostics: () => diagnostics, build, shot, shotAll, verify, generateMcp, syncAgents, mcpConnect, kitOf, targetOf, shotStore };
 }
 
 // the walkthrough of package.json (contributes.walkthroughs), as VS Code's Help > Welcome shows it

@@ -129,6 +129,33 @@ async function run() {
       assert.strictEqual(fs.readFileSync(path.join(root, 'CLAUDE.md'), 'utf8'), '@AGENTS.md\n');
       return `${once.split('\n').length} lines`;
     });
+    await step('compiler messages of two machines in the Problems view (cc65 + GCC on one file)', async () => {
+      const root = s.project.root;
+      fs.mkdirSync(path.join(root, 'core'), { recursive: true });
+      const src = path.join(root, 'core', 'broken.c');
+      fs.writeFileSync(src, 'int f(int a) { return a }\nint main(void) {\n    undefined_var = 3;\n    return f(1);\n}\n');
+      const c64 = api.targetOf('c64'), st = api.targetOf('atari-st');
+      const cc65 = path.join(api.kitOf('c64').dir, 'opt', 'cc65', 'bin', 'cl65');
+      const gcc = path.join(api.kitOf('atari-st').dir, 'opt', 'cross', 'bin', 'm68k-atari-mintelf-gcc');
+      const saved = [c64.build, st.build];
+      c64.build = `cd core && '${cc65}' -t c64 broken.c -o /dev/null`;
+      st.build = `'${gcc}' -Wall -c core/broken.c -o /dev/null`;
+      try {
+        const a = await api.build('c64'), b = await api.build('atari-st');
+        assert.ok(a.code !== 0 && b.code !== 0, 'both builds fail');
+        assert.deepStrictEqual([a.errors, b.errors], [2, 2], `errors c64 ${a.errors}, st ${b.errors}`);
+        const ds = api.diagnostics().get(vscode.Uri.file(src)) || [];
+        const lines = ds.map((d) => `${d.range.start.line + 1}:${d.range.start.character + 1} ${d.source} ${d.message}`).sort();
+        assert.ok(ds.some((d) => d.source === 'c64 (cc65)' && d.range.start.line === 2), lines.join('\n'));
+        assert.ok(ds.some((d) => d.source === 'atari-st (gcc)' && d.range.start.line === 0 && d.range.start.character === 23), lines.join('\n'));
+        // a good build of one machine takes only its own messages away
+        c64.build = 'true';
+        await api.build('c64');
+        const left = (api.diagnostics().get(vscode.Uri.file(src)) || []).map((d) => d.source);
+        assert.ok(left.length && left.every((x) => x === 'atari-st (gcc)'), left.join(', '));
+        return lines.join('\n');
+      } finally { [c64.build, st.build] = saved; await api.build('c64'); await api.build('atari-st'); }
+    });
     await step('shots panel opens', async () => { await vscode.commands.executeCommand('retroWorkbench.showShots'); });
     await step('MCP: connect to the CPC bridge without an emulator', async () => {
       const c = await api.mcpConnect('cpc');
