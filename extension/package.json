@@ -68,11 +68,11 @@
       {
         "id": "welcome",
         "title": "Retro Workbench: Prompt & Solder",
-        "description": "Write software for vintage computers - build, run and screenshot it on eight machines from one project.",
+        "description": "Write software for vintage computers - build, run and screenshot it on nine machines from one project.",
         "steps": [
           {
             "id": "hello", "title": "Welcome to the workbench",
-            "description": "One place to write software for retro computers: Atari XL, C64, Apple II, Amstrad/Schneider CPC, Atari ST, IBM PC, Sinclair QL and ZX Spectrum. The development kits do the work - compilers, emulators, screenshots - and the workbench drives them.\n[Open the Machines view](command:workbench.view.extension.retroWorkbench)",
+            "description": "One place to write software for retro computers: Atari XL, C64, Apple II, Amstrad/Schneider CPC, Atari ST, Commodore Amiga, IBM PC, Sinclair QL and ZX Spectrum. The development kits do the work - compilers, emulators, screenshots - and the workbench drives them.\n[Open the Machines view](command:workbench.view.extension.retroWorkbench)",
             "media": { "image": "media/logo.png", "altText": "The Prompt & Solder badge: a robot with a screwdriver and a circuit board - vintage computing and networking" },
             "completionEvents": ["onView:retroWorkbench.machines"]
           },

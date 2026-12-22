@@ -34,6 +34,12 @@ On its first start the extension opens its **Get Started** page (a VS Code walkt
 Prompt & Solder badge and four steps - kits, project, build and shot); later through
 **Retro Workbench: Welcome** in the command palette, or Help > Welcome.
 
+![The Get Started page: four steps and the Prompt & Solder badge](../docs/images/workbench-get-started.png)
+
+In a folder that is not trusted (Restricted Mode) nothing runs, and the view says why:
+
+![Restricted Mode: the Machines view explains why the workbench is switched off](../docs/images/workbench-restricted.png)
+
 The **Retro Workbench** icon in the activity bar (the robot of the badge) opens the **Machines** view:
 
 - **Kits** are found next to the opened folder (its parent folder), in its `devkits/` folder, and
@@ -92,6 +98,11 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
 
 Without a project file, Build/Shot/Run ask for the program file once per machine.
 
+![The inspector on a C64: the program's text screen, keys, a hex dump of screen memory, registers](../docs/images/workbench-inspector.png)
+
+*The inspector on the C64 with the program New project made: its text screen after two keys
+(`**`), the hex dump of screen memory, the registers.*
+
 ## Install as a package
 
 `tools/package.py` packs the extension as `../dist/retro-workbench-<version>.vsix` - VS Code's
@@ -130,6 +141,14 @@ In the top folder of the project. Two commands write one:
   each kit.
 - **Create a project file** writes one for code you have, for the machines you pick (the paths are
   guesses: correct `dir` and `program`).
+
+New project, step by step: where it goes, the machines, the result (the project in the view,
+`core/main.c` open), and Verify all on the four machines:
+
+![New project: in this folder or in a new folder](../docs/images/workbench-new-project-where.png)
+![New project: four machines ticked](../docs/images/workbench-new-project-machines.png)
+![After New project: the four machines in the view, core/main.c open](../docs/images/workbench-new-project-done.png)
+![Verify all: the hello screens of the Atari XL, C64, CPC and ZX Spectrum](../docs/images/workbench-verify-all.png)
 
 ```json
 {
@@ -183,7 +202,16 @@ tools/test.sh      # unit tests: kits, project file, command filling, runner, MC
 tools/itest.sh     # in a real VS Code: 4 machines built and shot, MCP against a running C64 emulator
 RWB_PROJECT=../../my-game tools/itest.sh   # a real project: every target built and shot
 RWB_VSIX=../dist/retro-workbench-0.1.0.vsix tools/itest.sh   # the same on the installed package
+tools/tour.sh ../docs/images/new   # the docs' screenshots, from real runs (see below)
 ```
+
+`tools/tour.sh OUT_DIR` takes the screenshots in `docs/images/workbench-*.png` again (about two
+minutes, needs ImageMagick's `import` and `xwininfo`): VS Code as an X11 window, first in a folder
+that is not trusted (Restricted Mode), then trusted in a new empty folder: Get Started, New project
+with four machines (its pick lists driven through VS Code's quick input commands), Verify all, and
+the C64 inspector on the new program in a hidden emulator (`make mcp MCP_HIDDEN=1`). The steps
+are in `test/integration/tour.js`; most pictures are cropped to the part that matters (crops for a
+maximized window).
 
 First real project (2026-12-17): Quest of the Four, eight clients (Atari XL, C64, Apple II, CPC,
 Atari ST, PC, QL, ZX Spectrum), all built, shot and in the game against a local server; the Amiga
@@ -198,8 +226,8 @@ MCP-without-emulator step) and a desktop session; it opens a VS Code window for 
 ## Status
 
 MVP step 2 of [CONCEPT.md](../CONCEPT.md), first slice (2026-12-17): kits, check, build, run, shot,
-shots panel, MCP tools; step 3 (Quest of the Four, Retro Game Battle) done. Tested on Linux. Not yet: a `.vsix` package, the "add machine" step from
-a kit template, macOS/WSL2 runs. The inspector (2026-12-22) is slim on purpose: no source view,
+shots panel, MCP tools; step 3 (Quest of the Four, Retro Game Battle) done. Tested on Linux. Since then: the `.vsix` package, New project, disk images,
+the inspector, text compare. Not yet: the "add machine" step from a kit template, macOS/WSL2 runs. The inspector (2026-12-22) is slim on purpose: no source view,
 no watch list, no disassembly.
 
 ## Licence

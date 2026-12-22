@@ -386,10 +386,13 @@ function buildFailed(machine, r) {
   });
 }
 
-function shotStore() {
+function shotStoreDir() {
   const base = state.project ? state.project.root
     : (vscode.workspace.workspaceFolders || [])[0]?.uri.fsPath;
-  const dir = base ? path.join(base, '.retroworkbench') : path.join(ctx.globalStorageUri.fsPath, 'retroworkbench');
+  return base ? path.join(base, '.retroworkbench') : path.join(ctx.globalStorageUri.fsPath, 'retroworkbench');
+}
+function shotStore() {
+  const dir = shotStoreDir();
   fs.mkdirSync(path.join(dir, 'shots'), { recursive: true });
   const gi = path.join(dir, '.gitignore');
   if (!fs.existsSync(gi)) fs.writeFileSync(gi, '# written by Retro Workbench: shots and other local results\n*\n');
@@ -549,7 +552,9 @@ async function syncAgents() {
 // ---- the panel ----------------------------------------------------------------------------
 /** The shots of earlier runs from .retroworkbench/shots/, so the panel has them after a restart. */
 function loadSavedShots() {
-  const dir = path.join(shotStore(), 'shots');
+  // only reads: a folder without shots gets no .retroworkbench/ just by being opened
+  const dir = path.join(shotStoreDir(), 'shots');
+  if (!fs.existsSync(dir)) return;
   for (const machine of fs.readdirSync(dir)) {
     if (state.shots.has(machine)) continue;
     const d = path.join(dir, machine), png = path.join(d, 'shot.png'), txt = path.join(d, 'shot.txt');
@@ -808,7 +813,7 @@ async function newProject() {
   const places = [{ label: '$(new-folder) In a new folder...', place: 'new' }];
   if (here && !fs.existsSync(path.join(here.uri.fsPath, project.FILE)))
     places.unshift({ label: `$(folder) In this folder: ${path.basename(here.uri.fsPath)}`, description: here.uri.fsPath, place: 'here' });
-  const place = places.length > 1 ? await vscode.window.showQuickPick(places, { placeHolder: 'Where does the new project go?' }) : places[0];
+  const place = places.length > 1 ? await vscode.window.showQuickPick(places, { title: 'New project', placeHolder: 'Where does the new project go?' }) : places[0];
   if (!place) return null;
   let root, name;
   if (place.place === 'here') {
@@ -823,7 +828,7 @@ async function newProject() {
     });
     if (!parent || !parent[0]) return null;
     name = await vscode.window.showInputBox({
-      prompt: `Project name: the folder in ${parent[0].fsPath}`, placeHolder: 'my-game',
+      title: 'New project', prompt: `Project name: the folder in ${parent[0].fsPath}`, placeHolder: 'my-game',
       validateInput: (v) => {
         if (!v.trim()) return 'A name, please';
         if (/[\/\\]/.test(v) || v.startsWith('.')) return 'One folder name, without / and not starting with a dot';
@@ -840,7 +845,7 @@ async function newProject() {
   }
   const picks = await vscode.window.showQuickPick(
     able.map((k) => ({ label: k.desc.name, description: `${k.desc.machine}${state.status.get(k.desc.machine) === 'not ready' ? ' (not set up yet: it makes the files, building needs make check ready)' : ''}`, kit: k })),
-    { canPickMany: true, placeHolder: `Machines of ${name} (each kit's make new writes its folder; program name ${newproject.slug(name)})` });
+    { canPickMany: true, title: `New project ${name} (program name ${newproject.slug(name)})`, placeHolder: 'The machines: each kit\'s make new writes its folder' });
   if (!picks || !picks.length) return null;
   const list = picks.map((p) => p.kit);
   const no = newproject.refuse(root, list);

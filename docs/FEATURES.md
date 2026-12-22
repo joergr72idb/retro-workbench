@@ -40,6 +40,10 @@ A new machine joins with a new kit: the extension itself does not change.
   writes a hello program for its machine, all sharing one `core/main.c`; the workbench writes the
   project file. Projects away from the kits get the kit folders in their settings. Without the
   workbench: `make new DIR=../my-game` in each kit.
+
+  ![New project: in this folder or in a new folder](images/workbench-new-project-where.png)
+  ![New project: four machines ticked](images/workbench-new-project-machines.png)
+  ![After New project: the machines in the view, core/main.c open](images/workbench-new-project-done.png)
 - **Project file** `retroworkbench.json`: the machines, where each one builds, which program it
   makes, shot length and keys. **Create a project file** writes one for existing code.
 - Without a project file, Build, Run and Shot ask for the program file once per machine.
@@ -56,6 +60,8 @@ A new machine joins with a new kit: the extension itself does not change.
 - **Shots panel:** all screens side by side at 4:3, screenshot and text; kept in
   `.retroworkbench/shots/` and shown again after a restart.
 - **Stop** a running emulator.
+
+![Verify all: the hello screens of the Atari XL, C64, CPC and ZX Spectrum](images/workbench-verify-all.png)
 
 ## Checks after a build
 
@@ -81,6 +87,8 @@ A new machine joins with a new kit: the extension itself does not change.
   joystick, hex dump, pause / continue / step / registers, breakpoints. What a kit's server cannot
   do is greyed out with the reason.
 
+![The inspector on a C64: text screen, keys, hex dump, registers](images/workbench-inspector.png)
+
 ## AI agents
 
 - **Write the MCP config** for VS Code (`.vscode/mcp.json`) and Claude Code (`.mcp.json`): one
@@ -95,13 +103,16 @@ A new machine joins with a new kit: the extension itself does not change.
 
 - **Get Started page** (a VS Code walkthrough): kits, project, Verify all.
 - **Restricted Mode:** in a folder that is not trusted, nothing runs; the view says why.
+
+![The Get Started page](images/workbench-get-started.png)
+![Restricted Mode: the Machines view explains why the workbench is switched off](images/workbench-restricted.png)
 - **Package:** `tools/package.py` makes a `.vsix` with Python alone (no Node, no npm). Install:
   `code --install-extension`. [INSTALL.md](../INSTALL.md) covers the setup.
 
 ## Tested
 
 - 76 unit tests, and an integration test in a real VS Code (19 steps), also on the installed
-  package.
+  package. The screenshots here come from real runs too (`extension/tools/tour.sh`).
 - Real projects: Quest of the Four (nine clients built, shot and in the game against a local
   server), Retro Game Battle (four clients through the menu), Retro Weather (nine machines), and a
   nine-machine project made by New project.
