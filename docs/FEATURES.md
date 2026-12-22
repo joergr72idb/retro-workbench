@@ -16,8 +16,8 @@ works on its own, without the workbench.
 - Screenshots of the main dialogs, and the new Prompt & Solder badge and banner.
 - Under every shot: emulator, compilers and the projects each kit is built on; vendor signs in the
   view.
-- **Web links**: the virtual FujiNet's web UI of a running machine, one click away in the browser
-  (no port to remember).
+- **Web links**: the virtual FujiNet's web UI of a running machine, one click away in the default
+  browser (no port to remember); the CPC gets its M4 SD card folder. Six kits declare them.
 - The C64 kit's `hello.c` clears the screen first, so its shot no longer depends on VICE's boot
   lines (Quest and RGB have the updated kit).
 
@@ -117,7 +117,9 @@ A new machine joins with a new kit: the extension itself does not change.
   Apple II, PC) and the kits' test web servers show as **running** under the machine in the view
   and on its card, and open in the default browser with one click - nobody has to know the port.
   The CPC gets its M4 SD card folder instead (the emulated M4 serves no web page). The kits declare
-  them (`web` in `retrokit.json`).
+  them (`web` in `retrokit.json`, the port from the kit's own `ports`, so a changed port is
+  followed); only pages on this computer and folders inside the kit. A wrong entry is skipped
+  and named under Problems: the machine still builds, runs and shoots.
 - **Stop** a running emulator.
 
 ![Verify all: the hello screens of the Atari XL, C64, CPC and ZX Spectrum](images/workbench-verify-all.png)
@@ -175,8 +177,8 @@ A new machine joins with a new kit: the extension itself does not change.
 - Each new command ran in the real VS Code test: a kit cloned through Get kits, the C64 setup in
   a terminal, the ZX Spectrum added to a project, a C64 shot kept as good and compared again, the
   C64's FujiNet web UI found running and handed to the browser.
-  The pickers and dialogs of Get kits, Set up and Add a machine were not clicked through by hand
-  yet.
+  The pickers and dialogs of Get kits, Set up and Add a machine, and a web link's click into the
+  real browser, were not tried by hand yet.
 - Real projects: Quest of the Four (nine clients built, shot and in the game against a local
   server), Retro Game Battle (four clients through the menu), Retro Weather (nine machines), and a
   nine-machine project made by New project.
