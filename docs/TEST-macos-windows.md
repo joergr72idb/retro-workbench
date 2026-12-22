@@ -37,19 +37,36 @@ on Windows also the **ZX Spectrum** (a Linux-only kit).
 ## Windows (WSL2)
 
 The workbench and the kits run inside Linux (Ubuntu in WSL2); VS Code on Windows shows them.
+VS Code is installed **on Windows** (the normal installer), not inside Ubuntu. Its extension
+**WSL** starts a small VS Code server inside Ubuntu, and the workbench runs there - next to the
+kits, `make` and the emulators. The window on Windows only shows it.
 
 1. **Before:** Windows 11 (emulator windows need WSLg; Windows 10 can do headless shots only).
    In PowerShell as administrator: `wsl --install` (Ubuntu), restart, create the Linux user.
    In Ubuntu: `sudo apt update && sudo apt install build-essential git python3 make`.
 2. **VS Code** on Windows, plus its extension **WSL** (by Microsoft).
 3. **Folder in Linux:** in the Ubuntu terminal `mkdir -p ~/retro/test && cd ~/retro/test && code .`
-   - a VS Code window opens with **WSL: Ubuntu** at the bottom left. Everything below happens in
+   - the first time this installs the VS Code server in Ubuntu by itself; then a VS Code window
+   opens with **WSL: Ubuntu** at the bottom left. Everything below happens in
    this window. (Do not use a folder under `/mnt/c/...`: slow, and file permissions break the
    setups.)
 4. **The .vsix into Linux:** copy it e.g. from Downloads: `cp /mnt/c/Users/<you>/Downloads/retro-workbench-0.1.0.vsix ~/`.
-   Then in the WSL window: Extensions view, `...`, **Install from VSIX...**, pick `~/retro-workbench-0.1.0.vsix`.
-   Expected: it installs **in WSL: Ubuntu** (the Extensions view says so), Get Started opens.
+   Then in the Ubuntu terminal `code --install-extension ~/retro-workbench-0.1.0.vsix` (inside WSL
+   this installs into the Ubuntu side), or in the WSL window: Extensions view, `...`, **Install from
+   VSIX...**, pick `~/retro-workbench-0.1.0.vsix` (the file picker shows the Linux files).
+   Expected: the Extensions view lists it under **WSL: Ubuntu - Installed**, the Retro Workbench
+   icon is in the activity bar, Get Started opens.
 5. Continue with **Both systems** below.
+
+**Not like this:**
+- Opening `\\wsl$\Ubuntu\home\...` in a normal (Windows) VS Code window: the workbench then runs on
+  Windows, where there is no `make`, no toolchain and no kit setup (Get kits says: on Windows use
+  WSL2).
+- VS Code installed inside Ubuntu (possible through WSLg, but not the normal way, and not what
+  users would do).
+
+**Expected on Windows:** emulator windows (Run) appear as normal Windows windows (WSLg, Windows 11);
+the FujiNet web UI link should open in the Windows browser - note whether it does.
 
 ## Both systems
 
