@@ -18,9 +18,10 @@ function html(shots, { cspSource = '', imageUri = (p) => p, title = 'Shots' } = 
     const txt = s.txt != null && s.txt !== '' ? `<details><summary>text screen</summary><pre>${esc(s.txt)}</pre></details>` : '';
     const when = s.when ? `<span class="when">${esc(s.when)}</span>` : '';
     const detail = s.detail ? `<div class="detail">${esc(s.detail)}</div>` : '';
+    const cmp = s.compare ? `<div class="compare ${esc(s.compare.state)}">${esc(s.compare.text)}</div>` : '';
     return `<section class="card ${esc(s.state)}" data-machine="${esc(s.machine)}">
   <h2>${esc(s.name)} <span class="state">${esc(s.state)}</span> ${when}</h2>
-  ${img}${txt}${detail}
+  ${img}${txt}${cmp}${detail}
 </section>`;
   }).join('\n');
   return `<!DOCTYPE html>
@@ -43,6 +44,9 @@ function html(shots, { cspSource = '', imageUri = (p) => p, title = 'Shots' } = 
   pre { font-family: var(--vscode-editor-font-family, monospace); font-size: 11px; line-height: 1.25; background: #0002; padding: 6px; overflow-x: auto; margin: 6px 0 0; }
   .detail { white-space: pre-wrap; font-size: .85em; opacity: .85; margin-top: 6px; }
   .empty { opacity: .7; }
+  .compare { white-space: pre-wrap; font-size: .85em; margin-top: 6px; padding: 4px 6px; border-left: 3px solid var(--vscode-testing-iconPassed, #3a3); }
+  .compare.differs, .compare.unreadable, .compare.empty { border-left-color: var(--vscode-editorWarning-foreground, #c90); }
+  .compare.reference, .compare.none { border-left-color: var(--vscode-panel-border, #8884); opacity: .8; }
 </style></head>
 <body>
 ${shots.length ? `<main>\n${cards}\n</main>` : '<p class="empty">No shots yet: use Shot on a machine, or "Build and shot all target machines".</p>'}

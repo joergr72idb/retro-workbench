@@ -140,6 +140,17 @@ the machines you pick.
   `"shot": { "ms": 40000, "command": "make shot SHOT_MS={ms} KEYS={keys}" }`.
 - Shots are copied to `.retroworkbench/shots/<machine>/` in the project (with a `.gitignore` that
   keeps them out of git), so the next shot in the same kit does not overwrite them.
+- `compare` (optional, 2026-12-22): `{ "reference": "c64", "ignore": ["\\+ FUJINET$"] }`. Every
+  machine's text screen (`shot.txt`) is compared with the reference machine's, word by word across
+  line breaks (so 32, 40 and 80 columns compare), without case (the C64 shows lower case where the
+  Apple shows upper case). Lines without two letters or digits in a row (map rows, borders) are
+  left out, and so are lines matching an `ignore` pattern (a regular expression, case ignored: the
+  machine's own name, a hero name, a clock). Each card in the shots panel says "same text", or how
+  many of the words are the same with the lines missing and the lines only on that machine. A
+  screen of question marks (the kit could not read an own font) shows as unreadable, an empty one
+  as empty. It runs after **Verify** on more than one machine, and with **Compare text screens with
+  the reference machine** on the shots there are. First real find (Retro Game Battle): the Apple II
+  client said `TCP BUILD 3`, the others `BUILD 4`.
 
 ## Tests
 

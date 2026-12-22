@@ -14,6 +14,7 @@ const agents = require('./agents');
 const problems = require('./problems');
 const memory = require('./memory');
 const inspector = require('./inspector');
+const compare = require('./compare');
 const crypto = require('crypto');
 
 const state = {
@@ -425,6 +426,7 @@ async function verify(machines) {
       results.push({ machine: m, ok: !!s && s.code === 0, stage: 'shot' });
     }
   });
+  if (state.project && state.project.compare && results.length > 1) await compareCommand();
   const bad = results.filter((r) => !r.ok);
   if (bad.length) vscode.window.showWarningMessage(`Verify: ${results.length - bad.length} ok, failed: ${bad.map((r) => `${r.machine} (${r.stage})`).join(', ')}`);
   else if (results.length) vscode.window.setStatusBarMessage(`Verify: ${results.length} ok`, 5000);
@@ -528,8 +530,46 @@ function showPanel() {
   updatePanel();
 }
 
+/**
+ * Every shot's text screen against the reference machine's (project field "compare"): sets
+ * record.compare = { state, text } on each record, or deletes it. Cheap: a few hundred words.
+ */
+function compareShots() {
+  const cmp = state.project && state.project.compare;
+  const ref = cmp && state.shots.get(cmp.reference);
+  for (const rec of state.shots.values()) {
+    delete rec.compare;
+    if (!cmp || rec.state !== 'ok') continue;
+    if (rec.machine === cmp.reference) { rec.compare = { state: 'reference', text: 'reference for the text comparison' }; continue; }
+    if (!ref || ref.state !== 'ok' || ref.txt == null) { rec.compare = { state: 'none', text: `vs ${cmp.reference}: no text screen of the reference yet (shoot it)` }; continue; }
+    if (rec.txt == null) { rec.compare = { state: 'none', text: 'no text screen (the kit writes no shot.txt)' }; continue; }
+    const res = compare.compare(ref.txt, rec.txt, { ignore: cmp.ignore });
+    rec.compare = { ...res, text: compare.summary(res, ref.name) };
+  }
+}
+
+async function compareCommand() {
+  const cmp = state.project && state.project.compare;
+  if (!cmp) {
+    vscode.window.showInformationMessage('Comparing text screens needs "compare": { "reference": "<machine>" } in retroworkbench.json.', 'Open it')
+      .then((a) => { if (a && state.project) vscode.window.showTextDocument(vscode.Uri.file(state.project.file)); });
+    return [];
+  }
+  loadSavedShots();
+  compareShots();
+  showPanel();
+  const list = [...state.shots.values()].filter((r) => r.compare && r.compare.state !== 'reference');
+  out.appendLine(`[compare] text screens vs ${cmp.reference}:`);
+  for (const r of list) out.appendLine(`  ${r.name}: ${r.compare.text.split('\n').join('\n    ')}`);
+  const differ = list.filter((r) => ['differs', 'unreadable', 'empty'].includes(r.compare.state));
+  if (differ.length) vscode.window.showWarningMessage(`Text screens vs ${cmp.reference}: ${differ.map((r) => `${r.machine}${r.compare.percent != null ? ` ${r.compare.percent} %` : ` ${r.compare.state}`}`).join(', ')} - details in the shots panel`, 'Show output').then((a) => { if (a) out.show(true); });
+  else if (list.length) vscode.window.setStatusBarMessage(`Text screens: all ${list.length} like ${cmp.reference}`, 5000);
+  return list.map((r) => ({ machine: r.machine, ...r.compare }));
+}
+
 function updatePanel() {
   if (!shotPanel) return;
+  compareShots();
   const w = shotPanel.webview;
   const order = [...state.targets.map((t) => t.machine), ...state.found.kits.map((k) => k.desc.machine)];
   const shots = [...state.shots.values()].sort((a, b) => order.indexOf(a.machine) - order.indexOf(b.machine));
@@ -790,6 +830,7 @@ function activate(context) {
   reg('retroWorkbench.mcpStart', onMachine(mcpStart, 'Start which emulator for MCP?'));
   reg('retroWorkbench.mcpCall', onMachine(mcpCall, 'MCP tool on which machine?'));
   reg('retroWorkbench.inspect', onMachine(openInspector, 'Inspect which machine?'));
+  reg('retroWorkbench.compare', compareCommand);
   reg('retroWorkbench.mcpDisconnect', onMachine(async (m) => { state.mcp.get(m)?.stop(); state.mcp.delete(m); tree.changed(); }));
   reg('retroWorkbench.openKit', onMachine(async (m) => {
     const readme = path.join(kitOf(m).dir, 'README.md');
@@ -815,7 +856,7 @@ function activate(context) {
   context.subscriptions.push(vscode.workspace.onDidGrantWorkspaceTrust(() => start()));
   const ready = start();
   // for the integration test and for other extensions
-  return { ready, refresh, state, diagnostics: () => diagnostics, checkMemory, openInspector, inspectors, build, shot, shotAll, verify, generateMcp, syncAgents, mcpConnect, kitOf, targetOf, shotStore };
+  return { ready, refresh, state, diagnostics: () => diagnostics, checkMemory, openInspector, inspectors, compareShots: compareCommand, build, shot, shotAll, verify, generateMcp, syncAgents, mcpConnect, kitOf, targetOf, shotStore };
 }
 
 // the walkthrough of package.json (contributes.walkthroughs), as VS Code's Help > Welcome shows it

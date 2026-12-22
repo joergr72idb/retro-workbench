@@ -243,6 +243,19 @@ async function run() {
       } finally { t.map = null; await api.build('c64'); }
     });
     await step('shots panel opens', async () => { await vscode.commands.executeCommand('retroWorkbench.showShots'); });
+    await step('compare: text screens against the C64 (project field compare, set for the test)', async () => {
+      const saved = api.state.project.compare;
+      api.state.project.compare = { reference: 'c64', ignore: [] };
+      try {
+        const res = await api.compareShots();
+        const ref = api.state.shots.get('c64');
+        assert.ok(ref && ref.compare && ref.compare.state === 'reference', `c64: ${JSON.stringify(ref && ref.compare)}`);
+        const others = res.filter((r) => r.machine !== 'c64');
+        assert.ok(others.length >= 2, `results: ${JSON.stringify(res)}`);
+        for (const r of others) assert.ok(['same', 'differs', 'unreadable', 'empty', 'none'].includes(r.state) && r.text.startsWith('vs ') || r.state === 'none', JSON.stringify(r));
+        return others.map((r) => `${r.machine}: ${r.text.split('\n')[0]}`).join('\n');
+      } finally { api.state.project.compare = saved; }
+    });
     await step('MCP: connect to the CPC bridge without an emulator', async () => {
       const c = await api.mcpConnect('cpc');
       assert.ok(c.serverInfo, 'serverInfo');

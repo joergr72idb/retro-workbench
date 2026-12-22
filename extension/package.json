@@ -48,6 +48,7 @@
       { "command": "retroWorkbench.run", "title": "Run in the emulator", "category": "Retro Workbench", "icon": "$(play)" },
       { "command": "retroWorkbench.shot", "title": "Shot (headless run + screenshot)", "category": "Retro Workbench", "icon": "$(device-camera)" },
       { "command": "retroWorkbench.shotAll", "title": "Verify all target machines (build + shot)", "category": "Retro Workbench", "icon": "$(run-all)" },
+      { "command": "retroWorkbench.compare", "title": "Compare text screens with the reference machine", "category": "Retro Workbench", "icon": "$(diff)" },
       { "command": "retroWorkbench.verify", "title": "Verify (build + shot)", "category": "Retro Workbench", "icon": "$(verified)" },
       { "command": "retroWorkbench.generateMcp", "title": "Write the MCP config for AI agents (.vscode/mcp.json, .mcp.json)", "category": "Retro Workbench", "icon": "$(plug)" },
       { "command": "retroWorkbench.syncAgents", "title": "Sync AGENTS.md and CLAUDE.md with the target machines", "category": "Retro Workbench", "icon": "$(sparkle)" },
@@ -97,6 +98,7 @@
     "menus": {
       "view/title": [
         { "command": "retroWorkbench.shotAll", "when": "view == retroWorkbench.machines", "group": "navigation@1" },
+        { "command": "retroWorkbench.compare", "when": "view == retroWorkbench.machines", "group": "agents@0" },
         { "command": "retroWorkbench.showShots", "when": "view == retroWorkbench.machines", "group": "navigation@2" },
         { "command": "retroWorkbench.refresh", "when": "view == retroWorkbench.machines", "group": "navigation@3" },
         { "command": "retroWorkbench.generateMcp", "when": "view == retroWorkbench.machines", "group": "agents@1" },

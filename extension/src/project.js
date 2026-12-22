@@ -11,7 +11,8 @@
 //              "shot": { "ms": 12000, "keys": "wait 3000ms; key SPACE" } },
 //     "ql":  { "dir": "clients/ql", "program": "clients/ql/build/ql/game",
 //              "shot": { "command": "make shot SHOT_MS={ms} KEYS={keys}", "outputs": ["build/shot.png"] } }
-//   }
+//   },
+//   "compare": { "reference": "c64", "ignore": ["\\+ FUJINET$"] }   optional: shot.txt vs the reference
 // }
 //
 // shot.command: the project's own shot instead of the kit's (a client that needs a bridge or a
@@ -19,6 +20,7 @@
 // writes, relative to dir (default build/shot.png and build/shot.txt).
 'use strict';
 const fs = require('fs');
+const compare = require('./compare');
 const path = require('path');
 
 const FILE = 'retroworkbench.json';
@@ -64,6 +66,10 @@ function readProject(root) {
       },
     });
   }
+  project.problems.push(...compare.validate(data.compare, project.machines.map((m) => m.machine)));
+  project.compare = data.compare && typeof data.compare.reference === 'string'
+    ? { reference: data.compare.reference, ignore: Array.isArray(data.compare.ignore) ? data.compare.ignore.filter((s) => { try { new RegExp(s); return true; } catch { return false; } }) : [] }
+    : null;
   return project;
 }
 

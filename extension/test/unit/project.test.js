@@ -52,3 +52,21 @@ test('match pairs targets with kits', () => {
   assert.deepStrictEqual(m.otherKits.map((k) => k.desc.machine), ['zx-spectrum']);
   assert.strictEqual(match(null, kits).otherKits.length, 2);
 });
+
+test('compare: the reference and ignore patterns; a wrong reference is a problem', () => {
+  const fs = require('fs'), os = require('os'), path = require('path');
+  const { readProject } = require('../../src/project');
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'rwb-cmp-'));
+  const write = (o) => fs.writeFileSync(path.join(d, 'retroworkbench.json'), JSON.stringify(o));
+  const machines = { c64: { program: 'a.prg' }, zx: { program: 'a.tap' } };
+  write({ machines, compare: { reference: 'c64', ignore: ['\\+ FUJINET$'] } });
+  let p = readProject(d);
+  assert.deepStrictEqual(p.compare, { reference: 'c64', ignore: ['\\+ FUJINET$'] });
+  assert.deepStrictEqual(p.problems, []);
+  write({ machines });
+  assert.strictEqual(readProject(d).compare, null);
+  write({ machines, compare: { reference: 'apple2' } });
+  p = readProject(d);
+  assert.match(p.problems.join(), /compare.reference must be one of the project's machines \(c64, zx\)/);
+  fs.rmSync(d, { recursive: true });
+});
