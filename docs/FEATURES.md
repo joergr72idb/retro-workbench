@@ -23,6 +23,8 @@ works on its own, without the workbench.
   fixed to the tested commits, so a setup next month builds the same tools as today.
 - **Versions on this computer** under every card and machine, copied in one click for a bug
   report; a note when a tool from apt differs from the tested one.
+- **Kit tags**: all nine kits are tagged `v1.0` (each checked: ready, shot OK; the tag's message
+  lists the tool versions). Get kits clones the newest tag instead of the newest state.
 - The C64 kit's `hello.c` clears the screen first, so its shot no longer depends on VICE's boot
   lines (Quest and RGB have the updated kit).
 
@@ -64,6 +66,8 @@ A new machine joins with a new kit: the extension itself does not change.
 - **Get kits:** pick the kits you want from the nine public ones; the workbench clones them from
   GitHub next to the project (or into a chosen folder, which it adds to the setting) and finds them.
   Also from the empty view, and from a target machine without a kit.
+  Each kit comes at its newest version tag (`v1.0`: a tested set); a kit without tags at its
+  newest state.
 - **Set up:** a kit's own setup script (it builds the kit's tools into its `opt/`, once), in a
   terminal you can watch; several kits one after another. The scripts never use sudo: a missing
   system package is printed as an apt line for your own terminal. When the terminal closes, the
@@ -184,7 +188,7 @@ A new machine joins with a new kit: the extension itself does not change.
 
 ## Tested
 
-- 112 unit tests, and an integration test in a real VS Code (24 steps), also on the installed
+- 114 unit tests, and an integration test in a real VS Code (24 steps), also on the installed
   package. The screenshots here come from real runs too (`extension/tools/tour.sh`).
 - Each new command ran in the real VS Code test: a kit cloned through Get kits, the C64 setup in
   a terminal, the ZX Spectrum added to a project, a C64 shot kept as good and compared again, the
@@ -193,7 +197,11 @@ A new machine joins with a new kit: the extension itself does not change.
 - Pinning: fresh clones of cc65, binutils and GCC landed on the pinned commits (the GCC branch had
   already moved on - a setup today would have built another compiler); the C64 kit's cc65 rebuilt
   at its pin gave byte-identical programs. `make versions` at once found a kit part on this
-  computer that is older than its pin (the CPC's optional fujinet library).
+  computer that is older than its pin (the CPC's optional fujinet library); it was brought to
+  the pin before tagging.
+- Tags: before `v1.0` every kit was clean and pushed, `make check` ready, and its own sample shot
+  (hello screens; the Apple II boots FujiNet's CONFIG, the PC FreeDOS with the FujiNet driver).
+  Get kits cloned the ZX Spectrum kit from GitHub at `v1.0`.
   The pickers and dialogs of Get kits, Set up and Add a machine, and a web link's click into the
   real browser, were not tried by hand yet.
 - Real projects: Quest of the Four (nine clients built, shot and in the game against a local
@@ -207,7 +215,5 @@ A new machine joins with a new kit: the extension itself does not change.
   is in the kits.
 - The inspector is slim on purpose: no source view, no watch list, no disassembly.
 - No marketplace release; private repository.
-- Kit tags: Get kits still clones each kit's newest state (`main`); tagging tested sets and
-  cloning the newest tag is the next step.
 - A full fresh setup of a kit with the pinned versions was not run (hours per kit); the pins
   were checked against the tools built here instead.

@@ -45,6 +45,37 @@ test('clone: a local kit repository, and a wrong URL fails without asking', asyn
   assert.ok(fs.existsSync(path.join(dir, 'zx kit', 'retrokit.json')));
 });
 
+test('newestTag: version tags only, numbers compared as numbers', () => {
+  const ls = (...t) => t.map((x, i) => `${'a'.repeat(39)}${i}\trefs/tags/${x}`).join('\n');
+  assert.strictEqual(g.newestTag(ls('v1.0', 'v1.10', 'v1.9', 'v1.2')), 'v1.10');
+  assert.strictEqual(g.newestTag(ls('v1.0', 'v2', 'latest', 'nightly-v3.0', 'v1.5.1')), 'v2');
+  assert.strictEqual(g.newestTag(ls('v1.0', 'v1.0.1')), 'v1.0.1');
+  assert.strictEqual(g.newestTag(ls('latest', 'release-1')), null);
+  assert.strictEqual(g.newestTag(''), null);
+});
+
+test('clone: the newest version tag (a tested set), without tags the default branch', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rwb-gk-'));
+  const env = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
+  const git = (cwd, ...a) => execFileSync('git', a, { cwd, env, stdio: 'pipe' });
+  const repo = path.join(dir, 'kit');
+  fs.mkdirSync(repo);
+  git(repo, 'init', '-q', '-b', 'main');
+  const commit = (v) => { fs.writeFileSync(path.join(repo, 'retrokit.json'), `{"v":"${v}"}`); git(repo, 'add', '.'); git(repo, 'commit', '-qm', v); };
+  commit('one'); git(repo, 'tag', '-a', 'v1.9', '-m', 'set');
+  commit('two'); git(repo, 'tag', '-a', 'v1.10', '-m', 'set');
+  commit('three (not tested yet)');
+  const [tagged] = await g.clone({ run, entries: [{ machine: 'm', url: repo, target: path.join(dir, 'a') }] });
+  assert.strictEqual(tagged.ok, true, tagged.output);
+  assert.strictEqual(tagged.tag, 'v1.10');
+  assert.match(fs.readFileSync(path.join(dir, 'a', 'retrokit.json'), 'utf8'), /two/);
+  git(repo, 'tag', '-d', 'v1.9'); git(repo, 'tag', '-d', 'v1.10');
+  const [plain] = await g.clone({ run, entries: [{ machine: 'm', url: repo, target: path.join(dir, 'b') }] });
+  assert.strictEqual(plain.tag, null);
+  assert.match(fs.readFileSync(path.join(dir, 'b', 'retrokit.json'), 'utf8'), /three/);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test('setupScript: per system, sh or bash by the first line, reasons', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rwb-gk-'));
   fs.mkdirSync(path.join(dir, 'tools'));

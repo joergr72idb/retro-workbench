@@ -41,6 +41,9 @@ command palette, 2026-12-22): a list of the nine public kits not found yet; the 
 cloned from GitHub (`git clone`, never asking for a password) next to the open folder, into a kit
 folder of the settings, or into a chosen folder, which is then added to
 `retroWorkbench.kitFolders`. A folder of that name that is there already is left alone.
+Each kit comes at its **newest version tag** (`v1.0`, ...: a tested set - the setup pins every
+tool, the tag's message lists them); a kit without tags comes at its newest state. The kit is
+then on no branch; `git fetch --tags && git checkout v1.1` in its folder takes a newer set.
 **Set up** (a not-ready machine's button, its menu, or for several kits from the `...` menu) runs
 each kit's `setup.linux` / `setup.macos` script from its `retrokit.json`, one after another in a
 terminal: they build the tools into the kit and never use sudo, a missing system package comes as

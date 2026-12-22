@@ -741,7 +741,7 @@ async function getKits(opts = {}) {
   const ok = results.filter((r) => r.ok), bad = results.filter((r) => !r.ok);
   if (bad.length) { out.show(true); vscode.window.showErrorMessage(`Get kits: cloning failed for ${bad.map((r) => r.machine).join(', ')} (see the output).`); }
   if (ok.length && opts.setup !== false) {
-    const go = await vscode.window.showInformationMessage(`Cloned ${ok.length} kit${ok.length === 1 ? '' : 's'} into ${dir}. Set ${ok.length === 1 ? 'it' : 'them'} up now? The setup builds the tools into each kit (minutes to an hour), in a terminal.`, 'Set up now', 'Later');
+    const go = await vscode.window.showInformationMessage(`Cloned ${ok.length} kit${ok.length === 1 ? '' : 's'} into ${dir} (${ok.map((r) => `${kitOf(r.machine)?.desc.name || r.machine} ${r.tag || 'newest state'}`).join(', ')}). Set ${ok.length === 1 ? 'it' : 'them'} up now? The setup builds the tools into each kit (minutes to an hour), in a terminal.`, 'Set up now', 'Later');
     if (go === 'Set up now') await setupKits(ok.map((r) => r.machine));
   }
   return results;

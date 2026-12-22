@@ -40,20 +40,41 @@ function plan(catalog, foundKits, dir) {
 }
 
 /**
- * clone({ entries, run, log, signal }) -> [{ machine, target, ok, output }], one after another
- * (git asks for nothing: GIT_TERMINAL_PROMPT=0, a private or wrong URL fails instead of waiting).
+ * The newest version tag in `git ls-remote --tags --refs` output: v1.0, v1.2, v1.10 -> 'v1.10'
+ * (numbers compared as numbers), or null when there is none. A tag is a tested set: the kit's
+ * setup pins every tool, the tag's message lists them (make versions).
+ */
+function newestTag(lsRemote) {
+  const tags = String(lsRemote || '').split('\n').map((l) => (l.match(/\trefs\/tags\/(v\d+(?:\.\d+)*)$/) || [])[1]).filter(Boolean);
+  const key = (t) => t.slice(1).split('.').map(Number);
+  tags.sort((a, b) => {
+    const x = key(a), y = key(b);
+    for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (y[i] || 0) - (x[i] || 0);
+    return 0;
+  });
+  return tags[0] || null;
+}
+
+/**
+ * clone({ entries, run, log, signal }) -> [{ machine, target, ok, tag, output }], one after
+ * another: each kit at its newest version tag (a tested set), a kit without tags at its default
+ * branch. git asks for nothing: GIT_TERMINAL_PROMPT=0, a private or wrong URL fails instead of
+ * waiting.
  */
 async function clone({ entries, run, log, signal }) {
   const results = [];
+  const env = { GIT_TERMINAL_PROMPT: '0' };
   for (const e of entries) {
     if (signal && signal.aborted) break;
     fs.mkdirSync(path.dirname(e.target), { recursive: true });
-    const cmd = `git clone --quiet ${shq(e.url)} ${shq(e.target)}`;
+    const ls = await run(`git ls-remote --tags --refs ${shq(e.url)}`, path.dirname(e.target), { env, signal });
+    const tag = ls.code === 0 ? newestTag(ls.output) : null;
+    const cmd = `git clone --quiet${tag ? ` --branch ${shq(tag)}` : ''} ${shq(e.url)} ${shq(e.target)}`;
     if (log) log(`$ ${cmd}`);
-    const r = await run(cmd, path.dirname(e.target), { env: { GIT_TERMINAL_PROMPT: '0' }, signal });
+    const r = await run(cmd, path.dirname(e.target), { env, signal });
     const ok = r.code === 0 && fs.existsSync(path.join(e.target, 'retrokit.json'));
-    if (log) log(ok ? `  ${e.machine}: ${e.target}` : `  ${e.machine}: failed\n${r.output.trim()}`);
-    results.push({ machine: e.machine, target: e.target, ok, output: r.output });
+    if (log) log(ok ? `  ${e.machine}: ${e.target} (${tag || 'no tag yet: the newest state'})` : `  ${e.machine}: failed\n${r.output.trim()}`);
+    results.push({ machine: e.machine, target: e.target, ok, tag, output: r.output });
   }
   return results;
 }
@@ -95,4 +116,4 @@ function setupShell(items) {
   return lines.join('\n');
 }
 
-module.exports = { CATALOG, plan, clone, setupScript, setupShell, shq };
+module.exports = { newestTag, CATALOG, plan, clone, setupScript, setupShell, shq };
