@@ -50,8 +50,8 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
   ports). A shot that writes nothing shows no old picture. **Verify all target machines** (the
   button above the view) does it for every target of the project and shows all screens side by side.
 - **Compiler messages in the Problems view**: after each build the workbench reads the output of
-  cc65, ca65, SDCC (with its assembler sdasz80) and GCC and lists errors and warnings with file and
-  line, clickable. The source column names the machine and the compiler (`c64 (cc65)`,
+  cc65, ca65, SDCC (with its assembler sdasz80), GCC, vbcc and vasm (Amiga), Open Watcom (PC) and
+  z88dk (ZX Spectrum) and lists errors and warnings with file and line, clickable. The source column names the machine and the compiler (`c64 (cc65)`,
   `atari-st (gcc)`), so a shared C core built by several kits shows every machine's messages; a
   good build takes only its own machine's messages away. Paths are resolved from the build folder,
   through `make[1]: Entering directory` lines, and, for a build that changed folder itself, by

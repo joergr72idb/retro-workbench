@@ -227,7 +227,7 @@ async function build(machine, signal) {
     publishProblems();
     const r = await run(cmd, cwd, { log: logRun(machine, cmd, cwd), signal });
     if (r.code !== 0) out.appendLine(`[${machine}] build failed (exit ${r.code})`);
-    const found = problems.parse(r.output, cwd);
+    const found = problems.parse(r.output, cwd, { gccName: problems.gccNameOf(kit.desc) });
     state.problems.set(machine, found);
     publishProblems();
     r.errors = found.filter((d) => d.severity === 'error').length;

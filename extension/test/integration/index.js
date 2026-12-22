@@ -156,6 +156,39 @@ async function run() {
         return lines.join('\n');
       } finally { [c64.build, st.build] = saved; await api.build('c64'); await api.build('atari-st'); }
     });
+    await step('compiler messages of vbcc, Open Watcom and z88dk (kits outside the project)', async () => {
+      const root = s.project.root;
+      const src = path.join(root, 'core', 'broken2.c');
+      fs.mkdirSync(path.dirname(src), { recursive: true });
+      fs.writeFileSync(src, 'int main(void)\n{\n    return nothing;\n}\n');
+      const k = (m) => api.kitOf(m);
+      const cmds = {
+        amiga: `VBCC=opt/vbcc PATH=opt/vbcc/bin:$PATH vc +aos68k -c '${src}' -o /dev/null`,
+        pc: `WATCOM=$PWD/opt/watcom INCLUDE=$PWD/opt/watcom/h PATH=$PWD/opt/watcom/binl64:$PATH wcc -q -0 -bt=dos -ms -fo=/dev/null '${src}'`,
+        'zx-spectrum': `ZCCCFG=$PWD/opt/z88dk/lib/config/ PATH=$PWD/opt/z88dk/bin:$PATH zcc +zx -vn -c '${src}' -o /dev/null`,
+      };
+      const saved = {};
+      const lines = [];
+      try {
+        for (const [m, cmd] of Object.entries(cmds)) {
+          assert.ok(k(m), `kit ${m}`);
+          saved[m] = k(m).desc.commands.build;
+          k(m).desc.commands.build = cmd;
+          const r = await api.build(m);
+          assert.ok(r.code !== 0, `${m}: the build fails`);
+          assert.strictEqual(r.errors, 1, `${m}: one error\n${r.output}`);
+        }
+        const ds = api.diagnostics().get(vscode.Uri.file(src)) || [];
+        for (const d of ds) lines.push(`${d.range.start.line + 1}:${d.range.start.character + 1} ${d.source} ${d.code || ''} ${d.message}`);
+        lines.sort();
+        for (const want of ['amiga (vbcc)', 'pc (watcom)', 'zx-spectrum (z88dk)'])
+          assert.ok(ds.some((d) => d.source === want && d.range.start.line === 2), `${want} on line 3:\n${lines.join('\n')}`);
+        return lines.join('\n');
+      } finally {
+        for (const [m, cmd] of Object.entries(saved)) k(m).desc.commands.build = cmd;
+        for (const m of Object.keys(cmds)) api.state.problems.delete(m);
+      }
+    });
     await step('shots panel opens', async () => { await vscode.commands.executeCommand('retroWorkbench.showShots'); });
     await step('MCP: connect to the CPC bridge without an emulator', async () => {
       const c = await api.mcpConnect('cpc');

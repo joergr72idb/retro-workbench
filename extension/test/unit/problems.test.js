@@ -136,3 +136,87 @@ test('a build that changed folder: a file found once below the build folder is u
   const ds = parse('broken.c:3: Error: Undeclared identifier\nsame.c:1: Error: which one\nhidden.c:1: Error: no\n', root);
   assert.deepStrictEqual(ds.map((d) => path.relative(root, d.file)), ['core/broken.c']);
 });
+
+// real output 2026-12-22: vbcc 0.9 (vc +aos68k) + vasmm68k_mot 1.9a, Open Watcom v2 wcc/wasm/wlink,
+// z88dk (zcc +zx: sccz80, z80asm, zcpp)
+test('vbcc and vasm: "error N in line L of file", source echo lines and vlink left out', () => {
+  const root = tree(['src/bad2.c', 'src/warn.c', 'src/inc.c', 'src/a.s']);
+  const out = `>int f(int a) { return a }
+warning 54 in line 1 of "src/bad2.c": ; expected
+>    int x = "text";
+error 39 in line 3 of "src/bad2.c": invalid types for assignment
+>    undefined_var = 3;
+error 82 in line 4 of "src/bad2.c": unknown identifier <undefined_var>
+2 errors found!
+vbccm68k -quiet "src/bad2.c" -o= "/tmp/fileRirmBB.asm" -hunkdebug -amiga-softfloat  -O=1 -I"$VBCC"/targets/m68k-amigaos/include failed
+>int main(void) { int unused; char c = 300;
+warning 363 in line 1 of "src/warn.c": constant implicitly truncated
+>#include "nope.h"
+error 248 in line 1 of "src/inc.c": file 'nope.h' not found
+fileha7mGF.o: In "_main":
+Error 21: fileha7mGF.o (CODE+0x2): Reference to undefined symbol _g.
+
+error 2 in line 2 of "src/a.s": unknown mnemonic <bogus>
+>	bogus d0
+vasm 1.9a (c) in 2002-2022 Volker Barthelmann
+`;
+  assert.deepStrictEqual(short(parse(out, root)), [
+    'bad2.c:1:0 warning vbcc #54: ; expected',
+    'bad2.c:3:0 error vbcc #39: invalid types for assignment',
+    'bad2.c:4:0 error vbcc #82: unknown identifier <undefined_var>',
+    'warn.c:1:0 warning vbcc #363: constant implicitly truncated',
+    "inc.c:1:0 error vbcc #248: file 'nope.h' not found",
+    'a.s:2:0 error vbcc #2: unknown mnemonic <bogus>',
+  ]);
+});
+
+test('Open Watcom: file(line): Error!/Warning!/Note! with codes, wlink left out', () => {
+  const root = tree(['src/bad2.c', 'src/inc.c', 'src/w.asm']);
+  const out = `src/bad2.c(1): Error! E1009: Expecting ';' but found '}'
+src/bad2.c(3): Warning! W102: Type mismatch (warning)
+src/bad2.c(3): Note! N2003: source conversion type is 'char *'
+src/bad2.c(4): Error! E1011: Symbol 'undefined_var' has not been declared
+src/inc.c(1): Error! E1055: Unable to open 'nope.h'
+Error! E2028: g_ is an undefined reference
+file link.obj(link.obj): undefined symbol g_
+src/w.asm(5): Error! E032: Syntax error
+`;
+  assert.deepStrictEqual(short(parse(out, root)), [
+    "bad2.c:1:0 error watcom #E1009: Expecting ';' but found '}'",
+    'bad2.c:3:0 warning watcom #W102: Type mismatch (warning)',
+    "bad2.c:3:0 info watcom #N2003: source conversion type is 'char *'",
+    "bad2.c:4:0 error watcom #E1011: Symbol 'undefined_var' has not been declared",
+    "inc.c:1:0 error watcom #E1055: Unable to open 'nope.h'",
+    'w.asm:5:0 error watcom #E032: Syntax error',
+  ]);
+});
+
+test('z88dk: sccz80 in GCC form named z88dk, z80asm, preprocessor, linker line left out', () => {
+  const root = tree(['src/bad2.c', 'src/inc.c', 'src/link2.c', 'src/z.asm', 'src/w4.c']);
+  const out = `src/bad2.c:1:25: fatal error: Expected ';'
+Compilation aborted
+src/w4.c:4:14: warning: Incompatible pointer type to non-pointer. From char * s to int i [-Wincompatible-pointer-types]
+src/inc.c:1: file 'nope.h' not found
+src/link2.c::main::0::1:4: error: undefined symbol: _g
+  ^---- _g
+src/z.asm:2: error: syntax error
+  ^---- bogus
+src/z.asm:3: error: undefined symbol: nowhere
+  ^---- nowhere
+`;
+  assert.deepStrictEqual(short(parse(out, root, { gccName: 'z88dk' })), [
+    "bad2.c:1:25 error z88dk: Expected ';'",
+    'w4.c:4:14 warning z88dk: Incompatible pointer type to non-pointer. From char * s to int i [-Wincompatible-pointer-types]',
+    "inc.c:1:0 error z88dk: file 'nope.h' not found",
+    'z.asm:2:0 error z88dk: syntax error',
+    'z.asm:3:0 error z88dk: undefined symbol: nowhere',
+  ]);
+});
+
+test('the compiler name for GCC-style messages comes from the kit', () => {
+  const { gccNameOf } = require('../../src/problems');
+  assert.strictEqual(gccNameOf({ languages: [{ id: 'c', tool: 'z88dk (zcc +zx, sccz80, classic library)' }] }), 'z88dk');
+  assert.strictEqual(gccNameOf({ languages: [{ id: 'c', tool: 'SDCC (-mz80, kit crt0 at &4000)' }, { id: 'asm', tool: 'RASM' }] }), 'sdcc');
+  assert.strictEqual(gccNameOf({ languages: [{ id: 'c', tool: 'GCC 13 m68k-atari-mintelf' }] }), 'gcc');
+  assert.strictEqual(gccNameOf({}), 'gcc');
+});

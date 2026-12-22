@@ -9,15 +9,31 @@
 //   older cc65:                                     src/bad.c(5): Error: ...
 //   SDCC (with a message number, maybe more lines): src/bad2.c:2: error 47: indirections to ...
 //                                                     from type 'const-char [5] __code'
+//   vbcc, vasm (Amiga):                             error 39 in line 3 of "src/bad2.c": invalid ...
+//   Open Watcom wcc, wasm (PC):                     src/bad2.c(1): Error! E1009: Expecting ';' ...
+//   z88dk: sccz80 as GCC (file:line:col:), z80asm   src/z.asm:2: error: syntax error
+//          and its preprocessor                     src/inc.c:1: file 'nope.h' not found
 // Linker messages carry no line (GCC's "file.c:(.text+0x6): undefined reference", SDCC's
-// "?ASlink-Warning-...", ld65's temporary .s files that are gone): they stay in the output only.
+// "?ASlink-Warning-...", ld65's temporary .s files that are gone, vlink's "Error 21: x.o (CODE+0x2)",
+// wlink's "Error! E2028:" without a file, z88dk's "file.c::main::0::1:4:" whose numbers are no
+// source line): they stay in the output only.
 'use strict';
 const fs = require('fs');
 const path = require('path');
 
 const PATTERNS = [
-  // GCC style: file:line:col: kind: message
+  // z88dk's linker: file::function::n::a:b: no source line - left out (before the GCC form)
+  { tool: null, re: /^.+?::[^:]*::\d+::\d+:\d+: / },
+  // GCC style: file:line:col: kind: message (also sccz80, SDCC's preprocessor)
   { tool: 'gcc', re: /^(.+?):(\d+):(\d+): (fatal error|error|warning|note): (.*)$/ },
+  // vbcc, vasm: error|warning N in line L of "file": message
+  { tool: 'vbcc', re: /^(error|warning|fatal error) (\d+) in line (\d+) of "(.+?)": ?(.*)$/ },
+  // Open Watcom: file(line): Error!|Warning!|Note! E1009: message
+  { tool: 'watcom', re: /^(.+?)\((\d+)\): (Error|Warning|Note)! ([EWN]\d+): (.*)$/ },
+  // z88dk's z80asm: file:line: error|warning: message (no column, lower case)
+  { tool: 'z88dk', re: /^(.+?):(\d+): (error|warning): (.*)$/ },
+  // z88dk's preprocessor: file:line: file 'x.h' not found
+  { tool: 'z88dk-include', re: /^(.+?):(\d+): (file '.*' not found)$/ },
   // SDCC: file:line: error|warning N: message
   { tool: 'sdcc', re: /^(.+?):(\d+): (error|warning) (\d+): ?(.*)$/, more: true },
   // cc65 / ca65 / sdas: file:line: Error|Warning|Fatal: message (sdas also "Error: <o> ...")
@@ -59,12 +75,14 @@ function findUnder(root, rel, depth = 6, limit = 2000) {
 }
 
 /**
- * parse(output, cwd) -> [{ file, line, column, severity, message, code, tool }]
+ * parse(output, cwd, { gccName }) -> [{ file, line, column, severity, message, code, tool }]
+ * gccName names the compiler behind GCC-style messages (z88dk's sccz80 and SDCC's preprocessor
+ * write them too); default 'gcc'.
  * file is absolute, line and column count from 1 (column 0 = unknown). A relative path that is not
  * in the build folder is looked for below it (one match only). Messages for files that do not
  * exist are left out (temporary files); the same message twice counts once.
  */
-function parse(output, cwd) {
+function parse(output, cwd, opts = {}) {
   const found = [], seen = new Set();
   const dirs = [cwd];
   let last = null;                     // an SDCC message that may go on in indented lines
@@ -90,11 +108,15 @@ function parse(output, cwd) {
     last = null;
     for (const p of PATTERNS) {
       if (!(m = p.re.exec(line))) continue;
+      if (!p.tool) break;
       let d;
-      if (p.tool === 'gcc') d = { file: m[1], line: +m[2], column: +m[3], severity: severity(m[4]), message: m[5], code: null };
+      if (p.tool === 'gcc') d = { file: m[1], line: +m[2], column: +m[3], severity: severity(m[4]), message: m[5], code: null, tool: opts.gccName || 'gcc' };
+      else if (p.tool === 'vbcc') d = { file: m[4], line: +m[3], column: 0, severity: severity(m[1]), message: m[5], code: m[2] };
+      else if (p.tool === 'watcom') d = { file: m[1], line: +m[2], column: 0, severity: severity(m[3]), message: m[5], code: m[4] };
+      else if (p.tool === 'z88dk-include') d = { file: m[1], line: +m[2], column: 0, severity: 'error', message: m[3], code: null, tool: 'z88dk' };
       else if (p.tool === 'sdcc') d = { file: m[1], line: +m[2], column: 0, severity: severity(m[3]), message: m[5], code: m[4] };
       else d = { file: m[1], line: +m[2], column: 0, severity: severity(m[3]), message: m[4], code: null };
-      d.tool = p.tool;
+      d.tool = d.tool || p.tool;
       d.file = locate(d.file.trim());
       if (!fs.existsSync(d.file) || d.line < 1) break;
       const key = `${d.file}:${d.line}:${d.column}:${d.severity}:${d.message}`;
@@ -108,4 +130,12 @@ function parse(output, cwd) {
   return found;
 }
 
-module.exports = { parse };
+/** The compiler behind GCC-style messages for a kit, from its languages (retrokit.json). */
+function gccNameOf(desc) {
+  const tools = ((desc && desc.languages) || []).map((l) => String(l.tool || '')).join(' ');
+  if (/z88dk/i.test(tools)) return 'z88dk';
+  if (/\bSDCC\b/i.test(tools)) return 'sdcc';
+  return 'gcc';
+}
+
+module.exports = { parse, gccNameOf };
