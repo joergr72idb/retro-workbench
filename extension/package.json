@@ -59,6 +59,7 @@
       { "command": "retroWorkbench.makeDisk", "title": "Make disk image", "category": "Retro Workbench", "icon": "$(save)" },
       { "command": "retroWorkbench.generateMcp", "title": "Write the MCP config for AI agents (.vscode/mcp.json, .mcp.json)", "category": "Retro Workbench", "icon": "$(plug)" },
       { "command": "retroWorkbench.syncAgents", "title": "Sync AGENTS.md and CLAUDE.md with the target machines", "category": "Retro Workbench", "icon": "$(sparkle)" },
+      { "command": "retroWorkbench.openWeb", "title": "Open a web page of the machine (e.g. the FujiNet web UI) in your browser", "category": "Retro Workbench", "icon": "$(link-external)" },
       { "command": "retroWorkbench.showShots", "title": "Show the shots", "category": "Retro Workbench", "icon": "$(preview)" },
       { "command": "retroWorkbench.mcpStart", "title": "Start the emulator for MCP (make mcp)", "category": "Retro Workbench", "icon": "$(debug-alt)" },
       { "command": "retroWorkbench.mcpCall", "title": "Call an MCP tool", "category": "Retro Workbench", "icon": "$(symbol-method)" },
@@ -119,6 +120,8 @@
         { "command": "retroWorkbench.syncAgents", "when": "view == retroWorkbench.machines", "group": "agents@2" }
       ],
       "view/item/context": [
+        { "command": "retroWorkbench.openWeb", "when": "view == retroWorkbench.machines && viewItem =~ /^web-/", "group": "inline@0" },
+        { "command": "retroWorkbench.openWeb", "when": "view == retroWorkbench.machines && viewItem =~ /^web-/", "group": "1_web@0" },
         { "command": "retroWorkbench.build", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "inline@1" },
         { "command": "retroWorkbench.run", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "inline@2" },
         { "command": "retroWorkbench.shot", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "inline@3" },

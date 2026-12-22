@@ -19,6 +19,7 @@ const newproject = require('./newproject');
 const ports = require('./ports');
 const good = require('./good');
 const getkits = require('./getkits');
+const web = require('./web');
 const crypto = require('crypto');
 
 const state = {
@@ -33,8 +34,9 @@ const state = {
   problems: new Map(), // machine -> compiler messages of its last build
   memory: new Map(),   // machine -> { file, results } or { missing } or { error } after its last build
   disks: new Map(),    // machine -> { ok, image, when } or { ok: false, image, error } of its last disk image
+  web: new Map(),      // 'machine:i' -> true while the web link's port answers (pollWeb)
 };
-let out, tree, shotPanel, ctx, diagnostics;
+let out, tree, treeView, shotPanel, ctx, diagnostics;
 
 // ---- finding kits and the project ---------------------------------------------------------
 function expand(p, base) {
@@ -153,6 +155,8 @@ class Tree {
     it.tooltip = node.tooltip || `${node.label}${node.description ? ': ' + node.description : ''}`;
     if (node.icon) it.iconPath = new vscode.ThemeIcon(node.icon);
     if (node.file) it.command = { command: 'vscode.open', title: 'Open', arguments: [vscode.Uri.file(node.file)] };
+    if (node.command) it.command = node.command;
+    if (node.contextValue) it.contextValue = node.contextValue;
     return it;
   }
 }
@@ -181,6 +185,12 @@ function detailNodes(machine) {
     }
   }
   if (kit) {
+    for (const w of webLinks(machine))
+      add(w.what, w.folder ? path.relative(kit.dir, w.folder) || '.' : `${w.url} · ${w.up ? 'running' : 'starts with Run'}`, {
+        icon: w.folder ? 'folder-opened' : w.up ? 'globe' : 'circle-outline',
+        tooltip: w.folder ? `${w.folder}\nopens in the file manager` : `${w.what}: ${w.url}\n${w.up ? 'answers now: click to open it in your browser' : 'does not answer: the machine is not running (Run starts it)'}`,
+        command: { command: 'retroWorkbench.openWeb', title: 'Open', arguments: [{ machine, web: w.i }] },
+        contextValue: w.url ? 'web-url' : 'web-folder', machine, web: w.i });
     add('cpu', d.cpu, { icon: 'chip' });
     add('emulator', d.emulator, { icon: 'vm' });
     add('formats', (d.program.formats || []).join(', '), { icon: 'file' });
@@ -195,6 +205,11 @@ function problemNodes() {
   const nodes = [];
   for (const k of state.found.broken)
     nodes.push({ kind: 'detail', label: path.basename(k.dir), description: k.problems.join('; '), icon: 'error', file: path.join(k.dir, 'retrokit.json') });
+  // a wrong web link is skipped, the kit works on: a warning, not an error
+  for (const k of state.found.kits) {
+    const bad = web.validate(k.desc);
+    if (bad.length) nodes.push({ kind: 'detail', label: path.basename(k.dir), description: `web links skipped: ${bad.join('; ')}`, icon: 'warning', file: path.join(k.dir, 'retrokit.json') });
+  }
   if (state.project) {
     for (const p of state.project.problems)
       nodes.push({ kind: 'detail', label: project.FILE, description: p, icon: 'error', file: state.project.file });
@@ -742,6 +757,59 @@ async function setupKits(machines, opts = {}) {
   return term;
 }
 
+// ---- web links (retrokit.json "web") ------------------------------------------------------
+/** The web links of a machine's kit, each with up: does its port answer now (folders: always). */
+function webLinks(machine) {
+  const kit = kitOf(machine);
+  return web.links(kit).map((w) => ({ ...w, up: w.folder ? true : !!state.web.get(`${machine}:${w.i}`) }));
+}
+
+let webTimer = null, webPolling = false;
+/** Probes every web link's port; redraws the tree and the panel when one comes or goes. */
+async function pollWeb() {
+  if (webPolling) return;
+  webPolling = true;
+  try {
+    const all = state.found.kits.flatMap((k) => web.links(k).filter((w) => w.url).map((w) => ({ key: `${k.desc.machine}:${w.i}`, port: w.port })));
+    const now = await Promise.all(all.map((x) => web.probe(x.port)));
+    let changed = false;
+    all.forEach((x, n) => { if (!!state.web.get(x.key) !== now[n]) { changed = true; if (now[n]) state.web.set(x.key, true); else state.web.delete(x.key); } });
+    for (const key of [...state.web.keys()]) if (!all.some((x) => x.key === key)) { state.web.delete(key); changed = true; }
+    if (changed) { tree.changed(); updatePanel(); }
+  } finally { webPolling = false; }
+}
+
+/** Polls while the machines view or the shots panel can be seen (and once at once). */
+function watchWeb() {
+  const visible = (treeView && treeView.visible) || !!shotPanel;
+  if (visible && !webTimer) { pollWeb(); webTimer = setInterval(pollWeb, 3000); }
+  if (!visible && webTimer) { clearInterval(webTimer); webTimer = null; }
+}
+
+/**
+ * Opens web link i of a machine: a page in the system's browser, a folder in its file manager
+ * (both through open: vscode.env.openExternal; the integration test passes its own). A page whose
+ * port does not answer asks first. Returns the Uri it opened, or null.
+ */
+async function openWeb(machine, i, { open = (u) => vscode.env.openExternal(u) } = {}) {
+  const w = webLinks(machine).find((x) => x.i === Number(i));
+  if (!w) return null;
+  if (w.folder) {
+    if (!fs.existsSync(w.folder)) { vscode.window.showWarningMessage(`${w.what}: ${w.folder} does not exist yet (the kit makes it on its first run).`); return null; }
+    const u = vscode.Uri.file(w.folder);
+    await open(u);
+    return u;
+  }
+  if (!w.up && !(await web.probe(w.port))) {
+    const name = kitOf(machine).desc.name;
+    const a = await vscode.window.showWarningMessage(`${w.what} (${w.url}) does not answer: is ${name} running? Run starts it.`, 'Open anyway');
+    if (!a) return null;
+  }
+  const u = vscode.Uri.parse(w.url);
+  await open(u);
+  return u;
+}
+
 function loadSavedShots() {
   // only reads: a folder without shots gets no .retroworkbench/ just by being opened
   const dir = path.join(shotStoreDir(), 'shots');
@@ -769,10 +837,15 @@ function showPanel() {
   shotPanel = vscode.window.createWebviewPanel('retroWorkbench.shots', 'Retro Workbench: shots',
     { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
     { enableScripts: true, localResourceRoots: [vscode.Uri.file(shotStore()), vscode.Uri.file(goodDir())] });
-  shotPanel.onDidDispose(() => { shotPanel = null; });
+  shotPanel.onDidDispose(() => { shotPanel = null; watchWeb(); });
   // the page's only script: the "Keep as good" buttons
-  shotPanel.webview.onDidReceiveMessage((m) => { if (m && m.cmd === 'keepGood' && kitOf(m.machine)) keepGood(m.machine); });
+  shotPanel.webview.onDidReceiveMessage((m) => {
+    if (!m || !kitOf(m.machine)) return;
+    if (m.cmd === 'keepGood') keepGood(m.machine);
+    if (m.cmd === 'openWeb') openWeb(m.machine, m.web);
+  });
   updatePanel();
+  watchWeb();
 }
 
 /**
@@ -818,7 +891,7 @@ function updatePanel() {
   const w = shotPanel.webview;
   const order = [...state.targets.map((t) => t.machine), ...state.found.kits.map((k) => k.desc.machine)];
   const shots = [...state.shots.values()].sort((a, b) => order.indexOf(a.machine) - order.indexOf(b.machine))
-    .map((r) => { const k = kitOf(r.machine); return k ? { ...r, toolchain: panel.toolchain(k.desc) } : r; });
+    .map((r) => { const k = kitOf(r.machine); return k ? { ...r, toolchain: panel.toolchain(k.desc), web: webLinks(r.machine) } : r; });
   w.html = panel.html(shots, {
     cspSource: w.cspSource,
     nonce: crypto.randomBytes(16).toString('base64'),
@@ -1159,7 +1232,8 @@ function activate(context) {
   tree = new Tree();
   const reg = (id, fn) => context.subscriptions.push(vscode.commands.registerCommand(id, fn));
   diagnostics = vscode.languages.createDiagnosticCollection('retro-workbench');
-  context.subscriptions.push(out, diagnostics, vscode.window.createTreeView('retroWorkbench.machines', { treeDataProvider: tree, showCollapseAll: true, canSelectMany: true }));
+  treeView = vscode.window.createTreeView('retroWorkbench.machines', { treeDataProvider: tree, showCollapseAll: true, canSelectMany: true });
+  context.subscriptions.push(out, diagnostics, treeView, treeView.onDidChangeVisibility(() => watchWeb()), { dispose: () => { if (webTimer) clearInterval(webTimer); webTimer = null; } });
 
   reg('retroWorkbench.refresh', guard(refresh));
   reg('retroWorkbench.build', onMachine(async (m) => {
@@ -1236,6 +1310,15 @@ function activate(context) {
   reg('retroWorkbench.generateMcp', guard(generateMcp));
   reg('retroWorkbench.syncAgents', guard(syncAgents));
   reg('retroWorkbench.showShots', guard(async () => showPanel()));
+  // a web link of the tree (its node), or one picked from the links of all kits
+  reg('retroWorkbench.openWeb', guard(async (arg) => {
+    if (arg && arg.machine && arg.web !== undefined) return openWeb(arg.machine, arg.web);
+    const items = state.found.kits.flatMap((k) => webLinks(k.desc.machine).map((w) => ({
+      label: `${k.desc.name}: ${w.what}`, description: w.folder || `${w.url}${w.up ? ' · running' : ''}`, machine: k.desc.machine, i: w.i })));
+    if (!items.length) { vscode.window.showInformationMessage('No kit declares web links ("web" in retrokit.json).'); return null; }
+    const p = await vscode.window.showQuickPick(items, { placeHolder: 'Open which web page (in your browser) or folder?' });
+    return p ? openWeb(p.machine, p.i) : null;
+  }));
   reg('retroWorkbench.stop', onMachine(async (m) => {
     const kit = kitOf(m);
     if (!kit.desc.commands.stop) { vscode.window.showInformationMessage(`${kit.desc.name}: the kit has no stop command.`); return; }
@@ -1267,12 +1350,12 @@ function activate(context) {
     vscode.workspace.onDidChangeWorkspaceFolders(() => refresh()),
     vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration('retroWorkbench')) refresh(); }));
 
-  const start = () => refresh().then(() => { try { loadSavedShots(); updatePanel(); } catch (e) { out.appendLine(`saved shots: ${e.message}`); } });
+  const start = () => refresh().then(() => { try { loadSavedShots(); updatePanel(); } catch (e) { out.appendLine(`saved shots: ${e.message}`); } watchWeb(); });
   // in Restricted Mode refresh() finds nothing; trusting the folder starts the workbench, no reload
   context.subscriptions.push(vscode.workspace.onDidGrantWorkspaceTrust(() => start()));
   const ready = start();
   // for the integration test and for other extensions
-  return { ready, refresh, state, newProject, addMachine, portCheck, keepGood, goodDir, getKits, setupKits, diagnostics: () => diagnostics, checkMemory, openInspector, inspectors, compareShots: compareCommand, makeDisk, diskRun, build, shot, shotAll, verify, generateMcp, syncAgents, mcpConnect, kitOf, targetOf, shotStore };
+  return { ready, refresh, state, webLinks, pollWeb, openWeb, newProject, addMachine, portCheck, keepGood, goodDir, getKits, setupKits, diagnostics: () => diagnostics, checkMemory, openInspector, inspectors, compareShots: compareCommand, makeDisk, diskRun, build, shot, shotAll, verify, generateMcp, syncAgents, mcpConnect, kitOf, targetOf, shotStore };
 }
 
 // the walkthrough of package.json (contributes.walkthroughs), as VS Code's Help > Welcome shows it

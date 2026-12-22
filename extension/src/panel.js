@@ -20,11 +20,14 @@ function toolchain(desc) {
 
 /**
  * shots: [{ machine, name, state: 'ok'|'failed'|'running'|'mcp', when, png, txt, image, detail,
- *           good: { state: same|differs|none, text, png } }]
+ *           good: { state: same|differs|none, text, png },
+ *           web: [{ i, what, url, up } or { i, what, folder }] }]
  *   png: a file path (shown through imageUri), image: a data: URI (MCP screenshots); good: the
  *   comparison with the machine's good shot (good.js), good.png the good screenshot's path.
  * nonce: with one, ok cards get a "Keep as good" button and the page a script (that nonce only)
  * that posts { cmd: 'keepGood', machine } to the extension; without, the page has no script.
+ * web: the kit's web links (web.js): with a nonce they post { cmd: 'openWeb', machine, web: i }
+ * (the extension opens only the kit's own links, in the system's browser), without: plain text.
  */
 function html(shots, { cspSource = '', imageUri = (p) => p, title = 'Shots', nonce = '' } = {}) {
   const cards = shots.map((s) => {
@@ -42,9 +45,15 @@ function html(shots, { cspSource = '', imageUri = (p) => p, title = 'Shots', non
     const tools = tc && (tc.emulator || tc.tools.length) ? `<div class="tools">${tc.emulator ? `<div>Emulator: ${esc(tc.emulator)}</div>` : ''}${tc.tools.map((t) => `<div>${esc(t)}</div>`).join('')}</div>` : '';
     const credits = tc && tc.credits.length ? `<details class="credits"><summary>Built on the work of others: ${esc(tc.credits.map((c) => c.name).join(', '))} - thank you!</summary><ul>${tc.credits.map((c) =>
       `<li>${c.url && /^https?:\/\//.test(c.url) ? `<a href="${esc(c.url)}">${esc(c.name)}</a>` : esc(c.name)}${c.by ? ` <span class="by">by ${esc(c.by)}</span>` : ''}${c.role ? ` - ${esc(c.role)}` : ''}</li>`).join('')}</ul></details>` : '';
+    const links = (Array.isArray(s.web) ? s.web : []).map((w) => {
+      const at = `data-machine="${esc(s.machine)}" data-web="${esc(w.i)}"`;
+      const name = nonce ? `<a href="#" ${at} title="${w.folder ? 'open the folder' : 'open it in your browser'}">${esc(w.what)}</a>` : esc(w.what);
+      if (w.folder) return `<div class="web folder">${name} <span class="where">${esc(w.folder)}</span></div>`;
+      return `<div class="web ${w.up ? 'up' : 'down'}">${name} <span class="where">${esc(w.url)} · ${w.up ? 'running' : 'starts with Run'}</span></div>`;
+    }).join('');
     return `<section class="card ${esc(s.state)}" data-machine="${esc(s.machine)}">
   <h2>${esc(s.name)} <span class="state">${esc(s.state)}</span> ${when} ${keep}</h2>
-  ${img}${txt}${good}${cmp}${detail}${tools}${credits}
+  ${img}${txt}${good}${cmp}${detail}${links}${tools}${credits}
 </section>`;
   }).join('\n');
   return `<!DOCTYPE html>
@@ -77,6 +86,10 @@ function html(shots, { cspSource = '', imageUri = (p) => p, title = 'Shots', non
   .credits ul { margin: 4px 0 0; padding-left: 18px; font-size: .8em; line-height: 1.4; }
   .credits .by { opacity: .75; }
   a { color: var(--vscode-textLink-foreground); }
+  .web { font-size: .85em; margin-top: 6px; padding: 2px 6px; border-left: 3px solid var(--vscode-panel-border, #8884); }
+  .web.up { border-left-color: var(--vscode-testing-iconPassed, #3a3); }
+  .web.down .where { opacity: .6; }
+  .web .where { font-size: .9em; opacity: .8; }
   h2 button { float: right; font-size: .8em; padding: 1px 6px; color: var(--vscode-button-secondaryForeground); background: var(--vscode-button-secondaryBackground); border: none; border-radius: 2px; cursor: pointer; }
 </style></head>
 <body>
@@ -86,6 +99,8 @@ ${nonce ? `<script nonce="${esc(nonce)}">
   document.addEventListener('click', (e) => {
     const m = e.target.closest('button[data-keep]');
     if (m) vscode.postMessage({ cmd: 'keepGood', machine: m.dataset.keep });
+    const w = e.target.closest('a[data-web]');
+    if (w) { e.preventDefault(); vscode.postMessage({ cmd: 'openWeb', machine: w.dataset.machine, web: Number(w.dataset.web) }); }
   });
 </script>` : ''}
 </body></html>`;

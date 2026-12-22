@@ -75,7 +75,7 @@ async function run() {
     await step('tree shows targets, other kits and the missing kit', async () => {
       // the tree provider is internal: check the commands are there and the state it draws from
       const cmds = await vscode.commands.getCommands(true);
-      for (const c of ['refresh', 'build', 'run', 'shot', 'shotAll', 'showShots', 'mcpStart', 'mcpCall', 'initProject', 'newProject', 'checkPorts', 'keepGood', 'keepAllGood', 'getKits', 'setupKit', 'addMachine'])
+      for (const c of ['refresh', 'build', 'run', 'shot', 'shotAll', 'showShots', 'mcpStart', 'mcpCall', 'initProject', 'newProject', 'checkPorts', 'keepGood', 'keepAllGood', 'getKits', 'setupKit', 'addMachine', 'openWeb'])
         assert.ok(cmds.includes(`retroWorkbench.${c}`), c);
       assert.ok(s.otherKits.length >= 1);
     });
@@ -450,7 +450,7 @@ async function run() {
       fs.rmSync(path.join(api.goodDir(), 'c64'), { recursive: true, force: true });
       return `again: ${again.text}\nearly: ${early.text.split('\n')[0]}`;
     });
-    await step('port check: the inspector\'s C64 emulator (make mcp) is named, the ST is free', async () => {
+    await step('port check: the inspector\'s C64 emulator (make mcp) is named, the ST is free; its FujiNet web UI link runs and opens in the browser', async () => {
       const { run: sh } = require('../../src/runner');
       const kit = api.kitOf('c64');
       const before = await api.portCheck(['c64', 'atari-st']);
@@ -467,13 +467,35 @@ async function run() {
         assert.ok(!r[0].ok, `c64 free while make mcp runs: ${JSON.stringify(r)}`);
         assert.match(r[0].text, /x64sc/, r[0].text);
         assert.ok(r[1].ok, `atari-st: ${r[1].text}`);
-        return r[0].text.split('\n')[0].slice(0, 120);
+        // the web link: the kit's FujiNet-PC web UI (retrokit.json web + ports.WEB_PORT) answers now
+        let ui;
+        for (let i = 0; i < 20; i++) {
+          await api.pollWeb();
+          ui = api.webLinks('c64').find((w) => /FujiNet web UI/.test(w.what));
+          if (ui && ui.up) break;
+          await new Promise((res) => setTimeout(res, 500));
+        }
+        assert.ok(ui && ui.up, `web link: ${JSON.stringify(ui)}`);
+        assert.strictEqual(ui.url, `http://127.0.0.1:${kit.desc.ports.WEB_PORT.default}/`);
+        // opened in the system's browser: the test catches the Uri instead of starting a browser,
+        // and fetches the page itself
+        let asked = null;
+        const opened = await api.openWeb('c64', ui.i, { open: async (u) => { asked = u; return true; } });
+        assert.strictEqual(String(asked), String(opened));
+        assert.strictEqual(asked.toString(true), ui.url);
+        const page = await new Promise((res, rej) => require('http').get(ui.url, (rsp) => { let b = ''; rsp.on('data', (c) => { b += c; }); rsp.on('end', () => res({ code: rsp.statusCode, body: b })); }).on('error', rej));
+        assert.strictEqual(page.code, 200, `page: ${page.code}`);
+        const title = (page.body.match(/<title>([^<]*)<\/title>/i) || [])[1] || '';
+        assert.match(title, /FujiNet/, `title: ${title}`);
+        return `${r[0].text.split('\n')[0].slice(0, 100)}\nweb: ${ui.what} ${ui.url} running, handed to the browser, page "${title}"`;
       } finally {
         ac.abort();
         await emu;
         await sh(kit.desc.commands.stop || 'true', kit.dir);
         const after = await api.portCheck(['c64']);
         assert.ok(after[0].ok, `c64 after make stop: ${after[0].text}`);
+        await api.pollWeb();
+        assert.ok(!api.webLinks('c64').some((w) => w.url && w.up), 'web link still running after make stop');
       }
     });
   }

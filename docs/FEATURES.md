@@ -16,6 +16,8 @@ works on its own, without the workbench.
 - Screenshots of the main dialogs, and the new Prompt & Solder badge and banner.
 - Under every shot: emulator, compilers and the projects each kit is built on; vendor signs in the
   view.
+- **Web links**: the virtual FujiNet's web UI of a running machine, one click away in the browser
+  (no port to remember).
 - The C64 kit's `hello.c` clears the screen first, so its shot no longer depends on VICE's boot
   lines (Quest and RGB have the updated kit).
 
@@ -111,6 +113,11 @@ A new machine joins with a new kit: the extension itself does not change.
   next to it; Verify names the machines that changed. Kept in `.retroworkbench/good/`, or in a
   folder of the project (`"good": { "dir": ... }`) to commit and share. Shooting the same program
   twice gave "same" on all nine machines.
+- **Web links:** while a machine runs, its virtual FujiNet's web UI (Atari XL, C64, Amiga,
+  Apple II, PC) and the kits' test web servers show as **running** under the machine in the view
+  and on its card, and open in the default browser with one click - nobody has to know the port.
+  The CPC gets its M4 SD card folder instead (the emulated M4 serves no web page). The kits declare
+  them (`web` in `retrokit.json`).
 - **Stop** a running emulator.
 
 ![Verify all: the hello screens of the Atari XL, C64, CPC and ZX Spectrum](images/workbench-verify-all.png)
@@ -163,10 +170,11 @@ A new machine joins with a new kit: the extension itself does not change.
 
 ## Tested
 
-- 100 unit tests, and an integration test in a real VS Code (24 steps), also on the installed
+- 106 unit tests, and an integration test in a real VS Code (24 steps), also on the installed
   package. The screenshots here come from real runs too (`extension/tools/tour.sh`).
 - Each new command ran in the real VS Code test: a kit cloned through Get kits, the C64 setup in
-  a terminal, the ZX Spectrum added to a project, a C64 shot kept as good and compared again.
+  a terminal, the ZX Spectrum added to a project, a C64 shot kept as good and compared again, the
+  C64's FujiNet web UI found running and handed to the browser.
   The pickers and dialogs of Get kits, Set up and Add a machine were not clicked through by hand
   yet.
 - Real projects: Quest of the Four (nine clients built, shot and in the game against a local

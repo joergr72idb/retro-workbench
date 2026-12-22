@@ -86,6 +86,14 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
   who made each one, what it does there, and a link. The Machines view shows each machine with
   its vendor's sign (`vendor`: Atari, Commodore, Apple, Amstrad, Sinclair, IBM - own small
   drawings in `media/vendors/`); a spinner while busy, an error mark when the kit is not ready.
+- **Web links** (2026-12-22): the pages that belong to a running machine, so nobody has to know
+  the port - the virtual FujiNet's web UI (Atari XL, C64, Amiga, Apple II, PC) and the kits' test
+  web servers - plus folders such as the CPC's M4 SD card (the emulated M4 serves no web page).
+  Each machine in the view lists them, and every card of the shots panel too; a page shows
+  **running** while its port answers on 127.0.0.1 (checked every 3 s while the view or the panel
+  is open) and **starts with Run** while not. A click opens a page in your **default browser**
+  and a folder in the file manager. The kit declares them (`web` in `retrokit.json`, the port from
+  its `ports`); a wrong entry is skipped and named under Problems, the kit works on.
 - **Shot vs last good** (2026-12-22): **Keep as good** - the button on a card of the shots panel,
   a machine's menu, or **Keep all last shots as good** in the view's `...` menu - keeps the last
   shot (`shot.png` and `shot.txt`) as the machine's good one. Every later shot of that machine is

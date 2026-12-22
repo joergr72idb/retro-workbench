@@ -35,6 +35,7 @@ Every path in a file is relative to the kit folder.
 | `shot` | result files, frame rate, what `FRAMES` counts, key script commands and the key core (`key_core`), extra needs, clean-up |
 | `mcp` | the MCP server: name, transport (stdio or http), how it starts |
 | `ports` | make variables for ports, with defaults, so the extension can spot clashes |
+| `web` | pages and folders of a running machine (2026-12-22), optional: `[{ "what", "url" }]` or `[{ "what", "folder" }]`. `url` only `http://127.0.0.1` or `http://localhost`, `{NAME}` = the default of `ports.NAME` (e.g. `http://127.0.0.1:{WEB_PORT}/`, the FujiNet-PC web UI); `folder` a path inside the kit (the CPC's `m4sd`). The workbench shows a page as running while its port answers and opens it in the default browser; a wrong entry is skipped and reported, never stops the kit |
 | `template` | what `commands.new` (`make new DIR={dir} NAME={name}`) writes (2026-12-22): `core` and `machine` (the kit's template folders), `creates` (the machine's folder in the project, e.g. `platforms/c64`), `program` (run there: prints the program's path), `note`; required with `commands.new` |
 | `disk` | the disk image `commands.disk` writes (2026-12-22): `format`, `extension` (required with `commands.disk`), `boots` (does it start the program by itself), `note` (how to start it, which tool writes it) |
 | `memory` | how much memory a built program may use (2026-12-22): `read` names how the extension finds the program's size, `areas` the limits, each with its source in `note` (below) |
