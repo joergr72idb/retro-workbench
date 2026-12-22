@@ -25,6 +25,7 @@ works on its own, without the workbench.
   report; a note when a tool from apt differs from the tested one.
 - **Kit tags**: all nine kits are tagged `v1.0` (each checked: ready, shot OK; the tag's message
   lists the tool versions). Get kits clones the newest tag instead of the newest state.
+  Quest of the Four and Retro Game Battle carry their four kits at `v1.0` too.
 - The C64 kit's `hello.c` clears the screen first, so its shot no longer depends on VICE's boot
   lines (Quest and RGB have the updated kit).
 
@@ -219,7 +220,5 @@ A new machine joins with a new kit: the extension itself does not change.
   is in the kits.
 - The inspector is slim on purpose: no source view, no watch list, no disassembly.
 - No marketplace release; private repository.
-- Quest of the Four and Retro Game Battle carry four kits as subtrees that still follow `main`,
-  not the tags.
 - A full fresh setup of a kit with the pinned versions was not run (hours per kit); the pins
   were checked against the tools built here instead.
