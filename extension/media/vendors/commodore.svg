@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><!-- an open C with two flags at its mouth -->
+  <path d="M10.2 3.4A5.4 5.4 0 1 0 10.2 12.6V9.9A2.9 2.9 0 1 1 10.2 6.1z" fill="#2a5db0"/>
+  <path d="M10.6 4.6h4.6l-2.2 2.9h-2.4z" fill="#2a5db0"/>
+  <path d="M10.6 8.5h2.4l2.2 2.9h-4.6z" fill="#e2231a"/>
+</svg>

@@ -82,6 +82,15 @@ async function refresh() {
 function kitOf(machine) { return state.found.kits.find((k) => k.desc.machine === machine) || null; }
 function targetOf(machine) { return state.targets.find((t) => t.machine === machine) || null; }
 
+let extensionDir = null;
+/** The vendor sign of a kit (retrokit.json "vendor": Atari, Commodore, ...): media/vendors/<vendor>.svg, or null. */
+function vendorIcon(desc) {
+  const v = desc && typeof desc.vendor === 'string' ? desc.vendor.toLowerCase().replace(/[^a-z0-9]/g, '') : '';
+  if (!v || !extensionDir) return null;
+  const f = path.join(extensionDir, 'media', 'vendors', `${v}.svg`);
+  return fs.existsSync(f) ? vscode.Uri.file(f) : null;
+}
+
 // ---- the tree -----------------------------------------------------------------------------
 class Tree {
   constructor() { this.emitter = new vscode.EventEmitter(); this.onDidChangeTreeData = this.emitter.event; }
@@ -127,9 +136,11 @@ class Tree {
       const st = state.busy.get(node.machine) || state.status.get(node.machine) || '';
       const connected = state.mcp.has(node.machine);
       it.description = st + (connected ? ' · MCP' : '');
-      it.iconPath = new vscode.ThemeIcon(
-        state.busy.has(node.machine) || st === 'checking' ? 'loading~spin'
-          : st === 'ready' ? 'pass' : st === 'not ready' ? 'error' : 'circle-outline');
+      // the vendor's sign; while busy the spinner, a kit that is not ready its error mark
+      const sign = vendorIcon(kit.desc);
+      it.iconPath = state.busy.has(node.machine) || st === 'checking' ? new vscode.ThemeIcon('loading~spin')
+        : st === 'not ready' ? new vscode.ThemeIcon('error')
+        : sign || new vscode.ThemeIcon(st === 'ready' ? 'pass' : 'circle-outline');
       it.tooltip = new vscode.MarkdownString(
         `**${kit.desc.name}** (${kit.desc.machine})\n\n${kit.dir}\n\n` +
         (st === 'not ready' ? 'make check says the kit is not ready: **Set up** runs its setup script.' : ''));
@@ -806,7 +817,8 @@ function updatePanel() {
   compareShots();
   const w = shotPanel.webview;
   const order = [...state.targets.map((t) => t.machine), ...state.found.kits.map((k) => k.desc.machine)];
-  const shots = [...state.shots.values()].sort((a, b) => order.indexOf(a.machine) - order.indexOf(b.machine));
+  const shots = [...state.shots.values()].sort((a, b) => order.indexOf(a.machine) - order.indexOf(b.machine))
+    .map((r) => { const k = kitOf(r.machine); return k ? { ...r, toolchain: panel.toolchain(k.desc) } : r; });
   w.html = panel.html(shots, {
     cspSource: w.cspSource,
     nonce: crypto.randomBytes(16).toString('base64'),
@@ -1141,6 +1153,7 @@ function onMachine(fn, prompt) {
 }
 
 function activate(context) {
+  extensionDir = context.extensionPath;
   ctx = context;
   out = vscode.window.createOutputChannel('Retro Workbench');
   tree = new Tree();

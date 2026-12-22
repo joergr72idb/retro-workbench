@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><!-- the red, green and blue stripes of the CPC -->
+  <rect x="1" y="3" width="14" height="2.6" rx=".6" fill="#e2231a"/>
+  <rect x="1" y="6.7" width="14" height="2.6" rx=".6" fill="#2fa84f"/>
+  <rect x="1" y="10.4" width="14" height="2.6" rx=".6" fill="#2a5db0"/>
+</svg>

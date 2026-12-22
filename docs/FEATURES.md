@@ -7,6 +7,30 @@ The kits do the work: compilers, emulators, screenshots, MCP servers. The workbe
 reads each kit's `retrokit.json`, calls its `make` targets and shows the results. Every kit also
 works on its own, without the workbench.
 
+## New since the first list (88d6b92, earlier on 2026-12-22)
+
+- **Get kits** and **Set up**: from nothing to ready kits inside VS Code.
+- **Add a machine** to a project that has some already.
+- **Port check before Verify**: `make ports` in six kits, and one dialog naming what holds a port.
+- **Shot vs last good**: a kept screen per machine, every later shot compared with it.
+- Screenshots of the main dialogs, and the new Prompt & Solder badge and banner.
+- Under every shot: emulator, compilers and the projects each kit is built on; vendor signs in the
+  view.
+- The C64 kit's `hello.c` clears the screen first, so its shot no longer depends on VICE's boot
+  lines (Quest and RGB have the updated kit).
+
+## From zero to nine machines
+
+1. Install the package and open an empty folder; the Get Started page opens.
+2. **Get kits**: tick the machines, the kits are cloned next to the folder.
+3. **Set up**: the kits' setup scripts run in a terminal (minutes to an hour; an apt line for
+   your own terminal if a system package is missing).
+4. **New project**: a name and the machines; every kit writes its hello program around one
+   shared `core/main.c`.
+5. **Verify all target machines**: built and shot, every screen side by side.
+6. **Keep all last shots as good**; from now on every Verify says which screens changed.
+7. Later: **Add a machine** when another kit joins.
+
 ## Machines
 
 Nine kits, one per machine:
@@ -39,6 +63,8 @@ A new machine joins with a new kit: the extension itself does not change.
   kits are checked again.
 - **Ready or not:** every kit's `make check` runs at start; the Machines view shows ready, or not
   ready with a Set up button.
+- **Vendor signs:** each machine in the view with its maker's sign (Atari, Commodore, Apple,
+  Amstrad, Sinclair, IBM), small drawings of our own.
 - **Open the kit's README** from a machine's menu.
 
 ## Projects
@@ -74,7 +100,10 @@ A new machine joins with a new kit: the extension itself does not change.
   **Verify all target machines** with one button. Old shot files are deleted first, so a failed
   shot never shows an old picture.
 - **Shots panel:** all screens side by side at 4:3, screenshot and text; kept in
-  `.retroworkbench/shots/` and shown again after a restart.
+  `.retroworkbench/shots/` and shown again after a restart. Under every screen: the emulator and
+  the compilers and assemblers that made it, and **"Built on the work of others"** - the projects
+  the kit uses, with their authors and links (from each kit's `retrokit.json`). They are not ours,
+  and the card says so.
 - **Shot vs last good:** **Keep as good** (a button on the card, a machine's menu, or all at once)
   keeps a shot as the machine's reference; every later shot of that machine is compared with it,
   the picture pixel by pixel (a blinking cursor stays within the tolerance) and the text screen
@@ -124,7 +153,7 @@ A new machine joins with a new kit: the extension itself does not change.
 
 ## Getting started and installing
 
-- **Get Started page** (a VS Code walkthrough): kits, project, Verify all.
+- **Get Started page** (a VS Code walkthrough): get and set up kits, start a project, Verify all.
 - **Restricted Mode:** in a folder that is not trusted, nothing runs; the view says why.
 
 ![The Get Started page](images/workbench-get-started.png)
@@ -134,8 +163,12 @@ A new machine joins with a new kit: the extension itself does not change.
 
 ## Tested
 
-- 98 unit tests, and an integration test in a real VS Code (24 steps), also on the installed
+- 100 unit tests, and an integration test in a real VS Code (24 steps), also on the installed
   package. The screenshots here come from real runs too (`extension/tools/tour.sh`).
+- Each new command ran in the real VS Code test: a kit cloned through Get kits, the C64 setup in
+  a terminal, the ZX Spectrum added to a project, a C64 shot kept as good and compared again.
+  The pickers and dialogs of Get kits, Set up and Add a machine were not clicked through by hand
+  yet.
 - Real projects: Quest of the Four (nine clients built, shot and in the game against a local
   server), Retro Game Battle (four clients through the menu), Retro Weather (nine machines), and a
   nine-machine project made by New project.

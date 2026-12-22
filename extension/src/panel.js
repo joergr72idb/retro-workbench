@@ -7,6 +7,18 @@ function esc(s) {
 }
 
 /**
+ * What a card says about the kit's tools, from its retrokit.json: { emulator, tools: [lines],
+ * credits: [{ name, by, role, url }] } - the emulator, the compiler or assembler per language, and
+ * the projects the kit is built on (they are not the kit's: the card names them).
+ */
+function toolchain(desc) {
+  const tools = (Array.isArray(desc.languages) ? desc.languages : [])
+    .filter((l) => l && l.tool).map((l) => `${({ c: 'C', asm: 'Assembler', basic: 'BASIC' })[l.id] || l.id}: ${l.tool}`);
+  const credits = (Array.isArray(desc.credits) ? desc.credits : []).filter((c) => c && c.name);
+  return { emulator: typeof desc.emulator === 'string' ? desc.emulator : '', tools, credits };
+}
+
+/**
  * shots: [{ machine, name, state: 'ok'|'failed'|'running'|'mcp', when, png, txt, image, detail,
  *           good: { state: same|differs|none, text, png } }]
  *   png: a file path (shown through imageUri), image: a data: URI (MCP screenshots); good: the
@@ -26,9 +38,13 @@ function html(shots, { cspSource = '', imageUri = (p) => p, title = 'Shots', non
     const good = s.good && s.state === 'ok' ? `<div class="good ${esc(s.good.state)}">${esc(s.good.text)}</div>`
       + (s.good.state === 'differs' && s.good.png ? `<details><summary>good shot</summary><img src="${esc(imageUri(s.good.png))}" alt="${esc(s.name)} good screen"></details>` : '') : '';
     const keep = nonce && s.state === 'ok' && (s.png || s.txt != null) ? `<button data-keep="${esc(s.machine)}" title="this shot becomes the one later shots are compared with">Keep as good</button>` : '';
+    const tc = s.toolchain;
+    const tools = tc && (tc.emulator || tc.tools.length) ? `<div class="tools">${tc.emulator ? `<div>Emulator: ${esc(tc.emulator)}</div>` : ''}${tc.tools.map((t) => `<div>${esc(t)}</div>`).join('')}</div>` : '';
+    const credits = tc && tc.credits.length ? `<details class="credits"><summary>Built on the work of others: ${esc(tc.credits.map((c) => c.name).join(', '))} - thank you!</summary><ul>${tc.credits.map((c) =>
+      `<li>${c.url && /^https?:\/\//.test(c.url) ? `<a href="${esc(c.url)}">${esc(c.name)}</a>` : esc(c.name)}${c.by ? ` <span class="by">by ${esc(c.by)}</span>` : ''}${c.role ? ` - ${esc(c.role)}` : ''}</li>`).join('')}</ul></details>` : '';
     return `<section class="card ${esc(s.state)}" data-machine="${esc(s.machine)}">
   <h2>${esc(s.name)} <span class="state">${esc(s.state)}</span> ${when} ${keep}</h2>
-  ${img}${txt}${good}${cmp}${detail}
+  ${img}${txt}${good}${cmp}${detail}${tools}${credits}
 </section>`;
   }).join('\n');
   return `<!DOCTYPE html>
@@ -57,6 +73,10 @@ function html(shots, { cspSource = '', imageUri = (p) => p, title = 'Shots', non
   .good { white-space: pre-wrap; font-size: .85em; margin-top: 6px; padding: 4px 6px; border-left: 3px solid var(--vscode-testing-iconPassed, #3a3); }
   .good.differs { border-left-color: var(--vscode-editorWarning-foreground, #c90); }
   .good.none { border-left-color: var(--vscode-panel-border, #8884); opacity: .8; }
+  .tools { font-size: .78em; opacity: .75; margin-top: 6px; line-height: 1.35; }
+  .credits ul { margin: 4px 0 0; padding-left: 18px; font-size: .8em; line-height: 1.4; }
+  .credits .by { opacity: .75; }
+  a { color: var(--vscode-textLink-foreground); }
   h2 button { float: right; font-size: .8em; padding: 1px 6px; color: var(--vscode-button-secondaryForeground); background: var(--vscode-button-secondaryBackground); border: none; border-radius: 2px; cursor: pointer; }
 </style></head>
 <body>
@@ -71,4 +91,4 @@ ${nonce ? `<script nonce="${esc(nonce)}">
 </body></html>`;
 }
 
-module.exports = { html, esc };
+module.exports = { html, esc, toolchain };

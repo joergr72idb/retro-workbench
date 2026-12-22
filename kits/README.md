@@ -27,6 +27,8 @@ Every path in a file is relative to the kit folder.
 | `languages` | language id + the tool that builds it |
 | `network` | hardware on the real machine, what emulates it, where the network library is |
 | `emulator`, `roms` | emulator, and ROMs the user brings (with a fallback, if there is one) |
+| `vendor` | who made the machine (2026-12-22): `Atari`, `Commodore`, `Apple`, `Amstrad`, `Sinclair`, `IBM`; the workbench shows that vendor's sign in its list (`extension/media/vendors/<vendor>.svg`) |
+| `credits` | the projects the kit is built on (2026-12-22): `[{ "name", "by", "role", "url" }]`, `url` optional - the main ones from the README's thank-you section; the workbench shows them under every shot of the machine, because the work is theirs |
 | `setup` | setup scripts, parts that can be rebuilt one by one |
 | `program` | output formats, and **how a project hands its program to the kit** (`give_as`) |
 | `commands` | the make calls, `check` first (is the kit ready?); `{file}`, `{ms}`, `{keys}`, `{image}`, `{dir}`, `{name}` are filled in by the extension; `ports` (optional, 2026-12-22): can `make shot` start? exit 0, or 1 with what holds its ports |

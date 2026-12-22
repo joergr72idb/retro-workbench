@@ -80,6 +80,12 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
   bring one dialog with what holds them (pid and command line): **Verify the others**, **Verify
   anyway**, or Cancel. Kits without `make ports` count as free. **Check ports** (the view's `...`
   menu, a machine's menu, or the command palette) runs the same check alone.
+- **Toolchain and credits on every card** (2026-12-22): under each shot the kit's emulator and
+  its compiler or assembler per language (`emulator`, `languages` in `retrokit.json`), and a line
+  "Built on the work of others" naming the projects the kit uses (`credits`); opened, it shows
+  who made each one, what it does there, and a link. The Machines view shows each machine with
+  its vendor's sign (`vendor`: Atari, Commodore, Apple, Amstrad, Sinclair, IBM - own small
+  drawings in `media/vendors/`); a spinner while busy, an error mark when the kit is not ready.
 - **Shot vs last good** (2026-12-22): **Keep as good** - the button on a card of the shots panel,
   a machine's menu, or **Keep all last shots as good** in the view's `...` menu - keeps the last
   shot (`shot.png` and `shot.txt`) as the machine's good one. Every later shot of that machine is
