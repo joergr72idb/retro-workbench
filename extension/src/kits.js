@@ -37,6 +37,12 @@ function validate(desc) {
     if (typeof dk.extension !== 'string' || !/^\.\w+$/.test(dk.extension)) problems.push('commands.disk needs disk.extension (e.g. ".d64")');
     if (!/\{image\}/.test(desc.commands.disk)) problems.push('commands.disk must use {image} (where the image goes)');
   }
+  if (desc.commands && desc.commands.new) {
+    const t = desc.template || {};
+    if (!/\{dir\}/.test(desc.commands.new)) problems.push('commands.new must use {dir} (the project folder)');
+    for (const k of ['core', 'machine', 'creates', 'program'])
+      if (typeof t[k] !== 'string' || !t[k]) problems.push(`commands.new needs template.${k}`);
+  }
   return problems;
 }
 

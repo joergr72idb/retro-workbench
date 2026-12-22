@@ -192,7 +192,11 @@ If that feels good in daily use, next would come:
 
 - the machine layer header ([platform/](platform/README.md), draft 1) agreed, and the existing
   ports moved onto it;
-- a project template for new software and "add machine" from a kit template;
+- a project template for new software and "add machine" from a kit template; *started 2026-12-22:*
+  decided with the user that the kits must work without the workbench, so each kit has
+  `make new DIR=…` (its `template/`), and the workbench will only call it. All nine kits, the
+  start subset of the machine layer (`rp_init`, `rp_clear`, `rp_print`, `rp_key`, `rp_wait_key`,
+  `rp_exit`); see [kits/](kits/README.md#new-projects-make-new-2026-12-22);
 - the test and result table in the panel;
 - a debug view on the MCP connection (breakpoints, memory) - AI stays outside (decision 7).
 

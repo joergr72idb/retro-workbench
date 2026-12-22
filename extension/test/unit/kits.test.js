@@ -102,3 +102,29 @@ test('the nine kits\' own retrokit.json files are valid, each with a disk image'
     assert.ok(desc.commands.disk && desc.disk && desc.disk.extension, `${n}: no disk image`);
   }
 });
+
+test('a kit with make new carries the same template core as the workbench (tools/sync-template.sh)', () => {
+  const family = path.resolve(__dirname, '../../../..');
+  const master = path.resolve(__dirname, '../../../template/core');
+  const files = fs.readdirSync(master).sort();
+  const found = fs.readdirSync(family).filter((n) => n.startsWith('development-kit-') && fs.existsSync(path.join(family, n, 'retrokit.json')));
+  for (const n of found) {
+    const desc = JSON.parse(fs.readFileSync(path.join(family, n, 'retrokit.json'), 'utf8'));
+    if (!desc.commands.new) continue;
+    const core = path.join(family, n, desc.template.core);
+    assert.deepStrictEqual(fs.readdirSync(core).sort(), files, `${n}: files in ${desc.template.core}`);
+    for (const f of files)
+      assert.ok(fs.readFileSync(path.join(core, f)).equals(fs.readFileSync(path.join(master, f))), `${n}: ${desc.template.core}/${f} differs - tools/sync-template.sh`);
+    assert.ok(fs.existsSync(path.join(family, n, desc.template.machine, 'Makefile')), `${n}: no ${desc.template.machine}/Makefile`);
+  }
+});
+
+test('commands.new needs {dir} and the template paths', () => {
+  const base = { retrokit: '0.1', kit: 'k', machine: 'm', commands: { build: 'make', new: 'make new' } };
+  const p = kits.validate(base);
+  assert.ok(p.some((x) => /\{dir\}/.test(x)), p.join('; '));
+  assert.ok(p.some((x) => /template\.creates/.test(x)), p.join('; '));
+  const ok = { ...base, commands: { build: 'make', new: 'make new DIR={dir}' },
+    template: { core: 'template/core', machine: 'template/platforms/m', creates: 'platforms/m', program: 'make -s program' } };
+  assert.ok(!kits.validate(ok).some((x) => /new|template/.test(x)), kits.validate(ok).join('; '));
+});

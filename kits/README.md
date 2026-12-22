@@ -29,10 +29,11 @@ Every path in a file is relative to the kit folder.
 | `emulator`, `roms` | emulator, and ROMs the user brings (with a fallback, if there is one) |
 | `setup` | setup scripts, parts that can be rebuilt one by one |
 | `program` | output formats, and **how a project hands its program to the kit** (`give_as`) |
-| `commands` | the make calls, `check` first (is the kit ready?); `{file}`, `{ms}`, `{keys}`, `{image}` are filled in by the extension |
+| `commands` | the make calls, `check` first (is the kit ready?); `{file}`, `{ms}`, `{keys}`, `{image}`, `{dir}`, `{name}` are filled in by the extension |
 | `shot` | result files, frame rate, what `FRAMES` counts, key script commands and the key core (`key_core`), extra needs, clean-up |
 | `mcp` | the MCP server: name, transport (stdio or http), how it starts |
 | `ports` | make variables for ports, with defaults, so the extension can spot clashes |
+| `template` | what `commands.new` (`make new DIR={dir} NAME={name}`) writes (2026-12-22): `core` and `machine` (the kit's template folders), `creates` (the machine's folder in the project, e.g. `platforms/c64`), `program` (run there: prints the program's path), `note`; required with `commands.new` |
 | `disk` | the disk image `commands.disk` writes (2026-12-22): `format`, `extension` (required with `commands.disk`), `boots` (does it start the program by itself), `note` (how to start it, which tool writes it) |
 | `memory` | how much memory a built program may use (2026-12-22): `read` names how the extension finds the program's size, `areas` the limits, each with its source in `note` (below) |
 
@@ -179,3 +180,34 @@ Without `IMAGE` the kits write it beside the program. A program that is an image
 | Amiga | `adf` (880 KB OFS) | yes: `S/Startup-Sequence` | the kit's `tools/mkadf.py` |
 
 Each was tested in its kit's emulator: the image booted, or the program was started from it.
+
+## New projects: `make new` (2026-12-22)
+
+A kit with `commands.new` writes a C project that builds, runs and shoots at once, without the
+workbench: `make new DIR=../my-game` gives `my-game/core/` (the program, `main.c`, and
+`retro_platform.h`: the start subset of the machine layer, [platform/](../platform/README.md)) and
+`my-game/platforms/<machine>/` (`platform.c`, `platform.h`, `Makefile` with make, run, shot, disk,
+clean, program). A second kit's `make new` adds its machine and keeps the files already in `core/`.
+
+`core/` is the same in every kit: the master copy is [template/core/](../template/core/) here,
+`tools/sync-template.sh` copies it into the kits, and a unit test fails when a kit's copy differs.
+The kits keep their own copy so that each one works alone.
+
+| Kit | Machine folder | Program | Notes |
+|---|---|---|---|
+| C64 | `platforms/c64` | `NAME.prg` | upper/lower case set (cc65's PETSCII literals), scrolls by hand |
+| CPC | `platforms/cpc` | `NAME.BIN` (capitals, 8 characters) | `rp_exit` waits for a key (a `RUN` binary restarts the CPC when it returns); stick moves dropped, fire = X/Z |
+| Atari XL | `platforms/atari-xl` | `NAME.xex` | scrolls by hand (cc65 wraps to the top); `rp_exit` waits for a key (no DOS) |
+| Apple II | `platforms/apple2` | `NAME.po` (ProDOS boot disk, from `build/NAME.SYSTEM` by the kit's `make disk`) | scrolls by hand; `rp_exit` waits for a key (ProDOS clears the screen); the `.po` holds ProDOS: never commit it |
+| PC | `platforms/pc` | `NAME.img` (1.2 MB, `AUTORUN.BAT` starts `NAME.EXE`) | DOS text, BIOS keys; 80 columns |
+| Atari ST | `platforms/atari-st` | `build/NAME.TOS` (capitals, 8 characters) | TOS console (VT52), BIOS keys; `rp_exit` waits for a key (the desktop draws over the screen) |
+| QL | `platforms/ql` | `build/ql/NAME` | a C68 console window, 80 x 25 |
+| ZX Spectrum | `platforms/zx-spectrum` | `NAME.tap` | text through the ROM's RST 16 (z88dk's `fputc_cons_rom_rst`: 32 columns, readable in `shot.txt`; z88dk's own console uses a 64-column font); EDIT = ESC (BREAK arrives as a space) |
+| Amiga | `platforms/amiga` | `build/NAME` | the shell window, raw keys (cursor keys as CSI sequences) |
+
+Checked on all nine: a fresh project built, shot with keys (hello, a star per key, BYE), its disk
+image written; the key codes with a test core (cursor keys, delete, escape, a, A, return: the same
+codes everywhere; the CPC's cursor keys from the 6128 OS ROM's key table, since the emulator's arrow
+keys are the joystick); and all nine machines of one project built and shot by the workbench's
+integration test (`RWB_PROJECT`). The kits' key scripts name the delete key differently (`DEL`,
+`DELETE`, `BACKSPACE`, ZX `caps+0`): not unified yet.
