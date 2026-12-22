@@ -39,7 +39,7 @@
       {
         "view": "retroWorkbench.machines",
         "when": "isWorkspaceTrusted",
-        "contents": "No kit found. Kits are folders with a retrokit.json: next to this folder, in its devkits/ folder, or in the folders of the setting Retro Workbench: Kit Folders.\n[Open settings](command:workbench.action.openSettings?%22retroWorkbench%22)\n[Refresh](command:retroWorkbench.refresh)"
+        "contents": "No kit found. Kits are folders with a retrokit.json: next to this folder, in its devkits/ folder, or in the folders of the setting Retro Workbench: Kit Folders.\n[Get kits](command:retroWorkbench.getKits)\n[Open settings](command:workbench.action.openSettings?%22retroWorkbench%22)\n[Refresh](command:retroWorkbench.refresh)"
       }
     ],
     "commands": [
@@ -48,6 +48,8 @@
       { "command": "retroWorkbench.run", "title": "Run in the emulator", "category": "Retro Workbench", "icon": "$(play)" },
       { "command": "retroWorkbench.shot", "title": "Shot (headless run + screenshot)", "category": "Retro Workbench", "icon": "$(device-camera)" },
       { "command": "retroWorkbench.shotAll", "title": "Verify all target machines (build + shot)", "category": "Retro Workbench", "icon": "$(run-all)" },
+      { "command": "retroWorkbench.getKits", "title": "Get kits (clone them from GitHub)", "category": "Retro Workbench", "icon": "$(cloud-download)" },
+      { "command": "retroWorkbench.setupKit", "title": "Set up the kit (its setup script, in a terminal)", "category": "Retro Workbench", "icon": "$(tools)" },
       { "command": "retroWorkbench.keepGood", "title": "Keep the last shot as good (later shots are compared with it)", "category": "Retro Workbench", "icon": "$(pass)" },
       { "command": "retroWorkbench.keepAllGood", "title": "Keep all last shots as good", "category": "Retro Workbench", "icon": "$(pass-filled)" },
       { "command": "retroWorkbench.checkPorts", "title": "Check ports (can every shot start? the kits' make ports)", "category": "Retro Workbench", "icon": "$(plug)" },
@@ -81,9 +83,9 @@
           },
           {
             "id": "kits", "title": "Set up your kits",
-            "description": "A kit is a folder with a retrokit.json, next to your project. Set each one up once with its tools/setup-linux.sh (or setup-macos.sh); make check says ready. The Machines view shows every kit with its state.\n[Find kits and check them](command:retroWorkbench.refresh)\n[Kit folders setting](command:workbench.action.openSettings?%22retroWorkbench.kitFolders%22)",
+            "description": "A kit is a folder with a retrokit.json, next to your project. Get kits clones the ones you want from GitHub; Set up runs a kit's setup script (it builds the tools into the kit, once) in a terminal, until make check says ready. The Machines view shows every kit with its state.\n[Get kits](command:retroWorkbench.getKits)\n[Set up kits](command:retroWorkbench.setupKit)\n[Find kits and check them](command:retroWorkbench.refresh)\n[Kit folders setting](command:workbench.action.openSettings?%22retroWorkbench.kitFolders%22)",
             "media": { "image": "media/logo.png", "altText": "The Prompt & Solder badge" },
-            "completionEvents": ["onCommand:retroWorkbench.refresh"]
+            "completionEvents": ["onCommand:retroWorkbench.refresh", "onCommand:retroWorkbench.getKits", "onCommand:retroWorkbench.setupKit"]
           },
           {
             "id": "project", "title": "Open or start a project",
@@ -109,6 +111,8 @@
         { "command": "retroWorkbench.newProject", "when": "view == retroWorkbench.machines", "group": "project@1" },
         { "command": "retroWorkbench.checkPorts", "when": "view == retroWorkbench.machines", "group": "project@2" },
         { "command": "retroWorkbench.keepAllGood", "when": "view == retroWorkbench.machines", "group": "project@3" },
+        { "command": "retroWorkbench.getKits", "when": "view == retroWorkbench.machines", "group": "kits@1" },
+        { "command": "retroWorkbench.setupKit", "when": "view == retroWorkbench.machines", "group": "kits@2" },
         { "command": "retroWorkbench.generateMcp", "when": "view == retroWorkbench.machines", "group": "agents@1" },
         { "command": "retroWorkbench.syncAgents", "when": "view == retroWorkbench.machines", "group": "agents@2" }
       ],
@@ -129,6 +133,10 @@
         { "command": "retroWorkbench.mcpDisconnect", "when": "view == retroWorkbench.machines && viewItem =~ /^machine.*-connected/", "group": "2_mcp@3" },
         { "command": "retroWorkbench.checkPorts", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "1_run@5" },
         { "command": "retroWorkbench.keepGood", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "1_run@6" },
+        { "command": "retroWorkbench.setupKit", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "3_kit@1" },
+        { "command": "retroWorkbench.setupKit", "when": "view == retroWorkbench.machines && viewItem =~ /^machine.*-notready/", "group": "inline" },
+        { "command": "retroWorkbench.getKits", "when": "view == retroWorkbench.machines && viewItem == missing", "group": "inline" },
+        { "command": "retroWorkbench.getKits", "when": "view == retroWorkbench.machines && viewItem == missing", "group": "1_run@0" },
         { "command": "retroWorkbench.openKit", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "3_kit@1" }
       ],
       "commandPalette": [

@@ -18,6 +18,7 @@ const compare = require('./compare');
 const newproject = require('./newproject');
 const ports = require('./ports');
 const good = require('./good');
+const getkits = require('./getkits');
 const crypto = require('crypto');
 
 const state = {
@@ -131,8 +132,8 @@ class Tree {
           : st === 'ready' ? 'pass' : st === 'not ready' ? 'error' : 'circle-outline');
       it.tooltip = new vscode.MarkdownString(
         `**${kit.desc.name}** (${kit.desc.machine})\n\n${kit.dir}\n\n` +
-        (st === 'not ready' ? 'make check says the kit is not ready: run its setup script (see the README).' : ''));
-      it.contextValue = 'machine' + (kit.desc.mcp ? '-mcp' : '') + (connected ? '-connected' : '');
+        (st === 'not ready' ? 'make check says the kit is not ready: **Set up** runs its setup script.' : ''));
+      it.contextValue = 'machine' + (kit.desc.mcp ? '-mcp' : '') + (connected ? '-connected' : '') + (st === 'not ready' ? '-notready' : '');
       return it;
     }
     const it = new vscode.TreeItem(node.label, vscode.TreeItemCollapsibleState.None);
@@ -627,6 +628,108 @@ async function keepGood(machine, quiet = false) {
   return d;
 }
 
+// ---- get kits, set them up -----------------------------------------------------------------
+/** Where new kits go: next to the open folder (found there by searchNearProject), the kit folders of the settings, or a chosen one. */
+async function kitTarget() {
+  const folders = (vscode.workspace.workspaceFolders || []).map((f) => f.uri.fsPath);
+  const cfg = vscode.workspace.getConfiguration('retroWorkbench');
+  const items = [];
+  if (folders[0] && cfg.get('searchNearProject', true)) items.push({ label: 'Next to this folder', description: path.dirname(folders[0]), dir: path.dirname(folders[0]) });
+  for (const d of cfg.get('kitFolders', []).map((p) => expand(p, folders[0])))
+    if (!items.some((i) => i.dir === d)) items.push({ label: 'In a kit folder of the settings', description: d, dir: d });
+  items.push({ label: 'Choose a folder...', description: 'it is added to the setting Retro Workbench: Kit Folders', choose: true });
+  const pick = items.length === 1 ? items[0] : await vscode.window.showQuickPick(items, { title: 'Get kits: where should they go?', ignoreFocusOut: true });
+  if (!pick) return null;
+  if (!pick.choose) return pick.dir;
+  const u = await vscode.window.showOpenDialog({ canSelectFolders: true, canSelectFiles: false, openLabel: 'Put the kits here', title: 'Get kits: the folder for the kits' });
+  return u && u[0] ? u[0].fsPath : null;
+}
+/** Adds a folder to retroWorkbench.kitFolders (where the setting is kept: this folder's settings, else the user's). */
+async function addKitFolder(dir) {
+  const folders = (vscode.workspace.workspaceFolders || []).map((f) => f.uri.fsPath);
+  if (searchDirs().some((d) => path.resolve(d) === path.resolve(dir))) return false;
+  const cfg = vscode.workspace.getConfiguration('retroWorkbench');
+  const ins = cfg.inspect('kitFolders') || {};
+  const inWorkspace = ins.workspaceValue !== undefined && folders.length;
+  const list = [...((inWorkspace ? ins.workspaceValue : ins.globalValue) || []), dir];
+  await cfg.update('kitFolders', list, inWorkspace ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global);
+  out.appendLine(`kit folders: added ${dir}`);
+  return true;
+}
+/**
+ * Get kits: pick kits from the catalogue that are not here yet, clone them, find them, offer
+ * the setup. opts (tests): { machines, dir, catalog, setup: false } skip the dialogs.
+ */
+async function getKits(opts = {}) {
+  const catalog = opts.catalog || getkits.CATALOG;
+  const missing = catalog.filter((e) => !kitOf(e.machine));
+  if (!missing.length) { vscode.window.showInformationMessage(`All ${catalog.length} kits are here already.`); return []; }
+  let chosen;
+  if (opts.machines) chosen = missing.filter((e) => opts.machines.includes(e.machine));
+  else {
+    const pre = opts.preselect;
+    const picks = await vscode.window.showQuickPick(missing.map((e) => ({ label: e.name, description: e.machine, detail: e.url, picked: pre ? e.machine === pre : false, entry: e })), {
+      canPickMany: true, ignoreFocusOut: true,
+      title: `Get kits (${catalog.length - missing.length} of ${catalog.length} here already)`,
+      placeHolder: 'The kits to clone from GitHub: each is a folder, set up once with its setup script',
+    });
+    if (!picks || !picks.length) return [];
+    chosen = picks.map((p) => p.entry);
+  }
+  const dir = opts.dir || await kitTarget();
+  if (!dir) return [];
+  const planned = getkits.plan(chosen, state.found.kits, dir);
+  const blocked = planned.filter((e) => e.blocked);
+  if (blocked.length) vscode.window.showWarningMessage(`Get kits: skipped ${blocked.map((e) => `${e.machine} (${e.blocked})`).join('; ')}`);
+  const todo = planned.filter((e) => !e.blocked);
+  if (!todo.length) return [];
+  out.appendLine(`get kits into ${dir}: ${todo.map((e) => e.machine).join(', ')}`);
+  const results = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'Get kits', cancellable: true }, async (progress, token) => {
+    const ac = new AbortController();
+    token.onCancellationRequested(() => ac.abort());
+    const res = [];
+    for (const e of todo) {
+      progress.report({ message: `cloning ${e.name} (${res.length + 1} of ${todo.length})` });
+      res.push(...await getkits.clone({ entries: [e], run, log: (l) => out.appendLine(l), signal: ac.signal }));
+    }
+    return res;
+  });
+  await addKitFolder(dir);
+  await refresh();
+  const ok = results.filter((r) => r.ok), bad = results.filter((r) => !r.ok);
+  if (bad.length) { out.show(true); vscode.window.showErrorMessage(`Get kits: cloning failed for ${bad.map((r) => r.machine).join(', ')} (see the output).`); }
+  if (ok.length && opts.setup !== false) {
+    const go = await vscode.window.showInformationMessage(`Cloned ${ok.length} kit${ok.length === 1 ? '' : 's'} into ${dir}. Set ${ok.length === 1 ? 'it' : 'them'} up now? The setup builds the tools into each kit (minutes to an hour), in a terminal.`, 'Set up now', 'Later');
+    if (go === 'Set up now') await setupKits(ok.map((r) => r.machine));
+  }
+  return results;
+}
+/**
+ * Set up: the kits' setup scripts one after another in a terminal (the user sees an apt line the
+ * script asks for); when the terminal is closed, the kits are checked again. opts.dry: only the script.
+ */
+async function setupKits(machines, opts = {}) {
+  const items = [], skipped = [];
+  for (const m of machines) {
+    const kit = kitOf(m);
+    if (!kit) continue;
+    const s = getkits.setupScript(kit.desc, kit.dir);
+    if (s.reason) skipped.push(s.reason); else items.push({ name: kit.desc.name, dir: kit.dir, command: s.command });
+  }
+  if (skipped.length) vscode.window.showWarningMessage(skipped.join('\n'));
+  if (!items.length) return null;
+  const script = getkits.setupShell(items);
+  if (opts.dry) return script;
+  const term = vscode.window.createTerminal({ name: `Retro Workbench: setup (${items.length === 1 ? items[0].name : items.length + ' kits'})`, shellPath: '/bin/sh', shellArgs: ['-c', script], cwd: items[0].dir });
+  term.show();
+  const sub = vscode.window.onDidCloseTerminal((t) => {
+    if (t !== term) return;
+    sub.dispose();
+    refresh();
+  });
+  return term;
+}
+
 function loadSavedShots() {
   // only reads: a folder without shots gets no .retroworkbench/ just by being opened
   const dir = path.join(shotStoreDir(), 'shots');
@@ -1009,6 +1112,18 @@ function activate(context) {
   }, 'Run on which machine?'));
   reg('retroWorkbench.shot', onMachine(async (m) => { showPanel(); return shot(m); }, 'Shot on which machine?'));
   reg('retroWorkbench.shotAll', guard(() => shotAll({ ask: true })));
+  reg('retroWorkbench.getKits', guard((arg) => getKits({ preselect: machineArg(arg) })));
+  reg('retroWorkbench.setupKit', guard(async (arg) => {
+    const sel = machineArg(arg);
+    let list = sel ? [sel] : [];
+    if (!list.length) {
+      const items = state.found.kits.map((k) => ({ label: k.desc.name, description: `${k.desc.machine} - ${state.status.get(k.desc.machine) || ''}`, picked: state.status.get(k.desc.machine) === 'not ready', machine: k.desc.machine }));
+      const picks = await vscode.window.showQuickPick(items, { canPickMany: true, title: 'Set up which kits? (their setup scripts, one after another, in a terminal)' });
+      if (!picks) return null;
+      list = picks.map((p) => p.machine);
+    }
+    return setupKits(list);
+  }));
   reg('retroWorkbench.keepGood', onMachine((m) => keepGood(m), 'Keep the last shot of which machine as good?'));
   reg('retroWorkbench.keepAllGood', guard(async () => {
     const ok = [...state.shots.values()].filter((r) => r.state === 'ok');
@@ -1090,7 +1205,7 @@ function activate(context) {
   context.subscriptions.push(vscode.workspace.onDidGrantWorkspaceTrust(() => start()));
   const ready = start();
   // for the integration test and for other extensions
-  return { ready, refresh, state, newProject, portCheck, keepGood, goodDir, diagnostics: () => diagnostics, checkMemory, openInspector, inspectors, compareShots: compareCommand, makeDisk, diskRun, build, shot, shotAll, verify, generateMcp, syncAgents, mcpConnect, kitOf, targetOf, shotStore };
+  return { ready, refresh, state, newProject, portCheck, keepGood, goodDir, getKits, setupKits, diagnostics: () => diagnostics, checkMemory, openInspector, inspectors, compareShots: compareCommand, makeDisk, diskRun, build, shot, shotAll, verify, generateMcp, syncAgents, mcpConnect, kitOf, targetOf, shotStore };
 }
 
 // the walkthrough of package.json (contributes.walkthroughs), as VS Code's Help > Welcome shows it

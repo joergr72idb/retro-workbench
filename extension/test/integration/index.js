@@ -75,7 +75,7 @@ async function run() {
     await step('tree shows targets, other kits and the missing kit', async () => {
       // the tree provider is internal: check the commands are there and the state it draws from
       const cmds = await vscode.commands.getCommands(true);
-      for (const c of ['refresh', 'build', 'run', 'shot', 'shotAll', 'showShots', 'mcpStart', 'mcpCall', 'initProject', 'newProject', 'checkPorts', 'keepGood', 'keepAllGood'])
+      for (const c of ['refresh', 'build', 'run', 'shot', 'shotAll', 'showShots', 'mcpStart', 'mcpCall', 'initProject', 'newProject', 'checkPorts', 'keepGood', 'keepAllGood', 'getKits', 'setupKit'])
         assert.ok(cmds.includes(`retroWorkbench.${c}`), c);
       assert.ok(s.otherKits.length >= 1);
     });
@@ -372,6 +372,45 @@ async function run() {
         await emu;
         await sh(kit.desc.commands.stop || 'true', kit.dir);
       }
+    });
+    await step('get kits: a kit cloned (a local copy), found, kit folder set; set up script', async () => {
+      const st = api.state;
+      const family = path.dirname(st.found.kits.find((k) => k.desc.machine === 'zx-spectrum').dir);
+      const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'rwb-getkits-'));
+      const cfg = vscode.workspace.getConfiguration('retroWorkbench');
+      const before = cfg.inspect('kitFolders');
+      try {
+        const res = await api.getKits({ dir, setup: false, catalog: [{ machine: 'zx-copy', name: 'ZX copy', folder: 'zx-copy', url: path.join(family, 'development-kit-zx-spectrum-and-spectranet') }], machines: ['zx-copy'] });
+        assert.deepStrictEqual(res.map((r) => r.ok), [true], JSON.stringify(res));
+        assert.ok(fs.existsSync(path.join(dir, 'zx-copy', 'retrokit.json')));
+        const after = vscode.workspace.getConfiguration('retroWorkbench').inspect('kitFolders');
+        const list = [...(after.workspaceValue || []), ...(after.globalValue || [])];
+        assert.ok(list.includes(dir), `kit folder not set: ${JSON.stringify(list)}`);
+        // the copy is a second Spectrum kit: found, and listed as an unused copy
+        assert.ok(st.found.shadowed.some((k) => k.dir === path.join(dir, 'zx-copy')), 'copy not found');
+        const script = await api.setupKits(['zx-spectrum', 'c64'], { dry: true });
+        assert.match(script, /development-kit-zx-spectrum-and-spectranet' && bash 'tools\/setup-linux.sh'/);
+        assert.match(script, /development-kit-c64-and-fujinet' && sh 'tools\/setup-linux.sh'/);
+        return `cloned into ${dir}, setup script ${script.split('\n').length} lines`;
+      } finally {
+        await cfg.update('kitFolders', before.workspaceValue, vscode.ConfigurationTarget.Workspace);
+        await cfg.update('kitFolders', before.globalValue, vscode.ConfigurationTarget.Global);
+        fs.rmSync(dir, { recursive: true, force: true });
+        await api.refresh();
+      }
+    });
+    await step('set up: the C64 kit\'s setup in a terminal (built already: a second), checked again on close', async () => {
+      const st = api.state;
+      st.status.set('c64', 'not ready');              // as if: the check runs again after the terminal
+      const term = await api.setupKits(['c64']);
+      assert.ok(term && term.name.startsWith('Retro Workbench: setup'), 'no terminal');
+      await new Promise((r) => setTimeout(r, 8000)); // the setup ends, the script waits for Enter
+      const closed = new Promise((r) => { const d = vscode.window.onDidCloseTerminal((t) => { if (t === term) { d.dispose(); r(); } }); });
+      term.sendText('');
+      await Promise.race([closed, new Promise((_, j) => setTimeout(() => j(new Error('terminal did not close on Enter')), 15000))]);
+      for (let i = 0; i < 60 && st.status.get('c64') !== 'ready'; i++) await new Promise((r) => setTimeout(r, 500));
+      assert.strictEqual(st.status.get('c64'), 'ready');
+      return `terminal "${term.name}" closed, exit ${term.exitStatus && term.exitStatus.code}, c64 ready`;
     });
     await step('shot vs last good: kept, shot again = same, shot too early = changed', async () => {
       const st = api.state;

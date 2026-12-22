@@ -30,8 +30,15 @@ A new machine joins with a new kit: the extension itself does not change.
 - **Found on their own:** next to the project folder, in its `devkits/` folder, or in the folders
   of the setting `retroWorkbench.kitFolders`. The first kit for a machine wins; unused copies and
   broken `retrokit.json` files are listed under Problems.
+- **Get kits:** pick the kits you want from the nine public ones; the workbench clones them from
+  GitHub next to the project (or into a chosen folder, which it adds to the setting) and finds them.
+  Also from the empty view, and from a target machine without a kit.
+- **Set up:** a kit's own setup script (it builds the kit's tools into its `opt/`, once), in a
+  terminal you can watch; several kits one after another. The scripts never use sudo: a missing
+  system package is printed as an apt line for your own terminal. When the terminal closes, the
+  kits are checked again.
 - **Ready or not:** every kit's `make check` runs at start; the Machines view shows ready, or not
-  ready (run the kit's setup script).
+  ready with a Set up button.
 - **Open the kit's README** from a machine's menu.
 
 ## Projects
@@ -122,7 +129,7 @@ A new machine joins with a new kit: the extension itself does not change.
 
 ## Tested
 
-- 89 unit tests, and an integration test in a real VS Code (21 steps), also on the installed
+- 94 unit tests, and an integration test in a real VS Code (23 steps), also on the installed
   package. The screenshots here come from real runs too (`extension/tools/tour.sh`).
 - Real projects: Quest of the Four (nine clients built, shot and in the game against a local
   server), Retro Game Battle (four clients through the menu), Retro Weather (nine machines), and a
@@ -132,7 +139,6 @@ A new machine joins with a new kit: the extension itself does not change.
 
 - Tested on Linux only: no macOS or Windows (WSL2) runs yet.
 - "Add a machine" to an existing project from a kit template.
-- Getting kits from inside the workbench (clone + setup button).
 - The full machine layer (`platform/`): only a start subset (`rp_init`, `rp_print`, `rp_key`, ...)
   is in the kits.
 - The inspector is slim on purpose: no source view, no watch list, no disassembly.

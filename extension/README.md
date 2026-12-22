@@ -36,6 +36,17 @@ Prompt & Solder badge and four steps - kits, project, build and shot); later thr
 
 ![The Get Started page: four steps and the Prompt & Solder badge](../docs/images/workbench-get-started.png)
 
+**Get kits** (the view's `...` menu, the empty view, a target machine without a kit, or the
+command palette, 2026-12-22): a list of the nine public kits not found yet; the chosen ones are
+cloned from GitHub (`git clone`, never asking for a password) next to the open folder, into a kit
+folder of the settings, or into a chosen folder, which is then added to
+`retroWorkbench.kitFolders`. A folder of that name that is there already is left alone.
+**Set up** (a not-ready machine's button, its menu, or for several kits from the `...` menu) runs
+each kit's `setup.linux` / `setup.macos` script from its `retrokit.json`, one after another in a
+terminal: they build the tools into the kit and never use sudo, a missing system package comes as
+an apt line to run in your own terminal. The terminal waits for Enter; closing it checks the kits
+again.
+
 In a folder that is not trusted (Restricted Mode) nothing runs, and the view says why:
 
 ![Restricted Mode: the Machines view explains why the workbench is switched off](../docs/images/workbench-restricted.png)
