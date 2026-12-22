@@ -81,3 +81,24 @@ test('the real kits next to this repository are all importable', { skip: real.le
     assert.ok(kits.shotFiles(k.desc).includes('build/shot.txt'), k.desc.kit);
   }
 });
+
+test('commands.disk needs disk.extension and {image}', () => {
+  const d = good();
+  d.commands.disk = 'make disk PROGRAM={file} IMAGE={image}';
+  assert.match(kits.validate(d).join(), /commands.disk needs disk.extension/);
+  d.disk = { format: 'd64', extension: '.d64' };
+  assert.deepStrictEqual(kits.validate(d), []);
+  d.commands.disk = 'make disk PROGRAM={file}';
+  assert.match(kits.validate(d).join(), /must use \{image\}/);
+});
+
+test('the nine kits\' own retrokit.json files are valid, each with a disk image', () => {
+  const family = path.resolve(__dirname, '../../../..');
+  const found = fs.readdirSync(family).filter((n) => n.startsWith('development-kit-') && fs.existsSync(path.join(family, n, 'retrokit.json')));
+  if (!found.length) return;   // another computer without the kits next to the workbench
+  for (const n of found) {
+    const desc = JSON.parse(fs.readFileSync(path.join(family, n, 'retrokit.json'), 'utf8'));
+    assert.deepStrictEqual(kits.validate(desc), [], n);
+    assert.ok(desc.commands.disk && desc.disk && desc.disk.extension, `${n}: no disk image`);
+  }
+});

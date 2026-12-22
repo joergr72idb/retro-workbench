@@ -23,7 +23,7 @@ test('machines get absolute paths, build default make, shot defaults from the to
   assert.deepStrictEqual(p.problems, []);
   assert.strictEqual(p.name, 'Game');
   const [c64, cpc] = p.machines;
-  assert.deepStrictEqual(c64, { machine: 'c64', dir: path.join(root, 'clients/c64'), build: 'make', program: path.join(root, 'clients/c64/g.prg'), map: null, shot: { ms: 5000, keys: 'key SPACE', command: null, outputs: ['build/shot.png', 'build/shot.txt'] } });
+  assert.deepStrictEqual(c64, { machine: 'c64', dir: path.join(root, 'clients/c64'), build: 'make', program: path.join(root, 'clients/c64/g.prg'), map: null, disk: null, shot: { ms: 5000, keys: 'key SPACE', command: null, outputs: ['build/shot.png', 'build/shot.txt'] } });
   assert.deepStrictEqual([cpc.dir, cpc.build, cpc.shot.ms, cpc.shot.keys], [root, null, 9000, 'wait 1s']);
 });
 
@@ -68,5 +68,24 @@ test('compare: the reference and ignore patterns; a wrong reference is a problem
   write({ machines, compare: { reference: 'apple2' } });
   p = readProject(d);
   assert.match(p.problems.join(), /compare.reference must be one of the project's machines \(c64, zx\)/);
+  fs.rmSync(d, { recursive: true });
+});
+
+test('disk: off by default, true for all, per machine true/false/path; diskPath beside the program', () => {
+  const fs = require('fs'), os = require('os'), path = require('path');
+  const { readProject, diskPath } = require('../../src/project');
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'rwb-disk-'));
+  const write = (o) => fs.writeFileSync(path.join(d, 'retroworkbench.json'), JSON.stringify(o));
+  write({ machines: { c64: { program: 'c/game.prg' } } });
+  assert.strictEqual(readProject(d).machines[0].disk, null);
+  write({ disk: true, machines: { c64: { program: 'c/game.prg' }, apple2: { program: 'a/game.po' }, zx: { program: 'z/game.tap', disk: false }, cpc: { program: 'p/GAME.BIN', disk: 'disks/game.dsk' } } });
+  const p = readProject(d), m = Object.fromEntries(p.machines.map((x) => [x.machine, x]));
+  assert.deepStrictEqual(p.problems, []);
+  assert.strictEqual(diskPath(m.c64, '.d64'), path.join(d, 'c/game.d64'));
+  assert.strictEqual(diskPath(m.apple2, '.po'), path.join(d, 'a/game.po'), 'an image program keeps its name');
+  assert.strictEqual(diskPath(m.zx, '.tap'), null);
+  assert.strictEqual(diskPath(m.cpc, '.dsk'), path.join(d, 'disks/game.dsk'));
+  write({ disk: 'yes', machines: { c64: { program: 'a.prg', disk: 3 } } });
+  assert.match(readProject(d).problems.join(), /disk must be true or false.*machines.c64: disk must be true, false or a path/);
   fs.rmSync(d, { recursive: true });
 });

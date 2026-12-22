@@ -240,7 +240,26 @@ async function run() {
         const line = fs.readFileSync(s.project.file, 'utf8').split('\n')[d.range.start.line];
         assert.ok(line.includes('"c64"'), `on the c64 line: ${line}`);
         return [st.results[0].text, ql.results[0].text, `c64 without map: ${c64.missing.slice(0, 40)}...`, d.message.slice(0, 120)].join('\n');
-      } finally { t.map = null; await api.build('c64'); }
+      } finally { t.map = null; fs.rmSync(big, { force: true }); await api.build('c64'); }   // else the check finds big.map again
+    });
+    await step('disk images: C64 .d64 and Atari .atr after a good build ("disk" set for the test)', async () => {
+      const lines = [];
+      for (const [m, ext] of [['c64', '.d64'], ['atari-xl', '.atr']]) {
+        const t = api.targetOf(m);
+        const saved = t.disk;
+        t.disk = true;
+        try {
+          const image = t.program.replace(/\.[^./]+$/, '') + ext;
+          fs.rmSync(image, { force: true });
+          const r = await api.build(m);
+          assert.strictEqual(r.code, 0, `${m}: ${JSON.stringify(r.disk)}`);
+          assert.ok(r.disk && r.disk.ok && r.disk.image === image && fs.existsSync(image), `${m}: ${JSON.stringify(r.disk)}`);
+          assert.ok(api.state.disks.get(m).ok);
+          lines.push(`${m}: ${path.basename(image)} ${fs.statSync(image).size} bytes`);
+          fs.rmSync(image, { force: true });
+        } finally { t.disk = saved; }
+      }
+      return lines.join('\n');
     });
     await step('shots panel opens', async () => { await vscode.commands.executeCommand('retroWorkbench.showShots'); });
     await step('compare: text screens against the C64 (project field compare, set for the test)', async () => {

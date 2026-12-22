@@ -28,6 +28,7 @@ const state = {
   busy: new Map(),     // machine -> what runs now
   problems: new Map(), // machine -> compiler messages of its last build
   memory: new Map(),   // machine -> { file, results } or { missing } or { error } after its last build
+  disks: new Map(),    // machine -> { ok, image, when } or { ok: false, image, error } of its last disk image
 };
 let out, tree, shotPanel, ctx, diagnostics;
 
@@ -155,6 +156,13 @@ function detailNodes(machine) {
       add('memory', x.text, { icon: x.level === 'error' ? 'error' : x.level === 'warning' ? 'warning' : 'dashboard', tooltip: `${x.text}\n${x.note}\nfrom ${mem.file}`, file: mem.file });
     else if (mem) add('memory', `not checked: ${mem.missing || mem.error}`, { icon: 'info' });
     else if (kit && kit.desc.memory) add('memory', 'checked after the next build', { icon: 'dashboard' });
+    if (kit && kit.desc.commands.disk) {
+      const dk = state.disks.get(machine), image = project.diskPath(t, (d.disk || {}).extension || '.img');
+      if (dk && dk.ok) add('disk', `${path.relative(state.project.root, dk.image)} (${dk.when})`, { icon: 'save', tooltip: `${dk.image}\n${(d.disk || {}).note || ''}` });
+      else if (dk) add('disk', `failed: ${dk.error}`, { icon: 'error' });
+      else if (image) add('disk', `${path.relative(state.project.root, image)} after the next build`, { icon: 'save', tooltip: (d.disk || {}).note });
+      else add('disk', `off ("disk": true in the project file, or Make disk image)`, { icon: 'save', tooltip: (d.disk || {}).note });
+    }
   }
   if (kit) {
     add('cpu', d.cpu, { icon: 'chip' });
@@ -235,6 +243,7 @@ async function build(machine, signal) {
   return busy(machine, 'building', async () => {
     state.problems.delete(machine);
     state.memory.delete(machine);
+    state.disks.delete(machine);
     publishProblems();
     const r = await run(cmd, cwd, { log: logRun(machine, cmd, cwd), signal });
     if (r.code !== 0) out.appendLine(`[${machine}] build failed (exit ${r.code})`);
@@ -256,8 +265,44 @@ async function build(machine, signal) {
         r.memory = true;
       }
     }
+    if (r.code === 0 && t && t.disk && kit.desc.commands.disk) {
+      const d = await diskRun(machine, signal);
+      r.disk = d;
+      if (!d.ok) { out.appendLine(`[${machine}] build failed: no disk image (${d.error})`); r.code = 1; r.diskFailed = true; }
+    }
     return r;
   });
+}
+
+/**
+ * The kit's disk image of the machine's program (retrokit.json commands.disk, make disk), where
+ * the project file says (project.diskPath): { ok, image, error }. Kept in state.disks for the tree.
+ */
+async function diskRun(machine, signal) {
+  const kit = kitOf(machine), t = targetOf(machine);
+  const image = project.diskPath(t || { disk: true, program: '' }, (kit.desc.disk || {}).extension || '.img');
+  if (!t || !image) return { ok: false, error: 'only for machines in the project file' };
+  if (!fs.existsSync(t.program)) return { ok: false, error: `${t.program} does not exist - build first` };
+  const cmd = kits.fill(kit.desc.commands.disk, { file: t.program, image });
+  const r = await run(cmd, kit.dir, { log: logRun(machine, cmd, kit.dir), signal });
+  const ok = r.code === 0 && fs.existsSync(image);
+  const rec = ok ? { ok, image, when: new Date().toLocaleTimeString() }
+    : { ok, image, error: r.code !== 0 ? `make disk: exit ${r.code}, ${r.output.trim().split('\n').slice(-1)[0] || ''}` : `${image} was not written` };
+  state.disks.set(machine, rec);
+  if (ok) out.appendLine(`[${machine}] disk image: ${image}`);
+  tree.changed();
+  return rec;
+}
+
+async function makeDisk(machine) {
+  const kit = kitOf(machine), t = targetOf(machine);
+  if (!kit.desc.commands.disk) { vscode.window.showInformationMessage(`${kit.desc.name}: this kit has no disk image (no commands.disk in its retrokit.json).`); return null; }
+  if (!t) { vscode.window.showInformationMessage('A disk image needs the machine in the project file (retroworkbench.json): its program.'); return null; }
+  if (!fs.existsSync(t.program)) { const b = await build(machine); if (!b || b.code !== 0) return buildFailed(machine, b); }
+  const d = await busy(machine, 'disk image', () => diskRun(machine));
+  if (d.ok) vscode.window.showInformationMessage(`${kit.desc.name}: disk image ${path.relative(state.project.root, d.image)}`, 'Reveal').then((a) => { if (a) vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(d.image)); });
+  else vscode.window.showErrorMessage(`${kit.desc.name}: no disk image - ${d.error}`, 'Show output').then((a) => { if (a) out.show(true); });
+  return d;
 }
 
 /**
@@ -416,7 +461,7 @@ async function verify(machines) {
       progress.report({ message: name, increment: 100 / list.length });
       const b = await build(m, ac.signal);
       if (!b || b.code !== 0) {
-        const counts = b && b.memory ? ' (does not fit into memory: see Problems)' : b && (b.errors || b.warnings) ? ` (${b.errors} errors, ${b.warnings} warnings: see Problems)` : '';
+        const counts = b && b.diskFailed ? ` (no disk image: ${b.disk.error})` : b && b.memory ? ' (does not fit into memory: see Problems)' : b && (b.errors || b.warnings) ? ` (${b.errors} errors, ${b.warnings} warnings: see Problems)` : '';
         state.shots.set(m, { machine: m, name, state: 'failed', when: new Date().toLocaleTimeString(), detail: `build failed${counts} - see the output "Retro Workbench"` });
         updatePanel();
         results.push({ machine: m, ok: false, stage: 'build' });
@@ -831,6 +876,7 @@ function activate(context) {
   reg('retroWorkbench.mcpCall', onMachine(mcpCall, 'MCP tool on which machine?'));
   reg('retroWorkbench.inspect', onMachine(openInspector, 'Inspect which machine?'));
   reg('retroWorkbench.compare', compareCommand);
+  reg('retroWorkbench.makeDisk', onMachine(makeDisk, 'Disk image of which machine?'));
   reg('retroWorkbench.mcpDisconnect', onMachine(async (m) => { state.mcp.get(m)?.stop(); state.mcp.delete(m); tree.changed(); }));
   reg('retroWorkbench.openKit', onMachine(async (m) => {
     const readme = path.join(kitOf(m).dir, 'README.md');
@@ -856,7 +902,7 @@ function activate(context) {
   context.subscriptions.push(vscode.workspace.onDidGrantWorkspaceTrust(() => start()));
   const ready = start();
   // for the integration test and for other extensions
-  return { ready, refresh, state, diagnostics: () => diagnostics, checkMemory, openInspector, inspectors, compareShots: compareCommand, build, shot, shotAll, verify, generateMcp, syncAgents, mcpConnect, kitOf, targetOf, shotStore };
+  return { ready, refresh, state, diagnostics: () => diagnostics, checkMemory, openInspector, inspectors, compareShots: compareCommand, makeDisk, diskRun, build, shot, shotAll, verify, generateMcp, syncAgents, mcpConnect, kitOf, targetOf, shotStore };
 }
 
 // the walkthrough of package.json (contributes.walkthroughs), as VS Code's Help > Welcome shows it

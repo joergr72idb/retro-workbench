@@ -9,6 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const kits = require('./kits');
 const memory = require('./memory');
+const project = require('./project');
 
 // the two config files and the key their servers live under
 const MCP_FILES = [
@@ -84,6 +85,7 @@ function command(template, file) {
     if (name === 'file') return kits.shq(file);
     if (name === 'ms') return '<ms>';
     if (name === 'keys') return "'<keys>'";
+    if (name === 'image') return '<image>';
     return m;
   });
 }
@@ -135,6 +137,12 @@ function agentsBlock(proj, targets) {
     if (core && core.wait) L.push(`  - \`${core.wait}\` waits on every kit${core.bare_wait ? `; a bare \`wait N\` counts ${core.bare_wait} here` : ''}`);
     const outputs = ownShot ? t.shot.outputs : kits.shotFiles(d);
     L.push(`  - writes ${outputs.map((o) => `\`${path.join(shotDir, o)}\``).join(', ')}`);
+    if (d.commands.disk) {
+      const dk = d.disk || {};
+      const image = project.diskPath(t, dk.extension || '.img');
+      L.push(`- Disk image (${dk.format || 'image'}): \`${command(d.commands.disk, path.relative(t.kit.dir, t.program))}\` in \`${kdir}\`${dk.note ? ` - ${dk.note}` : ''}`);
+      if (image) L.push(`  - the workbench writes \`${rel(root, image)}\` after each good build ("disk" in retroworkbench.json)`);
+    }
     if (d.mcp) {
       const mcpCmd = d.commands.mcp ? command(d.commands.mcp, path.relative(t.kit.dir, t.program)) : 'make mcp';
       L.push(`- MCP server \`${d.mcp.name}\`: start the emulator first with \`${mcpCmd}\` in \`${kdir}\`, then use the server's`);

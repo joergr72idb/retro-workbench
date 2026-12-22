@@ -140,6 +140,14 @@ the machines you pick.
   `"shot": { "ms": 40000, "command": "make shot SHOT_MS={ms} KEYS={keys}" }`.
 - Shots are copied to `.retroworkbench/shots/<machine>/` in the project (with a `.gitignore` that
   keeps them out of git), so the next shot in the same kit does not overwrite them.
+- `disk` (optional, 2026-12-22): `true` makes a disk image after every good build (the kit's
+  `make disk`, `commands.disk` in its `retrokit.json`), for all machines at the top or per machine:
+  `true`, `false`, or the image's path. Without a path it goes beside the program with the kit's
+  extension (`game.prg` -> `game.d64`); a program that is an image already (`.po`, `.tap`) is copied
+  onto itself. A failed image fails the build. The tree shows a `disk` line per machine, and **Make
+  disk image** (machine context menu) writes one at any time, also without `"disk"` in the file.
+  Formats: `.atr`, `.d64`, `.po`, `.dsk`, `.tap`, `.st`, QL `.img`, PC `.img`, `.adf`: the table in
+  [kits/README.md](../kits/README.md#disk-images-2026-12-22).
 - `compare` (optional, 2026-12-22): `{ "reference": "c64", "ignore": ["\\+ FUJINET$"] }`. Every
   machine's text screen (`shot.txt`) is compared with the reference machine's, word by word across
   line breaks (so 32, 40 and 80 columns compare), without case (the C64 shows lower case where the

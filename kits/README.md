@@ -29,10 +29,11 @@ Every path in a file is relative to the kit folder.
 | `emulator`, `roms` | emulator, and ROMs the user brings (with a fallback, if there is one) |
 | `setup` | setup scripts, parts that can be rebuilt one by one |
 | `program` | output formats, and **how a project hands its program to the kit** (`give_as`) |
-| `commands` | the make calls, `check` first (is the kit ready?); `{file}`, `{ms}`, `{keys}` are filled in by the extension |
+| `commands` | the make calls, `check` first (is the kit ready?); `{file}`, `{ms}`, `{keys}`, `{image}` are filled in by the extension |
 | `shot` | result files, frame rate, what `FRAMES` counts, key script commands and the key core (`key_core`), extra needs, clean-up |
 | `mcp` | the MCP server: name, transport (stdio or http), how it starts |
 | `ports` | make variables for ports, with defaults, so the extension can spot clashes |
+| `disk` | the disk image `commands.disk` writes (2026-12-22): `format`, `extension` (required with `commands.disk`), `boots` (does it start the program by itself), `note` (how to start it, which tool writes it) |
 | `memory` | how much memory a built program may use (2026-12-22): `read` names how the extension finds the program's size, `areas` the limits, each with its source in `note` (below) |
 
 ### `memory`
@@ -159,3 +160,22 @@ arrived, the match ended). Quest's shots only check that each client starts: no 
 running, so all but the QL show "no connection". Retro Game Battle a35bdf0/82094c8, Quest of the
 Four 08a523c/94782bc.
 
+## Disk images (2026-12-22)
+
+Every kit has `make disk PROGRAM=file IMAGE=file` (`commands.disk`, `{image}` = where the image goes;
+`IMAGE` and not `DISK`, because the Apple II and PC kits already use `DISK=` for the image they run).
+Without `IMAGE` the kits write it beside the program. A program that is an image already is copied.
+
+| Kit | `disk.format` | Boots by itself | Written by |
+|---|---|---|---|
+| Atari XL | `atr` (single density) | yes: MyPicoDos 4.06 autorun | AtariSIO's `dir2atr` (setup part `dir2atr`, GPL-2) |
+| C64 | `d64` | no: `LOAD"NAME",8,1` | VICE's `c1541` |
+| Apple II | `po` | yes: ProDOS starts `NAME.SYSTEM` | cadius + ProDOS |
+| CPC | `dsk` (DATA) | no: `\|DISC`, `RUN"NAME"` | iDSK |
+| ZX Spectrum | `tap` | yes (`LOAD ""`) | nothing: the tape file is the image |
+| Atari ST | `st` (720 KB) | no: start it from the desktop | mtools |
+| Sinclair QL | `img` (QL5A, 720 KB) | yes: a `BOOT` file, `EXEC_W flp1_NAME` | qltools (setup part `qltools`) |
+| IBM PC/AT | `img` (1.2 MB) | no: `B:`, `NAME` | mtools |
+| Amiga | `adf` (880 KB OFS) | yes: `S/Startup-Sequence` | the kit's `tools/mkadf.py` |
+
+Each was tested in its kit's emulator: the image booted, or the program was started from it.

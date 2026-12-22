@@ -13,6 +13,8 @@
 //              "shot": { "command": "make shot SHOT_MS={ms} KEYS={keys}", "outputs": ["build/shot.png"] } }
 //   },
 //   "compare": { "reference": "c64", "ignore": ["\\+ FUJINET$"] }   optional: shot.txt vs the reference
+//   "disk": true                    optional: a disk image after every good build (also per machine:
+//                                   true, false, or the image's path)
 // }
 //
 // shot.command: the project's own shot instead of the kit's (a client that needs a bridge or a
@@ -39,6 +41,7 @@ function readProject(root) {
   }
   if (typeof data.name === 'string') project.name = data.name;
   const shot = data.shot || {};
+  if (data.disk !== undefined && typeof data.disk !== 'boolean') project.problems.push('disk must be true or false (per machine also a path)');
   for (const [machine, m] of Object.entries(data.machines || {})) {
     if (!m || typeof m !== 'object') { project.problems.push(`machines.${machine} is not an object`); continue; }
     if (typeof m.program !== 'string' || !m.program) {
@@ -59,6 +62,7 @@ function readProject(root) {
       build: typeof m.build === 'string' ? m.build : (m.build === null ? null : 'make'),
       program: path.resolve(root, m.program),
       map: typeof m.map === 'string' && m.map ? path.resolve(root, m.map) : null,
+      disk: diskOf(m.disk, data.disk, root, machine, project.problems),
       shot: {
         ms, keys: (m.shot || {}).keys ?? shot.keys ?? '',
         command: typeof own === 'string' && own ? own : null,
@@ -73,6 +77,25 @@ function readProject(root) {
   return project;
 }
 
+/** A machine's disk image setting: null (off), true (beside the program) or an absolute path. */
+function diskOf(own, all, root, machine, problems) {
+  const v = own !== undefined ? own : all;
+  if (v === undefined || v === false) return null;
+  if (v === true) return true;
+  if (typeof v === 'string' && v) return path.resolve(root, v);
+  if (own !== undefined) problems.push(`machines.${machine}: disk must be true, false or a path`);
+  return null;
+}
+
+/** Where a target's disk image goes: its own path, or beside the program with the kit's extension. */
+function diskPath(target, extension) {
+  if (!target || !target.disk) return null;
+  if (target.disk !== true) return target.disk;
+  const p = target.program, ext = path.extname(p);
+  // a program that is an image already (a .po, a .tap) keeps its name: the kit copies it
+  return ext.toLowerCase() === extension.toLowerCase() ? p : (ext ? p.slice(0, -ext.length) : p) + extension;
+}
+
 /**
  * The machines of the project next to the installed kits: each project machine with its kit (or
  * kit: null when none is installed), and the kits the project does not target yet.
@@ -84,4 +107,4 @@ function match(project, kits) {
   return { targets, otherKits: kits.filter((k) => !used.has(k.desc.machine)) };
 }
 
-module.exports = { FILE, DEFAULT_SHOT_MS, readProject, match };
+module.exports = { FILE, DEFAULT_SHOT_MS, readProject, match, diskPath };

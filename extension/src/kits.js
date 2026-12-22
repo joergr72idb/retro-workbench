@@ -32,6 +32,11 @@ function validate(desc) {
   for (const [name, cmd] of Object.entries(desc.commands || {}))
     if (cmd !== null && typeof cmd !== 'string') problems.push(`commands.${name} is not a string`);
   problems.push(...memory.validate(desc.memory));
+  if (desc.commands && desc.commands.disk) {
+    const dk = desc.disk || {};
+    if (typeof dk.extension !== 'string' || !/^\.\w+$/.test(dk.extension)) problems.push('commands.disk needs disk.extension (e.g. ".d64")');
+    if (!/\{image\}/.test(desc.commands.disk)) problems.push('commands.disk must use {image} (where the image goes)');
+  }
   return problems;
 }
 

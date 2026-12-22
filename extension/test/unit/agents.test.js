@@ -121,3 +121,18 @@ test('CLAUDE.md gets the import line once', () => {
   assert.strictEqual(agents.claudeText('# Rules\nbe nice\n'), '# Rules\nbe nice\n\n@AGENTS.md\n');
   assert.strictEqual(agents.claudeText('# Rules\n@AGENTS.md\n'), '# Rules\n@AGENTS.md\n');
 });
+
+test('the AGENTS.md block names the disk image command and, when on, where it goes', () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'rwb-a-'));
+  const root = path.join(base, 'game');
+  const c64 = kit('c64', { disk: { format: 'd64', extension: '.d64', boots: false, note: 'LOAD"NAME",8,1' } });
+  c64.desc.commands.disk = 'make disk PROGRAM={file} IMAGE={image}';
+  const t = (disk) => ({ machine: 'c64', dir: root, build: 'make', program: path.join(root, 'c/game.prg'), disk,
+    shot: { ms: 8000, keys: '', command: null, outputs: ['build/shot.png'] } });
+  let b = agents.agentsBlock(...Object.values(projectWith(root, [c64], [t(null)])));
+  const prog = path.relative(c64.dir, path.join(root, 'c/game.prg'));
+  assert.ok(b.includes(`- Disk image (d64): \`make disk PROGRAM=${prog} IMAGE=<image>\``), b);
+  assert.ok(b.includes('LOAD"NAME",8,1') && !b.includes('the workbench writes'));
+  b = agents.agentsBlock(...Object.values(projectWith(root, [c64], [t(true)])));
+  assert.ok(b.includes('the workbench writes `c/game.d64` after each good build'), b);
+});
