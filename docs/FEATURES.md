@@ -51,6 +51,11 @@ A new machine joins with a new kit: the extension itself does not change.
   ![New project: in this folder or in a new folder](images/workbench-new-project-where.png)
   ![New project: four machines ticked](images/workbench-new-project-machines.png)
   ![After New project: the machines in the view, core/main.c open](images/workbench-new-project-done.png)
+- **Add a machine** to a project: pick kits it does not have yet (also the + on a kit under
+  Other kits); each kit's `make new` writes its machine folder next to the others, files in
+  `core/` stay as they are, and the machine goes into the project file with the program name the
+  others use. Then Verify. A project without `core/` (not made from the templates) gets a warning
+  first.
 - **Project file** `retroworkbench.json`: the machines, where each one builds, which program it
   makes, shot length and keys. **Create a project file** writes one for existing code.
 - Without a project file, Build, Run and Shot ask for the program file once per machine.
@@ -129,7 +134,7 @@ A new machine joins with a new kit: the extension itself does not change.
 
 ## Tested
 
-- 94 unit tests, and an integration test in a real VS Code (23 steps), also on the installed
+- 98 unit tests, and an integration test in a real VS Code (24 steps), also on the installed
   package. The screenshots here come from real runs too (`extension/tools/tour.sh`).
 - Real projects: Quest of the Four (nine clients built, shot and in the game against a local
   server), Retro Game Battle (four clients through the menu), Retro Weather (nine machines), and a
@@ -138,7 +143,6 @@ A new machine joins with a new kit: the extension itself does not change.
 ## Not yet
 
 - Tested on Linux only: no macOS or Windows (WSL2) runs yet.
-- "Add a machine" to an existing project from a kit template.
 - The full machine layer (`platform/`): only a start subset (`rp_init`, `rp_print`, `rp_key`, ...)
   is in the kits.
 - The inspector is slim on purpose: no source view, no watch list, no disassembly.

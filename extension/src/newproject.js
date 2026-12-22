@@ -60,9 +60,15 @@ function lastLine(output) {
  * from the project's window either: writeProject puts them into its settings).
  */
 async function create({ root, name, kits: list, run, log = () => {} }) {
-  const results = [], machines = {}, kitFolders = [];
-  const progName = slug(name);
   fs.mkdirSync(root, { recursive: true });
+  const { results, machines, kitFolders } = await makeMachines({ root, progName: slug(name), kits: list, run, log });
+  const data = { retroworkbench: '0.1', name, shot: { ms: project.DEFAULT_SHOT_MS, keys: '' }, machines };
+  return { data, results, kitFolders };
+}
+
+/** Each kit's make new into ROOT, then its program command: { results, machines, kitFolders }. */
+async function makeMachines({ root, progName, kits: list, run, log = () => {} }) {
+  const results = [], machines = {}, kitFolders = [];
   for (const k of list) {
     const machine = k.desc.machine, t = k.desc.template;
     const cmd = kits.fill(k.desc.commands.new, { dir: root, name: progName });
@@ -88,8 +94,64 @@ async function create({ root, name, kits: list, run, log = () => {} }) {
     machines[machine] = { dir: t.creates, build, program };
     results.push({ machine, ok: true, text: build === 'make' ? program : `${program} (the kit is not next to the project: ${build})` });
   }
-  const data = { retroworkbench: '0.1', name, shot: { ms: project.DEFAULT_SHOT_MS, keys: '' }, machines };
-  return { data, results, kitFolders };
+  return { results, machines, kitFolders };
+}
+
+// ---- add a machine to a project ------------------------------------------------------------
+/**
+ * The program name for machines added to a project: the one its machines have already (the
+ * file name of a program without extension, like hello in platforms/c64/build/hello.prg), else
+ * the project's name. Odd names (Quest's clients) give the name instead.
+ */
+function programName(data) {
+  const names = Object.values((data && data.machines) || {})
+    .map((m) => (m && typeof m.program === 'string' ? path.basename(m.program).replace(/\.[^.]*$/, '') : ''))
+    .filter((n) => /^[a-z0-9]+$/.test(n));
+  const count = {};
+  for (const n of names) count[n] = (count[n] || 0) + 1;
+  const ranked = Object.keys(count).sort((a, b) => count[b] - count[a]);
+  // the most common name, if it is the only one that common (a tie says: no common name)
+  if (ranked.length && (ranked.length === 1 || count[ranked[0]] > count[ranked[1]])) return ranked[0];
+  return slug(data && data.name);
+}
+
+/** Why these kits cannot be added to the project in ROOT, or null. */
+function refuseAdd(root, data, list) {
+  const bad = badPath(root);
+  if (bad) return bad;
+  for (const k of list) {
+    if (data.machines && data.machines[k.desc.machine]) return `${k.desc.machine} is in the project already`;
+    const p = path.join(root, k.desc.template.creates);
+    if (fs.existsSync(p)) return `${p} exists already`;
+  }
+  return null;
+}
+
+/**
+ * A note for projects that were not made from the kits' templates: no core/ folder, so the
+ * first kit's make new puts its hello program there. null when core/ is there.
+ */
+function coreNote(root) {
+  return fs.existsSync(path.join(root, 'core')) ? null
+    : `${root} has no core/ folder: the kits' make new writes one with their hello program, and the new machines build that, not your program, until you point their Makefiles at your sources.`;
+}
+
+/**
+ * addMachines({ root, kits, run, log }) -> { results, machines, kitFolders, file }: make new for
+ * each kit, then the new machines go into ROOT/retroworkbench.json (all else in it is kept; the
+ * file is written again with two spaces) and kit folders into .vscode/settings.json.
+ */
+async function addMachines({ root, kits: list, run, log = () => {} }) {
+  const file = path.join(root, project.FILE);
+  let data;
+  try { data = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { throw new Error(`${file}: ${e.message}`); }
+  const r = await makeMachines({ root, progName: programName(data), kits: list, run, log });
+  if (Object.keys(r.machines).length) {
+    const fresh = JSON.parse(fs.readFileSync(file, 'utf8'));   // read again: it may have changed meanwhile
+    fresh.machines = { ...(fresh.machines || {}), ...r.machines };
+    writeProject(root, fresh, r.kitFolders);
+  }
+  return { ...r, file };
 }
 
 /**
@@ -113,4 +175,4 @@ function writeProject(root, data, kitFolders = []) {
   return file;
 }
 
-module.exports = { slug, newKits, refuse, badPath, lastLine, create, writeProject };
+module.exports = { slug, newKits, refuse, badPath, lastLine, create, writeProject, makeMachines, programName, refuseAdd, coreNote, addMachines };

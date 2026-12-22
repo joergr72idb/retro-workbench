@@ -120,3 +120,50 @@ test('create with the real C64 kit', { skip: !fs.existsSync(path.join(c64, 'retr
   assert.ok(fs.existsSync(path.join(root, 'core', 'main.c')));
   assert.ok(fs.existsSync(path.join(root, 'platforms', 'c64', 'platform.c')));
 });
+
+test('programName: the name the machines have, else the project name', () => {
+  assert.strictEqual(np.programName({ name: 'Space Race', machines: { c64: { program: 'platforms/c64/hello.prg' }, xl: { program: 'platforms/atari-xl/hello.xex' } } }), 'hello');
+  assert.strictEqual(np.programName({ name: 'Space Race', machines: {} }), 'spacerace');
+  assert.strictEqual(np.programName({ name: 'Integration test', machines: { c64: { program: 'c64.prg' }, xl: { program: 'xl.xex' } } }), 'integrationtest');
+  assert.strictEqual(np.programName({ name: 'Quest', machines: { c64: { program: 'clients/c64/Quest-C64.prg' } } }), 'quest');
+});
+
+test('add machines: make new into the project, merged into its file, all else kept', async () => {
+  const base = tmpdir();
+  const a = fakeKit(base, 'aa', 'prg'), b = fakeKit(base, 'bb', 'xex');
+  const root = path.join(base, 'game');
+  const r0 = await np.create({ root, name: 'Game', kits: [a], run });
+  r0.data.compare = { reference: 'aa', ignore: ['X'] };
+  r0.data.machines.aa.shot = { keys: 'wait 1000' };
+  np.writeProject(root, r0.data);
+  const data = JSON.parse(fs.readFileSync(path.join(root, project.FILE), 'utf8'));
+  assert.match(np.refuseAdd(root, data, [a]), /aa is in the project already/);
+  assert.strictEqual(np.refuseAdd(root, data, [b]), null);
+  assert.strictEqual(np.coreNote(root), null);
+  const r = await np.addMachines({ root, kits: [b], run });
+  assert.deepStrictEqual(r.results.map((x) => x.ok), [true]);
+  const after = JSON.parse(fs.readFileSync(path.join(root, project.FILE), 'utf8'));
+  assert.deepStrictEqual(Object.keys(after.machines), ['aa', 'bb']);
+  assert.strictEqual(after.machines.bb.program, 'platforms/bb/game.xex');
+  assert.deepStrictEqual(after.compare, { reference: 'aa', ignore: ['X'] });
+  assert.deepStrictEqual(after.machines.aa.shot, { keys: 'wait 1000' });
+  assert.deepStrictEqual(project.readProject(root).problems, []);
+  assert.match(np.refuseAdd(root, after, [b]), /bb is in the project already/);
+});
+
+test('add machines: a project without core/ gets the note', () => {
+  const root = tmpdir();
+  assert.match(np.coreNote(root), /no core\/ folder/);
+});
+
+test('add the real C64 kit to a project', { skip: !fs.existsSync(path.join(c64, 'retrokit.json')) && 'no C64 kit next to the workbench' }, async () => {
+  const base = tmpdir();
+  const other = fakeKit(base, 'aa', 'prg');
+  const root = path.join(base, 'hello');
+  np.writeProject(root, (await np.create({ root, name: 'hello', kits: [other], run })).data);
+  fs.writeFileSync(path.join(root, 'core', 'main.c'), '/* mine */\n');
+  const r = await np.addMachines({ root, kits: [kits.readKit(c64)], run });
+  assert.ok(r.results[0].ok, r.results[0].text);
+  assert.strictEqual(fs.readFileSync(path.join(root, 'core', 'main.c'), 'utf8'), '/* mine */\n');   // kept
+  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(root, project.FILE), 'utf8')).machines.c64.program, 'platforms/c64/hello.prg');
+});

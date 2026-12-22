@@ -75,7 +75,7 @@ async function run() {
     await step('tree shows targets, other kits and the missing kit', async () => {
       // the tree provider is internal: check the commands are there and the state it draws from
       const cmds = await vscode.commands.getCommands(true);
-      for (const c of ['refresh', 'build', 'run', 'shot', 'shotAll', 'showShots', 'mcpStart', 'mcpCall', 'initProject', 'newProject', 'checkPorts', 'keepGood', 'keepAllGood', 'getKits', 'setupKit'])
+      for (const c of ['refresh', 'build', 'run', 'shot', 'shotAll', 'showShots', 'mcpStart', 'mcpCall', 'initProject', 'newProject', 'checkPorts', 'keepGood', 'keepAllGood', 'getKits', 'setupKit', 'addMachine'])
         assert.ok(cmds.includes(`retroWorkbench.${c}`), c);
       assert.ok(s.otherKits.length >= 1);
     });
@@ -371,6 +371,27 @@ async function run() {
         ac.abort();
         await emu;
         await sh(kit.desc.commands.stop || 'true', kit.dir);
+      }
+    });
+    await step('add a machine: the ZX Spectrum kit\'s make new into the project, a new target', async () => {
+      const st = api.state, root = st.project.root, file = path.join(root, 'retroworkbench.json');
+      const before = fs.readFileSync(file, 'utf8');
+      const hadCore = fs.existsSync(path.join(root, 'core'));
+      try {
+        assert.ok(!st.targets.some((t) => t.machine === 'zx-spectrum'), 'zx-spectrum is a target already');
+        const r = await api.addMachine({ machines: ['zx-spectrum'] });
+        assert.deepStrictEqual(r.results.map((x) => x.ok), [true], JSON.stringify(r.results));
+        const t = st.targets.find((x) => x.machine === 'zx-spectrum');
+        assert.ok(t, 'no zx-spectrum target after the refresh');
+        const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+        assert.ok(data.machines.c64 && data.machines.vic20, 'old machines lost');
+        assert.ok(fs.existsSync(path.join(root, data.machines['zx-spectrum'].dir, 'Makefile')));
+        return `${data.machines['zx-spectrum'].dir}: ${data.machines['zx-spectrum'].program} (${data.machines['zx-spectrum'].build})`;
+      } finally {
+        fs.writeFileSync(file, before);
+        fs.rmSync(path.join(root, 'platforms'), { recursive: true, force: true });
+        if (!hadCore) fs.rmSync(path.join(root, 'core'), { recursive: true, force: true });
+        await api.refresh();
       }
     });
     await step('get kits: a kit cloned (a local copy), found, kit folder set; set up script', async () => {

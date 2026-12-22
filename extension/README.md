@@ -165,6 +165,13 @@ In the top folder of the project. Two commands write one:
   so its own window finds them. Paths with spaces are refused: make splits them. Kits without
   `make new` are not offered. The same works without the workbench: `make new DIR=../my-game` in
   each kit.
+- **Add a machine** (the view's `...` menu, the + on a kit under Other kits, or the command palette,
+  2026-12-22) adds machines to the open project: the kits it does not have yet that have
+  `make new`. Each kit's `make new` writes `platforms/<machine>/` (files already in `core/` stay:
+  the machine builds your program), with the program name the project's machines share (else
+  the project's name); the machine is added to `retroworkbench.json`, everything else in it is
+  kept (the file is written again with two spaces). A project without `core/` (one not made from
+  the templates) gets a warning first: the kit would put its hello program there. Then **Verify**.
 - **Create a project file** writes one for code you have, for the machines you pick (the paths are
   guesses: correct `dir` and `program`).
 

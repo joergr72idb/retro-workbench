@@ -133,7 +133,8 @@ class Tree {
       it.tooltip = new vscode.MarkdownString(
         `**${kit.desc.name}** (${kit.desc.machine})\n\n${kit.dir}\n\n` +
         (st === 'not ready' ? 'make check says the kit is not ready: **Set up** runs its setup script.' : ''));
-      it.contextValue = 'machine' + (kit.desc.mcp ? '-mcp' : '') + (connected ? '-connected' : '') + (st === 'not ready' ? '-notready' : '');
+      it.contextValue = 'machine' + (kit.desc.mcp ? '-mcp' : '') + (connected ? '-connected' : '') + (st === 'not ready' ? '-notready' : '')
+        + (state.project && !state.targets.some((t) => t.machine === node.machine) && newproject.newKits([kit]).length ? '-spare' : '');
       return it;
     }
     const it = new vscode.TreeItem(node.label, vscode.TreeItemCollapsibleState.None);
@@ -985,6 +986,58 @@ async function initProject() {
 }
 
 // ---- new project: the kits' make new ------------------------------------------------------
+/** Add machines: kits with make new that the project does not have yet, into the open project. opts (tests): { machines } skips the dialogs. */
+async function addMachine(opts = {}) {
+  if (!state.project) {
+    const go = await vscode.window.showInformationMessage('Add a machine needs a project (a folder with retroworkbench.json): make one first.', 'New project');
+    if (go) return newProject();
+    return null;
+  }
+  const root = state.project.root;
+  const have = new Set(state.project.machines.map((m) => m.machine));
+  const able = newproject.newKits(state.found.kits).filter((k) => !have.has(k.desc.machine));
+  if (!able.length) {
+    const go = await vscode.window.showInformationMessage(`Every kit found is in ${state.project.name} already (or has no make new). More machines: Get kits.`, 'Get kits');
+    if (go) return getKits();
+    return null;
+  }
+  const data = JSON.parse(fs.readFileSync(path.join(root, project.FILE), 'utf8'));
+  const prog = newproject.programName(data);
+  let list;
+  if (opts.machines) list = able.filter((k) => opts.machines.includes(k.desc.machine));
+  else {
+    const picks = await vscode.window.showQuickPick(
+      able.map((k) => ({ label: k.desc.name, description: `${k.desc.machine} -> ${k.desc.template.creates}${state.status.get(k.desc.machine) === 'not ready' ? ' (not set up yet)' : ''}`, picked: opts.preselect === k.desc.machine, kit: k })),
+      { canPickMany: true, title: `Add machines to ${state.project.name} (program name ${prog})`, placeHolder: 'Each kit\'s make new writes its folder; files of core/ that are there stay' });
+    if (!picks || !picks.length) return null;
+    list = picks.map((p) => p.kit);
+  }
+  if (!list.length) return null;
+  const no = newproject.refuseAdd(root, data, list);
+  if (no) { vscode.window.showErrorMessage(`Add a machine: ${no}.`); return null; }
+  const note = newproject.coreNote(root);
+  if (note && !opts.machines) {
+    const go = await vscode.window.showWarningMessage(`Add ${list.map((k) => k.desc.machine).join(', ')} to ${state.project.name}?`, { modal: true, detail: note }, 'Add anyway');
+    if (!go) return null;
+  }
+  out.appendLine(`\nAdd to ${state.project.name}: ${list.map((k) => k.desc.machine).join(', ')}`);
+  let r;
+  try {
+    r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Add machines to ${state.project.name}` },
+      () => newproject.addMachines({ root, kits: list, run, log: (s) => out.append(s) }));
+  } catch (e) { vscode.window.showErrorMessage(`Add a machine: ${e.message}`); return null; }
+  for (const x of r.results) out.appendLine(`[${x.machine}] ${x.ok ? 'added: ' : ''}${x.text}`);
+  const made = r.results.filter((x) => x.ok), failed = r.results.filter((x) => !x.ok);
+  if (made.length) out.appendLine(`wrote ${r.file}${r.kitFolders.length ? ' and .vscode/settings.json (kit folders)' : ''}`);
+  await refresh();
+  if (failed.length) { out.show(true); vscode.window.showWarningMessage(`Add a machine: ${failed.map((x) => x.machine).join(', ')} failed (see the Retro Workbench output).`); }
+  if (made.length && !opts.machines) {
+    const go = await vscode.window.showInformationMessage(`Added ${made.map((x) => x.machine).join(', ')} to ${state.project.name}. Verify builds and shoots ${made.length === 1 ? 'it' : 'them'}.`, 'Verify');
+    if (go) verify(made.map((x) => x.machine), { ask: true });
+  }
+  return r;
+}
+
 async function newProject() {
   const able = newproject.newKits(state.found.kits);
   if (!able.length) {
@@ -1112,6 +1165,7 @@ function activate(context) {
   }, 'Run on which machine?'));
   reg('retroWorkbench.shot', onMachine(async (m) => { showPanel(); return shot(m); }, 'Shot on which machine?'));
   reg('retroWorkbench.shotAll', guard(() => shotAll({ ask: true })));
+  reg('retroWorkbench.addMachine', guard((arg) => addMachine({ preselect: machineArg(arg) })));
   reg('retroWorkbench.getKits', guard((arg) => getKits({ preselect: machineArg(arg) })));
   reg('retroWorkbench.setupKit', guard(async (arg) => {
     const sel = machineArg(arg);
@@ -1205,7 +1259,7 @@ function activate(context) {
   context.subscriptions.push(vscode.workspace.onDidGrantWorkspaceTrust(() => start()));
   const ready = start();
   // for the integration test and for other extensions
-  return { ready, refresh, state, newProject, portCheck, keepGood, goodDir, getKits, setupKits, diagnostics: () => diagnostics, checkMemory, openInspector, inspectors, compareShots: compareCommand, makeDisk, diskRun, build, shot, shotAll, verify, generateMcp, syncAgents, mcpConnect, kitOf, targetOf, shotStore };
+  return { ready, refresh, state, newProject, addMachine, portCheck, keepGood, goodDir, getKits, setupKits, diagnostics: () => diagnostics, checkMemory, openInspector, inspectors, compareShots: compareCommand, makeDisk, diskRun, build, shot, shotAll, verify, generateMcp, syncAgents, mcpConnect, kitOf, targetOf, shotStore };
 }
 
 // the walkthrough of package.json (contributes.walkthroughs), as VS Code's Help > Welcome shows it
