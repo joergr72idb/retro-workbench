@@ -188,7 +188,12 @@ A new machine joins with a new kit: the extension itself does not change.
   package. The screenshots here come from real runs too (`extension/tools/tour.sh`).
 - Each new command ran in the real VS Code test: a kit cloned through Get kits, the C64 setup in
   a terminal, the ZX Spectrum added to a project, a C64 shot kept as good and compared again, the
-  C64's FujiNet web UI found running and handed to the browser.
+  C64's FujiNet web UI found running and handed to the browser, the versions of all nine kits
+  read and one copied.
+- Pinning: fresh clones of cc65, binutils and GCC landed on the pinned commits (the GCC branch had
+  already moved on - a setup today would have built another compiler); the C64 kit's cc65 rebuilt
+  at its pin gave byte-identical programs. `make versions` at once found a kit part on this
+  computer that is older than its pin (the CPC's optional fujinet library).
   The pickers and dialogs of Get kits, Set up and Add a machine, and a web link's click into the
   real browser, were not tried by hand yet.
 - Real projects: Quest of the Four (nine clients built, shot and in the game against a local
@@ -202,3 +207,7 @@ A new machine joins with a new kit: the extension itself does not change.
   is in the kits.
 - The inspector is slim on purpose: no source view, no watch list, no disassembly.
 - No marketplace release; private repository.
+- Kit tags: Get kits still clones each kit's newest state (`main`); tagging tested sets and
+  cloning the newest tag is the next step.
+- A full fresh setup of a kit with the pinned versions was not run (hours per kit); the pins
+  were checked against the tools built here instead.
