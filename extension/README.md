@@ -195,7 +195,7 @@ New project, step by step: where it goes, the machines, the result (the project 
 ![New project: in this folder or in a new folder](../docs/images/workbench-new-project-where.png)
 ![New project: four machines ticked](../docs/images/workbench-new-project-machines.png)
 ![After New project: the four machines in the view, core/main.c open](../docs/images/workbench-new-project-done.png)
-![Verify all: the hello screens of the Atari XL, C64, CPC and ZX Spectrum](../docs/images/workbench-verify-all.png)
+![Verify all: the hello screens of the Atari XL, C64, CPC and ZX Spectrum; the C64's FujiNet web UI running, the Atari's starts with Run](../docs/images/workbench-verify-all.png)
 
 ```json
 {

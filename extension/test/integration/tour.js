@@ -88,12 +88,26 @@ async function run() {
       return r.results.map((x) => `${x.machine}: ${x.text}`).join('\n');
     });
 
-    await step('verify all: the shots panel', async () => {
+    await step('verify all: the shots panel, the C64\'s FujiNet web UI running', async () => {
       const r = await api.shotAll();
-      await cmd('retroWorkbench.showShots');
-      await sleep(4000);
-      await clean();
-      await snap('verify-all', '2493x960+0+0');
+      // the web links: only the C64's FujiNet-PC started (make fujinet), so its card says running
+      // and the Atari's "starts with Run"; stopped afterwards only if the tour started it
+      const { run: sh } = require('../../src/runner');
+      const c64 = api.kitOf('c64');
+      await api.pollWeb();
+      const wasUp = api.webLinks('c64').some((w) => w.url && w.up);
+      if (!wasUp) assert.strictEqual((await sh('make -s fujinet', c64.dir)).code, 0, 'make fujinet');
+      try {
+        let up = false;
+        for (let i = 0; i < 20 && !up; i++) { await api.pollWeb(); up = api.webLinks('c64').some((w) => w.url && w.up); if (!up) await sleep(500); }
+        assert.ok(up, 'the C64 FujiNet web UI does not answer');
+        await cmd('retroWorkbench.showShots');
+        await sleep(4000);
+        await clean();
+        await snap('verify-all', '2493x960+0+0');
+      } finally {
+        if (!wasUp) await sh('make -s stop', c64.dir);
+      }
       return JSON.stringify(r).slice(0, 300);
     });
 

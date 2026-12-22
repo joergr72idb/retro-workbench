@@ -186,7 +186,7 @@ function detailNodes(machine) {
   }
   if (kit) {
     for (const w of webLinks(machine))
-      add(w.what, w.folder ? path.relative(kit.dir, w.folder) || '.' : `${w.url} · ${w.up ? 'running' : 'starts with Run'}`, {
+      add(w.what, w.folder ? path.relative(kit.dir, w.folder) || '.' : `${w.up ? 'running' : 'starts with Run'} · ${w.url}`, {
         icon: w.folder ? 'folder-opened' : w.up ? 'globe' : 'circle-outline',
         tooltip: w.folder ? `${w.folder}\nopens in the file manager` : `${w.what}: ${w.url}\n${w.up ? 'answers now: click to open it in your browser' : 'does not answer: the machine is not running (Run starts it)'}`,
         command: { command: 'retroWorkbench.openWeb', title: 'Open', arguments: [{ machine, web: w.i }] },

@@ -122,7 +122,7 @@ A new machine joins with a new kit: the extension itself does not change.
   and named under Problems: the machine still builds, runs and shoots.
 - **Stop** a running emulator.
 
-![Verify all: the hello screens of the Atari XL, C64, CPC and ZX Spectrum](images/workbench-verify-all.png)
+![Verify all: the hello screens of the Atari XL, C64, CPC and ZX Spectrum; the C64's FujiNet web UI running, the Atari's starts with Run](images/workbench-verify-all.png)
 
 ## Checks after a build
 
