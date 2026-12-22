@@ -3,9 +3,10 @@
 # own VS Code is used or changed). Needs the kits next to this repository and a desktop session.
 #   tools/itest.sh [WORK_DIR]
 #   RWB_PROJECT=../../my-game tools/itest.sh [WORK_DIR]   a real project: build and shot all its targets
+#   RWB_VSIX=../dist/retro-workbench-0.1.0.vsix tools/itest.sh   the same tests on the installed package
 set -e
 case "$1" in
-    -h|--help) sed -n '2,4p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,5p' "$0"; exit 0 ;;
     -*) echo "itest: unknown option $1 (the only argument is a work folder)" >&2; exit 2 ;;
 esac
 EXT=$(cd "$(dirname "$0")/.." && pwd)
@@ -14,7 +15,20 @@ W=${1:-${TMPDIR:-/tmp}/retro-workbench-itest}
 mkdir -p "$W" && W=$(cd "$W" && pwd)    # absolute, so rm -rf below only ever sees $W/project
 CODE=${CODE:-code}
 rm -f "$W/result.json"
+rm -rf "$W/extensions" "$W/dev"
 mkdir -p "$W/user" "$W/extensions"
+DEV=$EXT
+if [ -n "$RWB_VSIX" ]; then
+    # the package as a user gets it: installed into the test's own extension folder. VS Code runs
+    # tests only with a development extension, so it gets an empty one; the tests come from here.
+    VSIX=$(cd "$(dirname "$RWB_VSIX")" && pwd)/$(basename "$RWB_VSIX")
+    [ -f "$VSIX" ] || { echo "itest: no package $RWB_VSIX (python3 -I tools/package.py)" >&2; exit 2; }
+    "$CODE" --user-data-dir "$W/user" --extensions-dir "$W/extensions" --install-extension "$VSIX" --force \
+        > "$W/install.log" 2>&1 || { echo "itest: install failed"; cat "$W/install.log"; exit 1; }
+    DEV=$W/dev
+    mkdir -p "$DEV"
+    printf '{ "name": "rwb-itest-host", "publisher": "itest", "version": "0.0.0", "engines": { "vscode": "*" } }\n' > "$DEV/package.json"
+fi
 if [ -n "$RWB_PROJECT" ]; then
     # a real project (RWB_PROJECT=folder): kits found as in daily use, every target built and shot
     PROJECT=$(cd "$RWB_PROJECT" && pwd)
@@ -60,9 +74,9 @@ JSON
         touch "$W/done" ) &
 fi
 RWB_SCREENSHOT_MODE=${RWB_SCREENSHOT:+1} RWB_READY_FILE="$W/ready" RWB_DONE_FILE="$W/done" \
-RWB_PROJECT_MODE=${RWB_PROJECT:+1} RESULT_FILE="$W/result.json" "$CODE" $SHOTARGS --wait --new-window --disable-workspace-trust --skip-welcome --skip-release-notes \
+RWB_INSTALLED=${RWB_VSIX:+$W/extensions} RWB_PROJECT_MODE=${RWB_PROJECT:+1} RESULT_FILE="$W/result.json" "$CODE" $SHOTARGS --wait --new-window --disable-workspace-trust --skip-welcome --skip-release-notes \
   --user-data-dir "$W/user" --extensions-dir "$W/extensions" \
-  --extensionDevelopmentPath="$EXT" --extensionTestsPath="$EXT/test/integration/index.js" "$PROJECT" \
+  --extensionDevelopmentPath="$DEV" --extensionTestsPath="$EXT/test/integration/index.js" "$PROJECT" \
   > "$W/vscode.log" 2>&1 || true
 [ -f "$W/result.json" ] || { echo "itest: no result (see $W/vscode.log)"; tail -20 "$W/vscode.log"; exit 1; }
 python3 -I -c '

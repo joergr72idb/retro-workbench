@@ -40,8 +40,9 @@ code --install-extension retro-workbench/dist/retro-workbench-0.1.0.vsix
 ```
 
 Or in VS Code: Extensions, the `...` menu, **Install from VSIX...**. Restart VS Code if it asks.
-To update: `git pull` in `retro-workbench`, pack and install again. To uninstall: the Extensions
-view, or `code --uninstall-extension joergr72idb.retro-workbench`.
+To update: `git pull` in `retro-workbench`, pack and install again with `--force` (VS Code does not
+install the same version over itself otherwise), then reload the window (Developer: Reload Window).
+To uninstall: the Extensions view, or `code --uninstall-extension joergr72idb.retro-workbench`.
 
 **While working on the extension itself**, link the folder instead - every `git pull` or edit is
 live after a window reload (Developer: Reload Window):

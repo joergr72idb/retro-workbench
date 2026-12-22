@@ -109,6 +109,9 @@ code --install-extension ../dist/retro-workbench-0.1.0.vsix
 
 Raise `version` in `package.json` for a new release: VS Code installs a .vsix over an older
 version, not over the same one (uninstall first, or install with `--force`).
+`RWB_VSIX=../dist/retro-workbench-<version>.vsix tools/itest.sh` installs the package into the
+test's own VS Code profile and runs every integration step on that copy (the first step checks it
+runs from the installed folder and carries no tests).
 
 ## The project file: `retroworkbench.json`
 
@@ -166,6 +169,7 @@ the machines you pick.
 tools/test.sh      # unit tests: kits, project file, command filling, runner, MCP client, panel
 tools/itest.sh     # in a real VS Code: 4 machines built and shot, MCP against a running C64 emulator
 RWB_PROJECT=../../my-game tools/itest.sh   # a real project: every target built and shot
+RWB_VSIX=../dist/retro-workbench-0.1.0.vsix tools/itest.sh   # the same on the installed package
 ```
 
 First real project (2026-12-17): Quest of the Four, eight clients (Atari XL, C64, Apple II, CPC,

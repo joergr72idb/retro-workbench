@@ -16,6 +16,15 @@ async function run() {
   const ext = vscode.extensions.getExtension('joergr72idb.retro-workbench');
   let api;
   await step('activate', async () => { api = await ext.activate(); await api.ready; });
+  if (process.env.RWB_INSTALLED) {
+    // RWB_VSIX: the copy VS Code installed from the package runs, not this source folder
+    await step('the installed package runs', async () => {
+      const dir = fs.realpathSync(process.env.RWB_INSTALLED);
+      assert.ok(fs.realpathSync(ext.extensionPath).startsWith(dir + path.sep), `runs from ${ext.extensionPath}`);
+      assert.ok(!fs.existsSync(path.join(ext.extensionPath, 'test')), 'tests were packed');
+      return `${ext.packageJSON.version} from ${ext.extensionPath}`;
+    });
+  }
   if (api && process.env.RWB_SCREENSHOT_MODE) {
     // for tools/itest.sh RWB_SCREENSHOT=file: the view, the project file and the shots panel, then
     // the script captures the window and lets us go
