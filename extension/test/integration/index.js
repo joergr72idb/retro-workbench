@@ -75,7 +75,7 @@ async function run() {
     await step('tree shows targets, other kits and the missing kit', async () => {
       // the tree provider is internal: check the commands are there and the state it draws from
       const cmds = await vscode.commands.getCommands(true);
-      for (const c of ['refresh', 'build', 'run', 'shot', 'shotAll', 'showShots', 'mcpStart', 'mcpCall', 'initProject', 'newProject', 'checkPorts'])
+      for (const c of ['refresh', 'build', 'run', 'shot', 'shotAll', 'showShots', 'mcpStart', 'mcpCall', 'initProject', 'newProject', 'checkPorts', 'keepGood', 'keepAllGood'])
         assert.ok(cmds.includes(`retroWorkbench.${c}`), c);
       assert.ok(s.otherKits.length >= 1);
     });
@@ -372,6 +372,23 @@ async function run() {
         await emu;
         await sh(kit.desc.commands.stop || 'true', kit.dir);
       }
+    });
+    await step('shot vs last good: kept, shot again = same, shot too early = changed', async () => {
+      const st = api.state;
+      fs.rmSync(path.join(api.goodDir(), 'c64'), { recursive: true, force: true });
+      const first = await api.shot('c64');
+      assert.strictEqual(first.code, 0, 'first shot');
+      assert.strictEqual(st.shots.get('c64').good.state, 'none', JSON.stringify(st.shots.get('c64').good));
+      assert.ok(await api.keepGood('c64', true), 'kept');
+      assert.strictEqual(st.shots.get('c64').good.state, 'same', st.shots.get('c64').good.text);
+      await api.shot('c64');
+      const again = st.shots.get('c64').good;
+      assert.strictEqual(again.state, 'same', again.text);
+      await api.shot('c64', { ms: 1500 });              // the C64 is not through its boot yet
+      const early = st.shots.get('c64').good;
+      assert.strictEqual(early.state, 'differs', early.text);
+      fs.rmSync(path.join(api.goodDir(), 'c64'), { recursive: true, force: true });
+      return `again: ${again.text}\nearly: ${early.text.split('\n')[0]}`;
     });
     await step('port check: the inspector\'s C64 emulator (make mcp) is named, the ST is free', async () => {
       const { run: sh } = require('../../src/runner');

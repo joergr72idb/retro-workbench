@@ -48,6 +48,8 @@
       { "command": "retroWorkbench.run", "title": "Run in the emulator", "category": "Retro Workbench", "icon": "$(play)" },
       { "command": "retroWorkbench.shot", "title": "Shot (headless run + screenshot)", "category": "Retro Workbench", "icon": "$(device-camera)" },
       { "command": "retroWorkbench.shotAll", "title": "Verify all target machines (build + shot)", "category": "Retro Workbench", "icon": "$(run-all)" },
+      { "command": "retroWorkbench.keepGood", "title": "Keep the last shot as good (later shots are compared with it)", "category": "Retro Workbench", "icon": "$(pass)" },
+      { "command": "retroWorkbench.keepAllGood", "title": "Keep all last shots as good", "category": "Retro Workbench", "icon": "$(pass-filled)" },
       { "command": "retroWorkbench.checkPorts", "title": "Check ports (can every shot start? the kits' make ports)", "category": "Retro Workbench", "icon": "$(plug)" },
       { "command": "retroWorkbench.compare", "title": "Compare text screens with the reference machine", "category": "Retro Workbench", "icon": "$(diff)" },
       { "command": "retroWorkbench.verify", "title": "Verify (build + shot)", "category": "Retro Workbench", "icon": "$(verified)" },
@@ -74,7 +76,7 @@
           {
             "id": "hello", "title": "Welcome to the workbench",
             "description": "One place to write software for retro computers: Atari XL, C64, Apple II, Amstrad/Schneider CPC, Atari ST, Commodore Amiga, IBM PC, Sinclair QL and ZX Spectrum. The development kits do the work - compilers, emulators, screenshots - and the workbench drives them.\n[Open the Machines view](command:workbench.view.extension.retroWorkbench)",
-            "media": { "image": "media/logo.png", "altText": "The Prompt & Solder badge: a robot with a screwdriver and a circuit board - vintage computing and networking" },
+            "media": { "image": "media/logo.png", "altText": "The Prompt & Solder badge: a robot with a screwdriver and a circuit board - vintage computing and networking. It was all already there - just recombined while sucking a lot of energy!" },
             "completionEvents": ["onView:retroWorkbench.machines"]
           },
           {
@@ -106,6 +108,7 @@
         { "command": "retroWorkbench.refresh", "when": "view == retroWorkbench.machines", "group": "navigation@3" },
         { "command": "retroWorkbench.newProject", "when": "view == retroWorkbench.machines", "group": "project@1" },
         { "command": "retroWorkbench.checkPorts", "when": "view == retroWorkbench.machines", "group": "project@2" },
+        { "command": "retroWorkbench.keepAllGood", "when": "view == retroWorkbench.machines", "group": "project@3" },
         { "command": "retroWorkbench.generateMcp", "when": "view == retroWorkbench.machines", "group": "agents@1" },
         { "command": "retroWorkbench.syncAgents", "when": "view == retroWorkbench.machines", "group": "agents@2" }
       ],
@@ -125,6 +128,7 @@
         { "command": "retroWorkbench.mcpCall", "when": "view == retroWorkbench.machines && viewItem =~ /^machine.*-mcp/", "group": "2_mcp@2" },
         { "command": "retroWorkbench.mcpDisconnect", "when": "view == retroWorkbench.machines && viewItem =~ /^machine.*-connected/", "group": "2_mcp@3" },
         { "command": "retroWorkbench.checkPorts", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "1_run@5" },
+        { "command": "retroWorkbench.keepGood", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "1_run@6" },
         { "command": "retroWorkbench.openKit", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "3_kit@1" }
       ],
       "commandPalette": [

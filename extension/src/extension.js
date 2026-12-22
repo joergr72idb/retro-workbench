@@ -17,6 +17,7 @@ const inspector = require('./inspector');
 const compare = require('./compare');
 const newproject = require('./newproject');
 const ports = require('./ports');
+const good = require('./good');
 const crypto = require('crypto');
 
 const state = {
@@ -440,6 +441,7 @@ async function shot(machine, opts = {}) {
       txt: r.code === 0 && fs.existsSync(txt) ? fs.readFileSync(txt, 'utf8') : null,
       detail: r.code === 0 ? record.detail : `exit ${r.code}\n${r.output.trim().split('\n').slice(-8).join('\n')}`,
     });
+    goodCheck(record);
     updatePanel();
     return { ...r, dest };
   });
@@ -513,7 +515,12 @@ async function verify(machines, opts = {}) {
   });
   if (state.project && state.project.compare && results.length > 1) await compareCommand();
   const bad = results.filter((r) => !r.ok);
-  if (bad.length) vscode.window.showWarningMessage(`Verify: ${results.length - bad.length} ok, failed: ${bad.map((r) => `${r.machine} (${r.stage})`).join(', ')}`);
+  // shots that ran but no longer look like the machine's good shot
+  for (const r of results) if (r.ok && state.shots.get(r.machine)?.good?.state === 'differs') r.changed = true;
+  const changed = results.filter((r) => r.changed);
+  const since = changed.length ? `; changed since the good shot: ${changed.map((r) => r.machine).join(', ')}` : '';
+  if (bad.length) vscode.window.showWarningMessage(`Verify: ${results.length - bad.length} ok, failed: ${bad.map((r) => `${r.machine} (${r.stage})`).join(', ')}${since}`);
+  else if (changed.length) vscode.window.showWarningMessage(`Verify: ${results.length} ok${since} (see the shots panel)`);
   else if (results.length) vscode.window.setStatusBarMessage(`Verify: ${results.length} ok`, 5000);
   return results;
 }
@@ -587,6 +594,39 @@ async function syncAgents() {
 
 // ---- the panel ----------------------------------------------------------------------------
 /** The shots of earlier runs from .retroworkbench/shots/, so the panel has them after a restart. */
+// ---- shot vs last good ---------------------------------------------------------------------
+/** Where the good shots are: the project's "good": { "dir" }, else .retroworkbench/good. */
+function goodDir() {
+  return (state.project && state.project.good && state.project.good.dir) || path.join(shotStoreDir(), 'good');
+}
+/** Compares a shot record with its machine's good shot: rec.good = { state, text, png }. */
+function goodCheck(rec) {
+  delete rec.good;
+  if (!rec || rec.state !== 'ok') return;
+  const g = good.load(goodDir(), rec.machine);
+  let png = null;
+  try { png = rec.png ? fs.readFileSync(rec.png) : null; } catch { /* gone */ }
+  const v = good.verdict(g, { png, txt: rec.txt }, (state.project && state.project.good && state.project.good.ignore) || []);
+  const goodPng = path.join(goodDir(), rec.machine, 'shot.png');
+  rec.good = { ...v, png: g && g.png ? goodPng : null };
+}
+/** The machine's last shot becomes its good one. */
+async function keepGood(machine, quiet = false) {
+  const rec = state.shots.get(machine);
+  if (!rec || rec.state !== 'ok') {
+    if (!quiet) vscode.window.showWarningMessage(`${kitOf(machine)?.desc.name || machine}: no good shot to keep - shoot it first.`);
+    return null;
+  }
+  const src = path.join(shotStore(), 'shots', machine);
+  const has = (f) => (fs.existsSync(path.join(src, f)) ? path.join(src, f) : null);
+  const d = good.save(goodDir(), machine, { png: has('shot.png'), txt: has('shot.txt') });
+  out.appendLine(`[${machine}] kept as good: ${d}`);
+  goodCheck(rec);
+  updatePanel();
+  if (!quiet) vscode.window.setStatusBarMessage(`${rec.name}: kept as good`, 4000);
+  return d;
+}
+
 function loadSavedShots() {
   // only reads: a folder without shots gets no .retroworkbench/ just by being opened
   const dir = path.join(shotStoreDir(), 'shots');
@@ -605,6 +645,7 @@ function loadSavedShots() {
       txt: ok && fs.existsSync(txt) ? fs.readFileSync(txt, 'utf8') : null,
       detail: ok ? 'from an earlier run' : 'failed in an earlier run',
     });
+    goodCheck(state.shots.get(machine));
   }
 }
 
@@ -612,8 +653,10 @@ function showPanel() {
   if (shotPanel) { shotPanel.reveal(undefined, true); updatePanel(); return; }
   shotPanel = vscode.window.createWebviewPanel('retroWorkbench.shots', 'Retro Workbench: shots',
     { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
-    { enableScripts: false, localResourceRoots: [vscode.Uri.file(shotStore())] });
+    { enableScripts: true, localResourceRoots: [vscode.Uri.file(shotStore()), vscode.Uri.file(goodDir())] });
   shotPanel.onDidDispose(() => { shotPanel = null; });
+  // the page's only script: the "Keep as good" buttons
+  shotPanel.webview.onDidReceiveMessage((m) => { if (m && m.cmd === 'keepGood' && kitOf(m.machine)) keepGood(m.machine); });
   updatePanel();
 }
 
@@ -662,6 +705,7 @@ function updatePanel() {
   const shots = [...state.shots.values()].sort((a, b) => order.indexOf(a.machine) - order.indexOf(b.machine));
   w.html = panel.html(shots, {
     cspSource: w.cspSource,
+    nonce: crypto.randomBytes(16).toString('base64'),
     title: 'Retro Workbench: shots',
     imageUri: (p) => {
       let v = 0;
@@ -965,6 +1009,18 @@ function activate(context) {
   }, 'Run on which machine?'));
   reg('retroWorkbench.shot', onMachine(async (m) => { showPanel(); return shot(m); }, 'Shot on which machine?'));
   reg('retroWorkbench.shotAll', guard(() => shotAll({ ask: true })));
+  reg('retroWorkbench.keepGood', onMachine((m) => keepGood(m), 'Keep the last shot of which machine as good?'));
+  reg('retroWorkbench.keepAllGood', guard(async () => {
+    const ok = [...state.shots.values()].filter((r) => r.state === 'ok');
+    if (!ok.length) { vscode.window.showInformationMessage('No shots to keep: Verify first.'); return []; }
+    const pick = await vscode.window.showWarningMessage(`Keep the last shots of ${ok.length} machines as good?`,
+      { modal: true, detail: `${ok.map((r) => r.name).join(', ')}\n\nLater shots of these machines are compared with them. Kept in ${goodDir()}.` }, 'Keep as good');
+    if (!pick) return [];
+    const kept = [];
+    for (const r of ok) if (await keepGood(r.machine, true)) kept.push(r.machine);
+    vscode.window.setStatusBarMessage(`Kept as good: ${kept.length} shots`, 4000);
+    return kept;
+  }));
   reg('retroWorkbench.checkPorts', guard(async (node, nodes) => {
     let machines = (Array.isArray(nodes) && nodes.length ? nodes : [node]).map(machineArg).filter((m) => m && kitOf(m));
     if (!machines.length) machines = state.targets.filter((t) => t.kit).map((t) => t.machine);
@@ -1034,7 +1090,7 @@ function activate(context) {
   context.subscriptions.push(vscode.workspace.onDidGrantWorkspaceTrust(() => start()));
   const ready = start();
   // for the integration test and for other extensions
-  return { ready, refresh, state, newProject, portCheck, diagnostics: () => diagnostics, checkMemory, openInspector, inspectors, compareShots: compareCommand, makeDisk, diskRun, build, shot, shotAll, verify, generateMcp, syncAgents, mcpConnect, kitOf, targetOf, shotStore };
+  return { ready, refresh, state, newProject, portCheck, keepGood, goodDir, diagnostics: () => diagnostics, checkMemory, openInspector, inspectors, compareShots: compareCommand, makeDisk, diskRun, build, shot, shotAll, verify, generateMcp, syncAgents, mcpConnect, kitOf, targetOf, shotStore };
 }
 
 // the walkthrough of package.json (contributes.walkthroughs), as VS Code's Help > Welcome shows it

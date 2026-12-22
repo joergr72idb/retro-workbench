@@ -1,6 +1,6 @@
 # Retro Workbench - the VS Code extension (MVP)
 
-<p align="center"><img src="media/logo.png" width="256" alt="Prompt &amp; Solder: vintage computing and networking"></p>
+<p align="center"><img src="media/banner.png" alt="Prompt &amp; Solder: vintage computing and networking - 8-bit and 16-bit, MCP servers, retro hardware. It was all already there - just recombined while sucking a lot of energy!"></p>
 
 One dashboard for the retro development kits: it finds the kits, checks them, builds and
 screenshots a program on several machines, and connects to a running emulator through the kit's
@@ -69,6 +69,15 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
   bring one dialog with what holds them (pid and command line): **Verify the others**, **Verify
   anyway**, or Cancel. Kits without `make ports` count as free. **Check ports** (the view's `...`
   menu, a machine's menu, or the command palette) runs the same check alone.
+- **Shot vs last good** (2026-12-22): **Keep as good** - the button on a card of the shots panel,
+  a machine's menu, or **Keep all last shots as good** in the view's `...` menu - keeps the last
+  shot (`shot.png` and `shot.txt`) as the machine's good one. Every later shot of that machine is
+  compared with it: the picture pixel by pixel (under 0.5 % of the pixels counts as the same, so a
+  blinking cursor raises no alarm; another size counts as changed) and the text screen line by line
+  (trailing blanks ignored). The card says "same picture; same text", or what changed with the
+  first lines gone (`-`) and new (`+`), and shows the good shot under it. **Verify** names the
+  machines whose screen changed. The panel's only script is these buttons (a nonce in its
+  content security policy).
 - **Compiler messages in the Problems view**: after each build the workbench reads the output of
   cc65, ca65, SDCC (with its assembler sdasz80), GCC, vbcc and vasm (Amiga), Open Watcom (PC),
   z88dk (ZX Spectrum), C68 (QL) and RASM (CPC) and lists errors and warnings with file and line,
@@ -189,6 +198,10 @@ New project, step by step: where it goes, the machines, the result (the project 
   disk image** (machine context menu) writes one at any time, also without `"disk"` in the file.
   Formats: `.atr`, `.d64`, `.po`, `.dsk`, `.tap`, `.st`, QL `.img`, PC `.img`, `.adf`: the table in
   [kits/README.md](../kits/README.md#disk-images-2026-12-22).
+- `good` (optional, 2026-12-22): `{ "dir": "test/good", "ignore": ["^TIME "] }`. Where the shots
+  kept as good are (default `.retroworkbench/good`, out of git; a folder of the project can be
+  committed, so the whole team compares with the same screens), and text lines the comparison with
+  them leaves out (regular expressions, case ignored: a clock, a counter).
 - `compare` (optional, 2026-12-22): `{ "reference": "c64", "ignore": ["\\+ FUJINET$"] }`. Every
   machine's text screen (`shot.txt`) is compared with the reference machine's, word by word across
   line breaks (so 32, 40 and 80 columns compare), without case (the C64 shows lower case where the

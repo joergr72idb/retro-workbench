@@ -7,10 +7,14 @@ function esc(s) {
 }
 
 /**
- * shots: [{ machine, name, state: 'ok'|'failed'|'running'|'mcp', when, png, txt, image, detail }]
- *   png: a file path (shown through imageUri), image: a data: URI (MCP screenshots).
+ * shots: [{ machine, name, state: 'ok'|'failed'|'running'|'mcp', when, png, txt, image, detail,
+ *           good: { state: same|differs|none, text, png } }]
+ *   png: a file path (shown through imageUri), image: a data: URI (MCP screenshots); good: the
+ *   comparison with the machine's good shot (good.js), good.png the good screenshot's path.
+ * nonce: with one, ok cards get a "Keep as good" button and the page a script (that nonce only)
+ * that posts { cmd: 'keepGood', machine } to the extension; without, the page has no script.
  */
-function html(shots, { cspSource = '', imageUri = (p) => p, title = 'Shots' } = {}) {
+function html(shots, { cspSource = '', imageUri = (p) => p, title = 'Shots', nonce = '' } = {}) {
   const cards = shots.map((s) => {
     const img = s.image ? `<img src="${esc(s.image)}" alt="${esc(s.name)} screen">`
       : s.png ? `<img src="${esc(imageUri(s.png))}" alt="${esc(s.name)} screen">`
@@ -19,14 +23,17 @@ function html(shots, { cspSource = '', imageUri = (p) => p, title = 'Shots' } = 
     const when = s.when ? `<span class="when">${esc(s.when)}</span>` : '';
     const detail = s.detail ? `<div class="detail">${esc(s.detail)}</div>` : '';
     const cmp = s.compare ? `<div class="compare ${esc(s.compare.state)}">${esc(s.compare.text)}</div>` : '';
+    const good = s.good && s.state === 'ok' ? `<div class="good ${esc(s.good.state)}">${esc(s.good.text)}</div>`
+      + (s.good.state === 'differs' && s.good.png ? `<details><summary>good shot</summary><img src="${esc(imageUri(s.good.png))}" alt="${esc(s.name)} good screen"></details>` : '') : '';
+    const keep = nonce && s.state === 'ok' && (s.png || s.txt != null) ? `<button data-keep="${esc(s.machine)}" title="this shot becomes the one later shots are compared with">Keep as good</button>` : '';
     return `<section class="card ${esc(s.state)}" data-machine="${esc(s.machine)}">
-  <h2>${esc(s.name)} <span class="state">${esc(s.state)}</span> ${when}</h2>
-  ${img}${txt}${cmp}${detail}
+  <h2>${esc(s.name)} <span class="state">${esc(s.state)}</span> ${when} ${keep}</h2>
+  ${img}${txt}${good}${cmp}${detail}
 </section>`;
   }).join('\n');
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${cspSource} data:; style-src 'unsafe-inline';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${cspSource} data:; style-src 'unsafe-inline';${nonce ? ` script-src 'nonce-${esc(nonce)}';` : ''}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <style>
@@ -47,9 +54,20 @@ function html(shots, { cspSource = '', imageUri = (p) => p, title = 'Shots' } = 
   .compare { white-space: pre-wrap; font-size: .85em; margin-top: 6px; padding: 4px 6px; border-left: 3px solid var(--vscode-testing-iconPassed, #3a3); }
   .compare.differs, .compare.unreadable, .compare.empty { border-left-color: var(--vscode-editorWarning-foreground, #c90); }
   .compare.reference, .compare.none { border-left-color: var(--vscode-panel-border, #8884); opacity: .8; }
+  .good { white-space: pre-wrap; font-size: .85em; margin-top: 6px; padding: 4px 6px; border-left: 3px solid var(--vscode-testing-iconPassed, #3a3); }
+  .good.differs { border-left-color: var(--vscode-editorWarning-foreground, #c90); }
+  .good.none { border-left-color: var(--vscode-panel-border, #8884); opacity: .8; }
+  h2 button { float: right; font-size: .8em; padding: 1px 6px; color: var(--vscode-button-secondaryForeground); background: var(--vscode-button-secondaryBackground); border: none; border-radius: 2px; cursor: pointer; }
 </style></head>
 <body>
 ${shots.length ? `<main>\n${cards}\n</main>` : '<p class="empty">No shots yet: use Shot on a machine, or "Build and shot all target machines".</p>'}
+${nonce ? `<script nonce="${esc(nonce)}">
+  const vscode = acquireVsCodeApi();
+  document.addEventListener('click', (e) => {
+    const m = e.target.closest('button[data-keep]');
+    if (m) vscode.postMessage({ cmd: 'keepGood', machine: m.dataset.keep });
+  });
+</script>` : ''}
 </body></html>`;
 }
 

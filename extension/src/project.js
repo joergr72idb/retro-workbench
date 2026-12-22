@@ -15,6 +15,9 @@
 //   "compare": { "reference": "c64", "ignore": ["\\+ FUJINET$"] }   optional: shot.txt vs the reference
 //   "disk": true                    optional: a disk image after every good build (also per machine:
 //                                   true, false, or the image's path)
+//   "good": { "dir": "test/good", "ignore": ["^TIME "] }   optional: where the shots kept as good
+//                                   are (default .retroworkbench/good, out of git), and text lines
+//                                   the comparison with them leaves out (a clock, a counter)
 // }
 //
 // shot.command: the project's own shot instead of the kit's (a client that needs a bridge or a
@@ -71,6 +74,19 @@ function readProject(root) {
     });
   }
   project.problems.push(...compare.validate(data.compare, project.machines.map((m) => m.machine)));
+  project.good = { dir: null, ignore: [] };
+  if (data.good !== undefined) {
+    const g = data.good;
+    if (!g || typeof g !== 'object' || Array.isArray(g)) project.problems.push('good must be an object: { "dir": ..., "ignore": [...] }');
+    else {
+      if (g.dir !== undefined && (typeof g.dir !== 'string' || !g.dir)) project.problems.push('good.dir must be a path');
+      else if (g.dir) project.good.dir = path.resolve(root, g.dir);
+      if (g.ignore !== undefined && !(Array.isArray(g.ignore) && g.ignore.every((x) => typeof x === 'string'))) project.problems.push('good.ignore must be a list of regular expressions');
+      else for (const x of g.ignore || []) {
+        try { new RegExp(x); project.good.ignore.push(x); } catch { project.problems.push(`good.ignore: ${x} is no regular expression`); }
+      }
+    }
+  }
   project.compare = data.compare && typeof data.compare.reference === 'string'
     ? { reference: data.compare.reference, ignore: Array.isArray(data.compare.ignore) ? data.compare.ignore.filter((s) => { try { new RegExp(s); return true; } catch { return false; } }) : [] }
     : null;

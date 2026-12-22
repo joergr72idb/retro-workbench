@@ -63,6 +63,13 @@ A new machine joins with a new kit: the extension itself does not change.
   shot never shows an old picture.
 - **Shots panel:** all screens side by side at 4:3, screenshot and text; kept in
   `.retroworkbench/shots/` and shown again after a restart.
+- **Shot vs last good:** **Keep as good** (a button on the card, a machine's menu, or all at once)
+  keeps a shot as the machine's reference; every later shot of that machine is compared with it,
+  the picture pixel by pixel (a blinking cursor stays within the tolerance) and the text screen
+  line by line. The card says "same picture; same text" or what changed, and shows the good shot
+  next to it; Verify names the machines that changed. Kept in `.retroworkbench/good/`, or in a
+  folder of the project (`"good": { "dir": ... }`) to commit and share. Shooting the same program
+  twice gave "same" on all nine machines.
 - **Stop** a running emulator.
 
 ![Verify all: the hello screens of the Atari XL, C64, CPC and ZX Spectrum](images/workbench-verify-all.png)
@@ -115,7 +122,7 @@ A new machine joins with a new kit: the extension itself does not change.
 
 ## Tested
 
-- 76 unit tests, and an integration test in a real VS Code (19 steps), also on the installed
+- 89 unit tests, and an integration test in a real VS Code (21 steps), also on the installed
   package. The screenshots here come from real runs too (`extension/tools/tour.sh`).
 - Real projects: Quest of the Four (nine clients built, shot and in the game against a local
   server), Retro Game Battle (four clients through the menu), Retro Weather (nine machines), and a
@@ -126,7 +133,6 @@ A new machine joins with a new kit: the extension itself does not change.
 - Tested on Linux only: no macOS or Windows (WSL2) runs yet.
 - "Add a machine" to an existing project from a kit template.
 - Getting kits from inside the workbench (clone + setup button).
-- Shot against the last good shot (catching a screen that changed).
 - The full machine layer (`platform/`): only a start subset (`rp_init`, `rp_print`, `rp_key`, ...)
   is in the kits.
 - The inspector is slim on purpose: no source view, no watch list, no disassembly.
