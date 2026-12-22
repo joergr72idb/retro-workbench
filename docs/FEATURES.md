@@ -1,0 +1,120 @@
+# Retro Workbench: features (2026-12-22)
+
+What the VS Code extension does today, and what it does not do yet. Details in
+[extension/README.md](../extension/README.md); the ideas behind it in [CONCEPT.md](../CONCEPT.md).
+
+The kits do the work: compilers, emulators, screenshots, MCP servers. The workbench finds them,
+reads each kit's `retrokit.json`, calls its `make` targets and shows the results. Every kit also
+works on its own, without the workbench.
+
+## Machines
+
+Nine kits, one per machine:
+
+| Machine | Compiler | Network |
+|---|---|---|
+| Atari 400/800/XL/XE | cc65 | FujiNet |
+| Commodore 64 | cc65 | FujiNet |
+| Apple II | cc65 | FujiNet |
+| Amstrad/Schneider CPC | SDCC, RASM | M4 board |
+| ZX Spectrum | z88dk | Spectranet |
+| Atari ST | GCC 13 (m68k) | STinG |
+| Sinclair QL | C68 | none yet |
+| IBM PC/AT | Open Watcom | FujiNet |
+| Commodore Amiga | vbcc, vasm | FujiNet (serial port) |
+
+A new machine joins with a new kit: the extension itself does not change.
+
+## Kits
+
+- **Found on their own:** next to the project folder, in its `devkits/` folder, or in the folders
+  of the setting `retroWorkbench.kitFolders`. The first kit for a machine wins; unused copies and
+  broken `retrokit.json` files are listed under Problems.
+- **Ready or not:** every kit's `make check` runs at start; the Machines view shows ready, or not
+  ready (run the kit's setup script).
+- **Open the kit's README** from a machine's menu.
+
+## Projects
+
+- **New project** (2026-12-22): pick a folder, a name and the machines. Each kit's own `make new`
+  writes a hello program for its machine, all sharing one `core/main.c`; the workbench writes the
+  project file. Projects away from the kits get the kit folders in their settings. Without the
+  workbench: `make new DIR=../my-game` in each kit.
+- **Project file** `retroworkbench.json`: the machines, where each one builds, which program it
+  makes, shot length and keys. **Create a project file** writes one for existing code.
+- Without a project file, Build, Run and Shot ask for the program file once per machine.
+
+## Build, run, shot
+
+- **Build** per machine, with the project's command.
+- **Run** in the kit's emulator, in a window (in a terminal).
+- **Shot:** a headless run with keys typed by a script (`wait`, `type`, `key`, `joy`, the same in
+  every kit), then a screenshot and the text screen (`shot.txt`).
+- **Verify:** build + shot, per machine, for several machines selected in the view, or
+  **Verify all target machines** with one button. Old shot files are deleted first, so a failed
+  shot never shows an old picture.
+- **Shots panel:** all screens side by side at 4:3, screenshot and text; kept in
+  `.retroworkbench/shots/` and shown again after a restart.
+- **Stop** a running emulator.
+
+## Checks after a build
+
+- **Compiler messages in the Problems view**, clickable, for cc65/ca65, SDCC, GCC, vbcc/vasm,
+  Open Watcom, z88dk, C68 and RASM. Each message names machine and compiler, so a shared core
+  shows every machine's errors. A build that exits with 0 despite errors counts as failed (C68).
+- **Memory check:** the program's size against the kit's limits (from the linker map, or from the
+  executable's header on the ST, Amiga and QL), e.g. "21.4 KB of 39.0 KB (55 %)". Above 90 % a
+  warning, above 100 % the build fails.
+- **Disk images:** with `"disk": true` the kit's `make disk` writes an image after every good
+  build: `.atr`, `.d64`, `.po`, `.dsk`, `.tap`, `.st`, QL `.img`, PC `.img`, `.adf`. **Make disk
+  image** writes one at any time.
+- **Compare text screens:** every machine's `shot.txt` against a reference machine, word by word
+  (32, 40 and 80 columns compare), with patterns to ignore. Each card says "same text" or what
+  differs. First real find: the Apple II client of Retro Game Battle showed an old build number.
+
+## Emulators through MCP
+
+- **Start the emulator for MCP** (`make mcp`), then the workbench talks to the kit's MCP server.
+- **Call an MCP tool:** pick a tool, give its arguments; text in the output, screenshots in the
+  panel.
+- **Inspector** per machine: the text screen (refreshed every second), type text, press keys,
+  joystick, hex dump, pause / continue / step / registers, breakpoints. What a kit's server cannot
+  do is greyed out with the reason.
+
+## AI agents
+
+- **Write the MCP config** for VS Code (`.vscode/mcp.json`) and Claude Code (`.mcp.json`): one
+  server per target machine; other servers in the files stay.
+- **Sync AGENTS.md**: a block per machine with the build and shot commands, the key script and
+  where the shot files land; `CLAUDE.md` imports it. Own text stays untouched.
+- The AI stays outside the extension: any agent can use the kits through these files.
+  [docs/howto-claude-code.md](howto-claude-code.md) shows Claude Code writing a network program for
+  one machine and porting it to the other eight.
+
+## Getting started and installing
+
+- **Get Started page** (a VS Code walkthrough): kits, project, Verify all.
+- **Restricted Mode:** in a folder that is not trusted, nothing runs; the view says why.
+- **Package:** `tools/package.py` makes a `.vsix` with Python alone (no Node, no npm). Install:
+  `code --install-extension`. [INSTALL.md](../INSTALL.md) covers the setup.
+
+## Tested
+
+- 76 unit tests, and an integration test in a real VS Code (19 steps), also on the installed
+  package.
+- Real projects: Quest of the Four (nine clients built, shot and in the game against a local
+  server), Retro Game Battle (four clients through the menu), Retro Weather (nine machines), and a
+  nine-machine project made by New project.
+
+## Not yet
+
+- Tested on Linux only: no macOS or Windows (WSL2) runs yet.
+- **Port check before Verify:** started. A port held by another emulator or by the inspector's
+  emulator fails that machine's shot late, in the middle of Verify.
+- "Add a machine" to an existing project from a kit template.
+- Getting kits from inside the workbench (clone + setup button).
+- Shot against the last good shot (catching a screen that changed).
+- The full machine layer (`platform/`): only a start subset (`rp_init`, `rp_print`, `rp_key`, ...)
+  is in the kits.
+- The inspector is slim on purpose: no source view, no watch list, no disassembly.
+- No marketplace release; private repository.
