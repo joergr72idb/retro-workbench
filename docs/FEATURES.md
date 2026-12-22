@@ -193,8 +193,8 @@ A new machine joins with a new kit: the extension itself does not change.
 
 ## Tested
 
-- 114 unit tests, and an integration test in a real VS Code (24 steps), also on the installed
-  package. The screenshots here come from real runs too (`extension/tools/tour.sh`).
+- 114 unit tests, and an integration test in a real VS Code (24 steps; 25 on the installed
+  package, which also checks that the package itself runs). The screenshots here come from real runs too (`extension/tools/tour.sh`).
 - Each new command ran in the real VS Code test: a kit cloned through Get kits, the C64 setup in
   a terminal, the ZX Spectrum added to a project, a C64 shot kept as good and compared again, the
   C64's FujiNet web UI found running and handed to the browser, the versions of all nine kits
@@ -215,7 +215,10 @@ A new machine joins with a new kit: the extension itself does not change.
 
 ## Not yet
 
-- Tested on Linux only: no macOS or Windows (WSL2) runs yet.
+- Tested on Linux only: no macOS or Windows (WSL2) runs yet. The first run is prepared:
+  [TEST-macos-windows.md](TEST-macos-windows.md) - what to install, 12 steps from Get kits to the
+  web links, what to note; the `.vsix` to take along with its checksum. On macOS only the Atari XL,
+  C64, Apple II and CPC kits have a setup; on Windows all nine run inside WSL2.
 - The full machine layer (`platform/`): only a start subset (`rp_init`, `rp_print`, `rp_key`, ...)
   is in the kits.
 - The inspector is slim on purpose: no source view, no watch list, no disassembly.
