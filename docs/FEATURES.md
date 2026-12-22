@@ -19,6 +19,10 @@ works on its own, without the workbench.
   view.
 - **Web links**: the virtual FujiNet's web UI of a running machine, one click away in the default
   browser (no port to remember); the CPC gets its M4 SD card folder. Six kits declare them.
+- **Pinned kits**: the last moving parts (cc65 in three kits, the ST's GCC and binutils) are
+  fixed to the tested commits, so a setup next month builds the same tools as today.
+- **Versions on this computer** under every card and machine, copied in one click for a bug
+  report; a note when a tool from apt differs from the tested one.
 - The C64 kit's `hello.c` clears the screen first, so its shot no longer depends on VICE's boot
   lines (Quest and RGB have the updated kit).
 
@@ -68,6 +72,13 @@ A new machine joins with a new kit: the extension itself does not change.
   ready with a Set up button.
 - **Vendor signs:** each machine in the view with its maker's sign (Atari, Commodore, Apple,
   Amstrad, Sinclair, IBM), small drawings of our own.
+- **Pinned:** every kit builds fixed versions - tags or commits in its setup script, checksums
+  for downloads without a version in the name. A setup next month builds what was tested today.
+  Tools from apt or Homebrew (SDCC for the CPC, Hatari for the ST) cannot be pinned: `make check`
+  names the tested version and prints a note when yours differs; the kit stays ready.
+- **Versions on this computer:** each kit's `make versions` lists what it has really built (the
+  kit's commit, every source checkout, downloads, apt tools). The workbench shows it under each
+  machine and card, and copies it for a bug report.
 - **Open the kit's README** from a machine's menu.
 
 ## Projects
@@ -173,7 +184,7 @@ A new machine joins with a new kit: the extension itself does not change.
 
 ## Tested
 
-- 106 unit tests, and an integration test in a real VS Code (24 steps), also on the installed
+- 112 unit tests, and an integration test in a real VS Code (24 steps), also on the installed
   package. The screenshots here come from real runs too (`extension/tools/tour.sh`).
 - Each new command ran in the real VS Code test: a kit cloned through Get kits, the C64 setup in
   a terminal, the ZX Spectrum added to a project, a C64 shot kept as good and compared again, the

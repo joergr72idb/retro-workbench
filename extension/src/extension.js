@@ -20,6 +20,7 @@ const ports = require('./ports');
 const good = require('./good');
 const getkits = require('./getkits');
 const web = require('./web');
+const versions = require('./versions');
 const crypto = require('crypto');
 
 const state = {
@@ -35,6 +36,8 @@ const state = {
   memory: new Map(),   // machine -> { file, results } or { missing } or { error } after its last build
   disks: new Map(),    // machine -> { ok, image, when } or { ok: false, image, error } of its last disk image
   web: new Map(),      // 'machine:i' -> true while the web link's port answers (pollWeb)
+  versions: new Map(), // machine -> [{ name, version }] from the kit's make versions (after a good make check)
+  notes: new Map(),    // machine -> the note lines of its make check (e.g. another SDCC than the tested one)
 };
 let out, tree, treeView, shotPanel, ctx, diagnostics;
 
@@ -77,6 +80,13 @@ async function refresh() {
     const r = await run(k.desc.commands.check, k.dir);
     state.status.set(k.desc.machine, r.code === 0 ? 'ready' : 'not ready');
     if (r.code !== 0) out.appendLine(`[${k.desc.machine}] make check: not ready\n${r.output.trim()}`);
+    const nt = versions.notes(r.output);
+    if (nt.length) state.notes.set(k.desc.machine, nt); else state.notes.delete(k.desc.machine);
+    state.versions.delete(k.desc.machine);
+    if (r.code === 0 && k.desc.commands.versions) {
+      const v = await run(k.desc.commands.versions, k.dir);
+      if (v.code === 0) state.versions.set(k.desc.machine, versions.parse(v.output));
+    }
     tree.changed();
   }));
 }
@@ -191,6 +201,11 @@ function detailNodes(machine) {
         tooltip: w.folder ? `${w.folder}\nopens in the file manager` : `${w.what}: ${w.url}\n${w.up ? 'answers now: click to open it in your browser' : 'does not answer: the machine is not running (Run starts it)'}`,
         command: { command: 'retroWorkbench.openWeb', title: 'Open', arguments: [{ machine, web: w.i }] },
         contextValue: w.url ? 'web-url' : 'web-folder', machine, web: w.i });
+    for (const n of state.notes.get(machine) || []) add('note', n, { icon: 'warning', tooltip: `make check: ${n}` });
+    const vs = state.versions.get(machine);
+    if (vs && vs.length) add('versions', versions.summary(vs, 60), { icon: 'versions',
+      tooltip: `Built on this computer (make versions):\n${vs.map((v) => `${v.name}: ${v.version}`).join('\n')}\n\nclick: copy for a bug report`,
+      command: { command: 'retroWorkbench.copyVersions', title: 'Copy', arguments: [{ machine }] } });
     add('cpu', d.cpu, { icon: 'chip' });
     add('emulator', d.emulator, { icon: 'vm' });
     add('formats', (d.program.formats || []).join(', '), { icon: 'file' });
@@ -891,7 +906,8 @@ function updatePanel() {
   const w = shotPanel.webview;
   const order = [...state.targets.map((t) => t.machine), ...state.found.kits.map((k) => k.desc.machine)];
   const shots = [...state.shots.values()].sort((a, b) => order.indexOf(a.machine) - order.indexOf(b.machine))
-    .map((r) => { const k = kitOf(r.machine); return k ? { ...r, toolchain: panel.toolchain(k.desc), web: webLinks(r.machine) } : r; });
+    .map((r) => { const k = kitOf(r.machine); return k ? { ...r, toolchain: panel.toolchain(k.desc), web: webLinks(r.machine),
+      versions: state.versions.get(r.machine) || [], notes: state.notes.get(r.machine) || [] } : r; });
   w.html = panel.html(shots, {
     cspSource: w.cspSource,
     nonce: crypto.randomBytes(16).toString('base64'),
@@ -1310,6 +1326,15 @@ function activate(context) {
   reg('retroWorkbench.generateMcp', guard(generateMcp));
   reg('retroWorkbench.syncAgents', guard(syncAgents));
   reg('retroWorkbench.showShots', guard(async () => showPanel()));
+  // what a kit has built, for a bug report: the machine, its kit folder and the make versions lines
+  reg('retroWorkbench.copyVersions', onMachine(async (m) => {
+    const kit = kitOf(m), vs = state.versions.get(m);
+    if (!vs) { vscode.window.showInformationMessage(`${kit.desc.name}: no versions (the kit has no make versions, or make check failed).`); return null; }
+    const text = `${kit.desc.name} (${m})\n${vs.map((v) => `${v.name}: ${v.version}`).join('\n')}\n${(state.notes.get(m) || []).map((n) => `note: ${n}\n`).join('')}`;
+    await vscode.env.clipboard.writeText(text);
+    vscode.window.setStatusBarMessage(`${kit.desc.name}: versions copied`, 3000);
+    return text;
+  }, 'Copy the versions of which kit?'));
   // a web link of the tree (its node), or one picked from the links of all kits
   reg('retroWorkbench.openWeb', guard(async (arg) => {
     if (arg && arg.machine && arg.web !== undefined) return openWeb(arg.machine, arg.web);

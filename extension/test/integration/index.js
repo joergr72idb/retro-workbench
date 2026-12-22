@@ -63,7 +63,20 @@ async function run() {
       const ready = s.found.kits.filter((k) => s.status.get(k.desc.machine) === 'ready').map((k) => k.desc.machine);
       assert.strictEqual(s.found.broken.length, 0, JSON.stringify(s.found.broken));
       assert.ok(ready.length >= 4, `ready: ${ready}`);
-      return `ready: ${ready.join(' ')}`;
+      // every ready kit's make versions was read: the kit line first, then its parts
+      for (const m of ready) {
+        const vs = s.versions.get(m);
+        assert.ok(vs && vs[0].name === 'kit' && vs.length >= 3, `${m} versions: ${JSON.stringify(vs)}`);
+      }
+      const yours = await vscode.env.clipboard.readText();     // the real clipboard: put back afterwards
+      let copied, inClipboard;
+      try {
+        copied = await vscode.commands.executeCommand('retroWorkbench.copyVersions', { machine: 'c64' });
+        inClipboard = await vscode.env.clipboard.readText();
+      } finally { await vscode.env.clipboard.writeText(yours); }
+      assert.strictEqual(inClipboard, copied);
+      assert.match(copied, /^Commodore 64 \(c64\)\nkit: .*\ncc65: V2\.19-3959-geebf54af5$/m);
+      return `ready: ${ready.join(' ')}\nc64: ${s.versions.get('c64').map((v) => `${v.name} ${v.version}`).join(', ')}`;
     });
     await step('project targets matched', async () => {
       assert.ok(s.project, 'project file read');
@@ -75,7 +88,7 @@ async function run() {
     await step('tree shows targets, other kits and the missing kit', async () => {
       // the tree provider is internal: check the commands are there and the state it draws from
       const cmds = await vscode.commands.getCommands(true);
-      for (const c of ['refresh', 'build', 'run', 'shot', 'shotAll', 'showShots', 'mcpStart', 'mcpCall', 'initProject', 'newProject', 'checkPorts', 'keepGood', 'keepAllGood', 'getKits', 'setupKit', 'addMachine', 'openWeb'])
+      for (const c of ['refresh', 'build', 'run', 'shot', 'shotAll', 'showShots', 'mcpStart', 'mcpCall', 'initProject', 'newProject', 'checkPorts', 'keepGood', 'keepAllGood', 'getKits', 'setupKit', 'addMachine', 'openWeb', 'copyVersions'])
         assert.ok(cmds.includes(`retroWorkbench.${c}`), c);
       assert.ok(s.otherKits.length >= 1);
     });

@@ -31,7 +31,7 @@ Every path in a file is relative to the kit folder.
 | `credits` | the projects the kit is built on (2026-12-22): `[{ "name", "by", "role", "url" }]`, `url` optional - the main ones from the README's thank-you section; the workbench shows them under every shot of the machine, because the work is theirs |
 | `setup` | setup scripts, parts that can be rebuilt one by one |
 | `program` | output formats, and **how a project hands its program to the kit** (`give_as`) |
-| `commands` | the make calls, `check` first (is the kit ready?); `{file}`, `{ms}`, `{keys}`, `{image}`, `{dir}`, `{name}` are filled in by the extension; `ports` (optional, 2026-12-22): can `make shot` start? exit 0, or 1 with what holds its ports |
+| `commands` | the make calls, `check` first (is the kit ready?); `{file}`, `{ms}`, `{keys}`, `{image}`, `{dir}`, `{name}` are filled in by the extension; `ports` (optional, 2026-12-22): can `make shot` start? exit 0, or 1 with what holds its ports; `versions` (optional, 2026-12-22): `make -s versions`, what the kit has built here, one `name: version` line per part (`tools/versions.sh`, the same file in every kit, a copy of `kits/tools/versions.sh`) |
 | `shot` | result files, frame rate, what `FRAMES` counts, key script commands and the key core (`key_core`), extra needs, clean-up |
 | `mcp` | the MCP server: name, transport (stdio or http), how it starts |
 | `ports` | make variables for ports, with defaults, so the extension can spot clashes |

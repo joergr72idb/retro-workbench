@@ -94,6 +94,15 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
   is open) and **starts with Run** while not. A click opens a page in your **default browser**
   and a folder in the file manager. The kit declares them (`web` in `retrokit.json`, the port from
   its `ports`); a wrong entry is skipped and named under Problems, the kit works on.
+- **Versions on this computer** (2026-12-22): after a good `make check` the workbench runs the
+  kit's `make versions` - the kit's own commit, every source checkout with its tag or commit
+  (`(patched)` where the kit applies its patch), versions in download names, and tools from apt
+  or Homebrew. A machine in the view shows them in one line (all in the tooltip; a click or
+  **Copy the kit's versions** puts them on the clipboard for a bug report), each card under
+  **Versions on this computer**. The kits pin what they build (tags or commits in their setup
+  scripts); for tools from apt `make check` names the tested version and prints a **note** when
+  yours differs (CPC: SDCC, ST: Hatari) - shown as a warning under the machine and on its card,
+  the kit stays ready.
 - **Shot vs last good** (2026-12-22): **Keep as good** - the button on a card of the shots panel,
   a machine's menu, or **Keep all last shots as good** in the view's `...` menu - keeps the last
   shot (`shot.png` and `shot.txt`) as the machine's good one. Every later shot of that machine is

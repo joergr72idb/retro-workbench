@@ -21,7 +21,8 @@ function toolchain(desc) {
 /**
  * shots: [{ machine, name, state: 'ok'|'failed'|'running'|'mcp', when, png, txt, image, detail,
  *           good: { state: same|differs|none, text, png },
- *           web: [{ i, what, url, up } or { i, what, folder }] }]
+ *           web: [{ i, what, url, up } or { i, what, folder }],
+ *           versions: [{ name, version }] (the kit's make versions), notes: [text] (its make check) }]
  *   png: a file path (shown through imageUri), image: a data: URI (MCP screenshots); good: the
  *   comparison with the machine's good shot (good.js), good.png the good screenshot's path.
  * nonce: with one, ok cards get a "Keep as good" button and the page a script (that nonce only)
@@ -51,9 +52,12 @@ function html(shots, { cspSource = '', imageUri = (p) => p, title = 'Shots', non
       if (w.folder) return `<div class="web folder">${name} <span class="where">${esc(w.folder)}</span></div>`;
       return `<div class="web ${w.up ? 'up' : 'down'}">${name} <span class="where">${esc(w.url)} · ${w.up ? 'running' : 'starts with Run'}</span></div>`;
     }).join('');
+    const notes = (Array.isArray(s.notes) ? s.notes : []).map((n) => `<div class="note">${esc(n)}</div>`).join('');
+    const vs = Array.isArray(s.versions) ? s.versions : [];
+    const versions = vs.length ? `<details class="versions"><summary>Versions on this computer</summary><pre>${vs.map((v) => `${esc(v.name)}: ${esc(v.version)}`).join('\n')}</pre></details>` : '';
     return `<section class="card ${esc(s.state)}" data-machine="${esc(s.machine)}">
   <h2>${esc(s.name)} <span class="state">${esc(s.state)}</span> ${when} ${keep}</h2>
-  ${img}${txt}${good}${cmp}${detail}${links}${tools}${credits}
+  ${img}${txt}${good}${cmp}${detail}${links}${notes}${tools}${versions}${credits}
 </section>`;
   }).join('\n');
   return `<!DOCTYPE html>
@@ -90,6 +94,8 @@ function html(shots, { cspSource = '', imageUri = (p) => p, title = 'Shots', non
   .web.up { border-left-color: var(--vscode-testing-iconPassed, #3a3); }
   .web.down .where { opacity: .6; }
   .web .where { font-size: .9em; opacity: .8; }
+  .note { font-size: .85em; margin-top: 6px; padding: 2px 6px; border-left: 3px solid var(--vscode-editorWarning-foreground, #c90); }
+  .versions pre { font-size: 10px; }
   h2 button { float: right; font-size: .8em; padding: 1px 6px; color: var(--vscode-button-secondaryForeground); background: var(--vscode-button-secondaryBackground); border: none; border-radius: 2px; cursor: pointer; }
 </style></head>
 <body>
