@@ -1,5 +1,7 @@
 # Retro Workbench
 
+<p align="center"><img src="extension/media/banner.png" alt="Prompt &amp; Solder: vintage computing and networking - 8-bit and 16-bit, MCP servers, retro hardware. It was all already there - just recombined while sucking a lot of energy!"></p>
+
 Idea for a Visual Studio Code extension: one place to write software for retro computers, build it
 for many machines from one source, and add new machines by importing their development kits.
 
