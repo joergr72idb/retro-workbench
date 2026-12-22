@@ -189,6 +189,36 @@ async function run() {
         for (const m of Object.keys(cmds)) api.state.problems.delete(m);
       }
     });
+    await step('compiler messages of C68 (exit 0 counts as failed) and RASM', async () => {
+      const root = s.project.root;
+      const csrc = path.join(root, 'core', 'broken3.c'), asrc = path.join(root, 'core', 'broken.asm');
+      fs.mkdirSync(path.dirname(csrc), { recursive: true });
+      fs.writeFileSync(csrc, 'int main(void)\n{\n    return nothing;\n}\n');
+      fs.writeFileSync(asrc, '\torg #4000\n\tld a,1\n\tjp nowhere\n\tld a,300\n');
+      const ql = api.targetOf('ql'), cpc = api.kitOf('cpc');
+      const savedQl = ql.build, savedCpc = cpc.desc.commands.build;
+      ql.build = `PATH=${api.kitOf('ql').dir}/opt/xtc68/bin:$PATH qcc -O -ms -o /dev/null core/broken3.c`;
+      cpc.desc.commands.build = `mkdir -p build && cd build && ../opt/rasm/rasm -o /dev/null '${asrc}'`;
+      try {
+        const q = await api.build('ql');
+        assert.strictEqual(q.errors, 1, `ql: one error\n${q.output}`);
+        assert.strictEqual(q.code, 1, 'qcc exits 0, the workbench counts the build as failed');
+        const c = await api.build('cpc');
+        assert.ok(c.code !== 0 && c.errors === 1 && c.warnings === 1, `cpc: ${c.code} ${c.errors} ${c.warnings}\n${c.output}`);
+        const lines = [];
+        for (const f of [csrc, asrc])
+          for (const d of api.diagnostics().get(vscode.Uri.file(f)) || [])
+            lines.push(`${path.basename(f)}:${d.range.start.line + 1} ${d.source} ${d.message}`);
+        assert.ok(lines.some((l) => l.startsWith('broken3.c:3 ql (c68)')), lines.join('\n'));
+        assert.ok(lines.some((l) => l.startsWith('broken.asm:3 cpc (rasm)')), lines.join('\n'));
+        assert.ok(lines.some((l) => l.startsWith('broken.asm:4 cpc (rasm) truncating')), lines.join('\n'));
+        return lines.join('\n');
+      } finally {
+        ql.build = savedQl; cpc.desc.commands.build = savedCpc;
+        api.state.problems.delete('cpc');
+        await api.build('ql');
+      }
+    });
     await step('shots panel opens', async () => { await vscode.commands.executeCommand('retroWorkbench.showShots'); });
     await step('MCP: connect to the CPC bridge without an emulator', async () => {
       const c = await api.mcpConnect('cpc');

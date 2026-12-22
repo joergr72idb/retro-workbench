@@ -204,7 +204,7 @@ src/z.asm:2: error: syntax error
 src/z.asm:3: error: undefined symbol: nowhere
   ^---- nowhere
 `;
-  assert.deepStrictEqual(short(parse(out, root, { gccName: 'z88dk' })), [
+  assert.deepStrictEqual(short(parse(out, root, { gccName: 'z88dk', includeName: 'z88dk' })), [
     "bad2.c:1:25 error z88dk: Expected ';'",
     'w4.c:4:14 warning z88dk: Incompatible pointer type to non-pointer. From char * s to int i [-Wincompatible-pointer-types]',
     "inc.c:1:0 error z88dk: file 'nope.h' not found",
@@ -219,4 +219,45 @@ test('the compiler name for GCC-style messages comes from the kit', () => {
   assert.strictEqual(gccNameOf({ languages: [{ id: 'c', tool: 'SDCC (-mz80, kit crt0 at &4000)' }, { id: 'asm', tool: 'RASM' }] }), 'sdcc');
   assert.strictEqual(gccNameOf({ languages: [{ id: 'c', tool: 'GCC 13 m68k-atari-mintelf' }] }), 'gcc');
   assert.strictEqual(gccNameOf({}), 'gcc');
+});
+
+// real output 2026-12-22: xtc68 (qcc -O -ms: qcpp, c68, as68, qld) and RASM (CPC kit)
+test('C68: "file", line N: error|warning [level], qcpp include, as68 and qld left out', () => {
+  const root = tree(['src/bad2.c', 'src/warn.c', 'src/inc.c']);
+  const out = `"src/bad2.c", line 1: error: unexpected symbol '}' found
+"src/bad2.c", line 3: warning [2]: conversion between incompatible types 'pointer to char' and 'int'
+"src/bad2.c", line 4: error: undefined identifier 'undefined_var'
+"src/warn.c", line 1: warning [3]: constant 300 not within range of type 'char'
+x: dataspace 100 (64)
+src/inc.c:1: nope.h: No such file or directory
+Undefined Symbols:        1
+jas: line 2 ( missing ':' )
+`;
+  assert.deepStrictEqual(short(parse(out, root, { includeName: 'c68' })), [
+    "bad2.c:1:0 error c68: unexpected symbol '}' found",
+    "bad2.c:3:0 warning c68 #2: conversion between incompatible types 'pointer to char' and 'int'",
+    "bad2.c:4:0 error c68: undefined identifier 'undefined_var'",
+    "warn.c:1:0 warning c68 #3: constant 300 not within range of type 'char'",
+    'inc.c:1:0 error c68: nope.h: No such file or directory',
+  ]);
+});
+
+test('RASM: [file:line] in colours, warnings; a build in build/ with ../ paths', () => {
+  const root = tree(['src/r.asm', 'samples/hello.asm', 'build/x', 'lib/y']);
+  const out = '\x1b[32mPre-processing [src/r.asm]\n\x1b[0m\x1b[32mAssembling\n' +
+    '\x1b[0m\x1b[31m[src/r.asm:4] expression [NOWHERE] keyword [NOWHERE] not found in variables, labels or aliases\n' +
+    '\x1b[0m\x1b[33m[src/r.asm:5] Warning: truncating value #12C to #2C\n\x1b[0m\x1b[31m1 error\n\x1b[0m' +
+    '[../samples/hello.asm:7] unknown instruction\n';
+  assert.deepStrictEqual(short(parse(out, root)), [
+    'r.asm:4:0 error rasm: expression [NOWHERE] keyword [NOWHERE] not found in variables, labels or aliases',
+    'r.asm:5:0 warning rasm: truncating value #12C to #2C',
+    'hello.asm:7:0 error rasm: unknown instruction',
+  ]);
+});
+
+test('the compiler name for a bare missing include comes from the kit', () => {
+  const { includeNameOf } = require('../../src/problems');
+  assert.strictEqual(includeNameOf({ languages: [{ id: 'c', tool: 'C68 via xtc68 (qcc -ms)' }] }), 'c68');
+  assert.strictEqual(includeNameOf({ languages: [{ id: 'c', tool: 'z88dk (zcc +zx)' }] }), 'z88dk');
+  assert.strictEqual(includeNameOf({}), 'cpp');
 });

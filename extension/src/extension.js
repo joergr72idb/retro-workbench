@@ -227,11 +227,16 @@ async function build(machine, signal) {
     publishProblems();
     const r = await run(cmd, cwd, { log: logRun(machine, cmd, cwd), signal });
     if (r.code !== 0) out.appendLine(`[${machine}] build failed (exit ${r.code})`);
-    const found = problems.parse(r.output, cwd, { gccName: problems.gccNameOf(kit.desc) });
+    const found = problems.parse(r.output, cwd, { gccName: problems.gccNameOf(kit.desc), includeName: problems.includeNameOf(kit.desc) });
     state.problems.set(machine, found);
     publishProblems();
     r.errors = found.filter((d) => d.severity === 'error').length;
     r.warnings = found.filter((d) => d.severity === 'warning').length;
+    if (r.code === 0 && r.errors) {
+      // some compilers report errors and still exit with 0 (C68's qcc): the build failed all the same
+      out.appendLine(`[${machine}] build failed: exit 0, but the compiler reported ${r.errors} errors`);
+      r.code = 1;
+    }
     return r;
   });
 }
