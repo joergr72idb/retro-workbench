@@ -13,6 +13,8 @@ const panel = require('./panel');
 const agents = require('./agents');
 const problems = require('./problems');
 const memory = require('./memory');
+const inspector = require('./inspector');
+const crypto = require('crypto');
 
 const state = {
   found: { kits: [], shadowed: [], broken: [] },
@@ -608,6 +610,85 @@ async function mcpCall(machine) {
   }
 }
 
+// ---- the inspector: one panel per machine over its kit's MCP server -----------------------
+const inspectors = new Map();   // machine -> { panel, tools }
+
+/** Lists the server's tools (empty when it cannot, e.g. the CPC bridge without its emulator). */
+async function inspectorTools(machine) {
+  try { const c = await mcpConnect(machine); return await c.listTools(); } catch { return []; }
+}
+
+async function renderInspector(machine) {
+  const insp = inspectors.get(machine);
+  if (!insp) return;
+  insp.tools = await inspectorTools(machine);
+  const by = (n) => insp.tools.find((t) => t.name === n) || null;
+  insp.panel.webview.html = inspector.html({
+    name: kitOf(machine).desc.name, machine, caps: inspector.capabilities(insp.tools),
+    keyTool: by('press_key'), joyTool: by('joystick'),
+    nonce: crypto.randomBytes(16).toString('base64'), cspSource: insp.panel.webview.cspSource,
+  });
+}
+
+async function openInspector(machine) {
+  let insp = inspectors.get(machine);
+  if (insp) { insp.panel.reveal(); return insp; }
+  const kit = kitOf(machine);
+  const panel = vscode.window.createWebviewPanel('retroWorkbench.inspector', `Inspector: ${kit.desc.name}`,
+    { viewColumn: vscode.ViewColumn.Beside, preserveFocus: false }, { enableScripts: true, retainContextWhenHidden: true });
+  insp = { panel, tools: [], posted: [] };   // posted: the last messages to the page (for tests)
+  inspectors.set(machine, insp);
+  panel.onDidDispose(() => inspectors.delete(machine));
+  const post = (m) => { insp.posted.push(m); if (insp.posted.length > 50) insp.posted.shift(); return panel.webview.postMessage(m); };
+  const status = () => post({ kind: 'status', text: state.mcp.has(machine)
+    ? `MCP connected${insp.tools.length ? `, ${insp.tools.length} tools` : ' - no tools yet: is the emulator running? (Start emulator)'}`
+    : 'not connected', error: !insp.tools.length });
+  const call = async (name, args = {}) => {
+    const c = await mcpConnect(machine);
+    return contentOf(await c.callTool(name, args, 30000));
+  };
+  insp.handle = async (m) => {
+    const caps = inspector.capabilities(insp.tools);
+    try {
+      if (m.cmd === 'ready') { status(); return; }
+      if (m.cmd === 'start') { await mcpStart(machine); await renderInspector(machine); return; }
+      if (m.cmd === 'connect') { await renderInspector(machine); return; }
+      if (m.cmd === 'screen' || m.cmd === 'screenshot') {
+        const tool = m.cmd === 'screenshot' ? 'screenshot' : caps.screen;
+        const r = await call(tool);
+        const img = r.images[0];
+        post({ kind: 'screen', text: tool === 'screen_text' || r.isError ? r.text : undefined, error: r.isError,
+          image: img ? `data:${img.mimeType};base64,${img.data}` : undefined });
+        return;
+      }
+      let r;
+      if (m.cmd === 'key') r = await call('press_key', { key: m.key });
+      else if (m.cmd === 'type') r = await call('type_text', { text: m.text });
+      else if (m.cmd === 'joy') r = await call('joystick', m.args);
+      else if (m.cmd === 'memory') {
+        r = await call('read_memory', { addr: m.addr, length: m.length });
+        post({ kind: 'memory', text: r.text, error: r.isError });
+        return;
+      }
+      else if (m.cmd === 'step') r = await call('step', { count: 1 });
+      else if (['pause', 'continue', 'registers'].includes(m.cmd)) r = await call(m.cmd);
+      else if (m.cmd === 'bpadd') r = await call('breakpoint', { action: 'add', addr: m.addr });
+      else if (m.cmd === 'bplist') r = await call('breakpoint', { action: 'list' });
+      else if (m.cmd === 'bpclear') r = await call('breakpoint', { action: 'clear' });
+      else return;
+      post({ kind: 'out', text: `${m.cmd}: ${r.text || (r.isError ? 'error' : 'ok')}`, error: r.isError });
+      out.appendLine(`[${machine} inspector] ${m.cmd}${r.isError ? ' (error)' : ''}: ${r.text.split('\n')[0]}`);
+    } catch (e) {
+      const kind = m.cmd === 'screen' || m.cmd === 'screenshot' ? 'screen' : m.cmd === 'memory' ? 'memory' : 'out';
+      post({ kind, text: `${m.cmd}: ${e.message}`, error: true });
+    }
+    status();
+  };
+  panel.webview.onDidReceiveMessage((m) => insp.handle(m));
+  await renderInspector(machine);
+  return insp;
+}
+
 // ---- project file -------------------------------------------------------------------------
 async function initProject() {
   const folder = (vscode.workspace.workspaceFolders || [])[0];
@@ -708,6 +789,7 @@ function activate(context) {
   }, 'Stop which machine?'));
   reg('retroWorkbench.mcpStart', onMachine(mcpStart, 'Start which emulator for MCP?'));
   reg('retroWorkbench.mcpCall', onMachine(mcpCall, 'MCP tool on which machine?'));
+  reg('retroWorkbench.inspect', onMachine(openInspector, 'Inspect which machine?'));
   reg('retroWorkbench.mcpDisconnect', onMachine(async (m) => { state.mcp.get(m)?.stop(); state.mcp.delete(m); tree.changed(); }));
   reg('retroWorkbench.openKit', onMachine(async (m) => {
     const readme = path.join(kitOf(m).dir, 'README.md');
@@ -733,7 +815,7 @@ function activate(context) {
   context.subscriptions.push(vscode.workspace.onDidGrantWorkspaceTrust(() => start()));
   const ready = start();
   // for the integration test and for other extensions
-  return { ready, refresh, state, diagnostics: () => diagnostics, checkMemory, build, shot, shotAll, verify, generateMcp, syncAgents, mcpConnect, kitOf, targetOf, shotStore };
+  return { ready, refresh, state, diagnostics: () => diagnostics, checkMemory, openInspector, inspectors, build, shot, shotAll, verify, generateMcp, syncAgents, mcpConnect, kitOf, targetOf, shotStore };
 }
 
 // the walkthrough of package.json (contributes.walkthroughs), as VS Code's Help > Welcome shows it

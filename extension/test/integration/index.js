@@ -285,6 +285,53 @@ async function run() {
       const left = (await sh("pgrep -f '[x]64sc.*binarymonitor' || true", kit.dir)).output.trim();
       assert.strictEqual(left, '', `VICE still running: ${left}`);
     });
+    await step('inspector: C64 emulator hidden - screen, keys, hex dump, registers, breakpoints', async () => {
+      const { run: sh } = require('../../src/runner');
+      const kit = api.kitOf('c64');
+      const prg = api.targetOf('c64').program;
+      const ac = new AbortController();
+      const emu = sh(`make mcp MCP_HIDDEN=1 PROGRAM='${prg}'`, kit.dir, { signal: ac.signal });
+      const lines = [];
+      try {
+        const insp = await api.openInspector('c64');
+        assert.ok(insp.tools.length >= 10, `tools: ${insp.tools.length}`);
+        const last = (kind) => [...insp.posted].reverse().find((m) => m.kind === kind);
+        const ask = async (m, kind) => { insp.posted.length = 0; await insp.handle(m); return last(kind); };
+        let scr;
+        for (let i = 0; i < 40; i++) {            // VICE needs a few seconds to come up
+          scr = await ask({ cmd: 'screen' }, 'screen');
+          if (scr && !scr.error && /\S/.test(scr.text || '')) break;
+          await new Promise((r) => setTimeout(r, 1000));
+        }
+        assert.ok(scr && !scr.error && /\S/.test(scr.text), `screen: ${JSON.stringify(scr)}`);
+        lines.push(`screen: ${scr.text.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 2).join(' | ')}`);
+        const typed = await ask({ cmd: 'type', text: 'PRINT 6*7' }, 'out');
+        assert.ok(!typed.error, typed.text);
+        const ret = await ask({ cmd: 'key', key: 'return' }, 'out');
+        assert.ok(!ret.error, ret.text);
+        const mem = await ask({ cmd: 'memory', addr: '$0400', length: 32 }, 'memory');
+        assert.ok(!mem.error && /0400/i.test(mem.text), mem.text);
+        lines.push(`memory: ${mem.text.split('\n')[0].slice(0, 70)}`);
+        const regs = await ask({ cmd: 'registers' }, 'out');
+        assert.ok(!regs.error && /PC/i.test(regs.text), regs.text);
+        lines.push(regs.text.split('\n')[0].slice(0, 90));
+        assert.ok(!(await ask({ cmd: 'pause' }, 'out')).error, 'pause');
+        assert.ok(!(await ask({ cmd: 'bpadd', addr: '$E5CD' }, 'out')).error, 'breakpoint add');
+        const list = await ask({ cmd: 'bplist' }, 'out');
+        assert.ok(!list.error && /e5cd/i.test(list.text), list.text);
+        lines.push(list.text.split('\n').slice(0, 2).join(' | ').slice(0, 90));
+        assert.ok(!(await ask({ cmd: 'bpclear' }, 'out')).error, 'breakpoint clear');
+        assert.ok(!(await ask({ cmd: 'continue' }, 'out')).error, 'continue');
+        insp.panel.dispose();
+        return lines.join('\n');
+      } finally {
+        const c = api.state.mcp.get('c64');
+        if (c) { c.stop(); api.state.mcp.delete('c64'); }
+        ac.abort();
+        await emu;
+        await sh(kit.desc.commands.stop || 'true', kit.dir);
+      }
+    });
   }
   fs.writeFileSync(process.env.RESULT_FILE, JSON.stringify(results, null, 2));
   const bad = results.filter((r) => !r.ok);

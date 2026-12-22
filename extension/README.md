@@ -45,6 +45,14 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
   for MCP** (`make mcp` in a terminal, then the extension connects to the kit's MCP server over stdio)
   and **Call an MCP tool** (pick a tool, give its arguments as JSON; text goes to the output
   "Retro Workbench", screenshots to the panel).
+- **Open the inspector** (on a machine with an MCP server, or from the command palette): a panel
+  per machine over the kit's MCP server (stdio). Start emulator (`make mcp` in a terminal) or
+  Connect, then: the text screen (Refresh, or every second; machines without a text screen tool,
+  like the QL, show a screenshot), Type text, Press a key (the field takes the kit's key names, its
+  tooltip lists them; Return/Space/Esc buttons use the kit's own names), joystick ↑↓←→ and Fire
+  where the kit has a joystick, a hex dump (address, length), Pause / Continue / Step / Registers,
+  and breakpoints (Add an address or label, List, Clear). What a kit's server lacks is greyed out
+  with the reason; the panel reads it from the server's tool list (2026-12-22).
 - **Verify** (per machine, or on several machines selected with Ctrl/Shift in the view): build,
   delete the old shot files, shot, and refresh the panel, one machine after another (kits share
   ports). A shot that writes nothing shows no old picture. **Verify all target machines** (the
@@ -155,7 +163,8 @@ MCP-without-emulator step) and a desktop session; it opens a VS Code window for 
 
 MVP step 2 of [CONCEPT.md](../CONCEPT.md), first slice (2026-12-17): kits, check, build, run, shot,
 shots panel, MCP tools; step 3 (Quest of the Four, Retro Game Battle) done. Tested on Linux. Not yet: a `.vsix` package, the "add machine" step from
-a kit template, debugging views (breakpoints, memory) on top of the MCP tools, macOS/WSL2 runs.
+a kit template, macOS/WSL2 runs. The inspector (2026-12-22) is slim on purpose: no source view,
+no watch list, no disassembly.
 
 ## Licence
 

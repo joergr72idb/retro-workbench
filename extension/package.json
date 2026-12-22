@@ -54,6 +54,7 @@
       { "command": "retroWorkbench.showShots", "title": "Show the shots", "category": "Retro Workbench", "icon": "$(preview)" },
       { "command": "retroWorkbench.mcpStart", "title": "Start the emulator for MCP (make mcp)", "category": "Retro Workbench", "icon": "$(debug-alt)" },
       { "command": "retroWorkbench.mcpCall", "title": "Call an MCP tool", "category": "Retro Workbench", "icon": "$(symbol-method)" },
+      { "command": "retroWorkbench.inspect", "title": "Open the inspector (screen, keys, memory, breakpoints)", "category": "Retro Workbench", "icon": "$(inspect)" },
       { "command": "retroWorkbench.mcpDisconnect", "title": "Disconnect MCP", "category": "Retro Workbench", "icon": "$(debug-disconnect)" },
       { "command": "retroWorkbench.stop", "title": "Stop (make stop)", "category": "Retro Workbench", "icon": "$(debug-stop)" },
       { "command": "retroWorkbench.initProject", "title": "Create a project file (retroworkbench.json)", "category": "Retro Workbench", "icon": "$(new-file)" },
@@ -112,6 +113,7 @@
         { "command": "retroWorkbench.shot", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "1_run@3" },
         { "command": "retroWorkbench.stop", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "1_run@4" },
         { "command": "retroWorkbench.mcpStart", "when": "view == retroWorkbench.machines && viewItem =~ /^machine.*-mcp/", "group": "2_mcp@1" },
+        { "command": "retroWorkbench.inspect", "when": "view == retroWorkbench.machines && viewItem =~ /^machine.*-mcp/", "group": "2_mcp@0" },
         { "command": "retroWorkbench.mcpCall", "when": "view == retroWorkbench.machines && viewItem =~ /^machine.*-mcp/", "group": "2_mcp@2" },
         { "command": "retroWorkbench.mcpDisconnect", "when": "view == retroWorkbench.machines && viewItem =~ /^machine.*-connected/", "group": "2_mcp@3" },
         { "command": "retroWorkbench.openKit", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "3_kit@1" }
