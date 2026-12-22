@@ -83,6 +83,10 @@ A new machine joins with a new kit: the extension itself does not change.
 - **Versions on this computer:** each kit's `make versions` lists what it has really built (the
   kit's commit, every source checkout, downloads, apt tools). The workbench shows it under each
   machine and card, and copies it for a bug report.
+- **Tagged:** each kit's `v1.0` is a tested set - checked with `make check` and a shot, its tag
+  message lists every tool version (`git show v1.0`). `main` may move on; a newer set becomes
+  `v1.1` only after the same check: raise a pin, set up, Verify, compare with the good shots.
+  The kits get their own numbers from now on.
 - **Open the kit's README** from a machine's menu.
 
 ## Projects
@@ -215,5 +219,7 @@ A new machine joins with a new kit: the extension itself does not change.
   is in the kits.
 - The inspector is slim on purpose: no source view, no watch list, no disassembly.
 - No marketplace release; private repository.
+- Quest of the Four and Retro Game Battle carry four kits as subtrees that still follow `main`,
+  not the tags.
 - A full fresh setup of a kit with the pinned versions was not run (hours per kit); the pins
   were checked against the tools built here instead.
