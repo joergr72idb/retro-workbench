@@ -13,7 +13,8 @@ works on its own, without the workbench.
 - **Add a machine** to a project that has some already.
 - **Port check before Verify**: `make ports` in six kits, and one dialog naming what holds a port.
 - **Shot vs last good**: a kept screen per machine, every later shot compared with it.
-- Screenshots of the main dialogs, and the new Prompt & Solder badge and banner.
+- Screenshots of the main dialogs, and the new Prompt & Solder badge and banner; the shots panel
+  picture shows the web links (the C64's FujiNet running, the Atari's not).
 - Under every shot: emulator, compilers and the projects each kit is built on; vendor signs in the
   view.
 - **Web links**: the virtual FujiNet's web UI of a running machine, one click away in the default
@@ -115,7 +116,7 @@ A new machine joins with a new kit: the extension itself does not change.
   twice gave "same" on all nine machines.
 - **Web links:** while a machine runs, its virtual FujiNet's web UI (Atari XL, C64, Amiga,
   Apple II, PC) and the kits' test web servers show as **running** under the machine in the view
-  and on its card, and open in the default browser with one click - nobody has to know the port.
+  (the state first, so a narrow view still shows it) and on its card, and open in the default browser with one click - nobody has to know the port.
   The CPC gets its M4 SD card folder instead (the emulated M4 serves no web page). The kits declare
   them (`web` in `retrokit.json`, the port from the kit's own `ports`, so a changed port is
   followed); only pages on this computer and folders inside the kit. A wrong entry is skipped
