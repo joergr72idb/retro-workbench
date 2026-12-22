@@ -54,6 +54,10 @@ A new machine joins with a new kit: the extension itself does not change.
 - **Run** in the kit's emulator, in a window (in a terminal).
 - **Shot:** a headless run with keys typed by a script (`wait`, `type`, `key`, `joy`, the same in
   every kit), then a screenshot and the text screen (`shot.txt`).
+- **Port check before Verify:** each kit's `make ports` says up front whether its shot can start,
+  or which program holds its ports (another emulator, the inspector's own); one dialog offers to
+  verify the others or verify anyway. **Check ports** runs it alone. In six kits: Atari XL, C64,
+  Apple II, CPC, PC, Amiga (the ST, QL and ZX Spectrum shots use no ports).
 - **Verify:** build + shot, per machine, for several machines selected in the view, or
   **Verify all target machines** with one button. Old shot files are deleted first, so a failed
   shot never shows an old picture.
@@ -120,8 +124,6 @@ A new machine joins with a new kit: the extension itself does not change.
 ## Not yet
 
 - Tested on Linux only: no macOS or Windows (WSL2) runs yet.
-- **Port check before Verify:** started. A port held by another emulator or by the inspector's
-  emulator fails that machine's shot late, in the middle of Verify.
 - "Add a machine" to an existing project from a kit template.
 - Getting kits from inside the workbench (clone + setup button).
 - Shot against the last good shot (catching a screen that changed).

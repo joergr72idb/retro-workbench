@@ -16,6 +16,7 @@ const memory = require('./memory');
 const inspector = require('./inspector');
 const compare = require('./compare');
 const newproject = require('./newproject');
+const ports = require('./ports');
 const crypto = require('crypto');
 
 const state = {
@@ -448,11 +449,46 @@ async function shot(machine, opts = {}) {
  * Verify: build, then shot (which deletes the old shot files first), for each machine one after
  * another (kits share ports: FujiNet-PC, web servers). Returns [{ machine, ok, stage }].
  */
-async function verify(machines) {
-  const list = machines.filter((m) => kitOf(m));
+/**
+ * The kits' make ports for MACHINES, all at once: [{ machine, ok, none, text }]. The output
+ * "Retro Workbench" gets the commands and what a taken port is held by.
+ */
+async function portCheck(machines) {
+  return ports.check(machines.map((m) => ({ machine: m, kit: kitOf(m) })), run, { log: (s) => out.append(s) });
+}
+
+/**
+ * Before the first build: are the machines' ports free? With ask (the commands), taken ports
+ * bring a dialog: verify the others, verify anyway, or nothing. Without (the API, tests): the
+ * machines are verified anyway, as before the check. Returns the machines to verify, or null.
+ */
+async function portsBeforeVerify(list, ask) {
+  const r = await portCheck(list);
+  const busy = r.filter((x) => !x.ok);
+  if (!busy.length) return list;
+  const nameOf = (m) => kitOf(m)?.desc.name || m;
+  out.appendLine(`\nports taken before Verify:\n${ports.message(busy, nameOf)}`);
+  if (!ask) return list;
+  const free = list.filter((m) => !busy.some((b) => b.machine === m));
+  const buttons = [...(free.length ? ['Verify the others'] : []), 'Verify anyway'];
+  const pick = await vscode.window.showWarningMessage(
+    `${busy.length === 1 ? `${nameOf(busy[0].machine)}: its` : `${busy.length} machines: their`} shot would fail, ports or the emulator are in use`,
+    { modal: true, detail: `${ports.message(busy, nameOf)}\n\nStop that program first (Stop on the machine ends the kit's own emulator where the kit can), or verify anyway.` },
+    ...buttons);
+  if (pick === 'Verify the others') return free;
+  if (pick === 'Verify anyway') return list;
+  return null;
+}
+
+async function verify(machines, opts = {}) {
+  let list = machines.filter((m) => kitOf(m));
   if (!list.length) return [];
   // a machine outside the project needs its program picked before the run, not halfway through
   for (const m of list) if (!targetOf(m) && !(await programFor(m))) return [];
+  if (opts.portCheck !== false) {
+    list = await portsBeforeVerify(list, !!opts.ask);
+    if (!list || !list.length) return [];
+  }
   showPanel();
   const results = [];
   const title = list.length === 1 ? `Verify ${kitOf(list[0]).desc.name}` : `Verify ${list.length} machines`;
@@ -482,13 +518,13 @@ async function verify(machines) {
   return results;
 }
 
-async function shotAll() {
+async function shotAll(opts = {}) {
   if (!state.project) {
     vscode.window.showInformationMessage('Verify all needs a project file (retroworkbench.json) with the target machines.', 'Create one')
       .then((a) => { if (a) vscode.commands.executeCommand('retroWorkbench.initProject'); });
     return [];
   }
-  return verify(state.targets.filter((t) => t.kit).map((t) => t.machine));
+  return verify(state.targets.filter((t) => t.kit).map((t) => t.machine), opts);
 }
 
 // ---- for AI agents: MCP config files and AGENTS.md ----------------------------------------
@@ -928,7 +964,23 @@ function activate(context) {
     term.sendText(kits.fill(kit.desc.commands.run, { file }));
   }, 'Run on which machine?'));
   reg('retroWorkbench.shot', onMachine(async (m) => { showPanel(); return shot(m); }, 'Shot on which machine?'));
-  reg('retroWorkbench.shotAll', guard(shotAll));
+  reg('retroWorkbench.shotAll', guard(() => shotAll({ ask: true })));
+  reg('retroWorkbench.checkPorts', guard(async (node, nodes) => {
+    let machines = (Array.isArray(nodes) && nodes.length ? nodes : [node]).map(machineArg).filter((m) => m && kitOf(m));
+    if (!machines.length) machines = state.targets.filter((t) => t.kit).map((t) => t.machine);
+    if (!machines.length) machines = state.found.kits.map((k) => k.desc.machine);
+    const r = await portCheck(machines);
+    const busy = r.filter((x) => !x.ok), none = r.filter((x) => x.none).map((x) => x.machine);
+    const nameOf = (m) => kitOf(m)?.desc.name || m;
+    const without = none.length ? ` (no port check in the kit: ${none.join(', ')})` : '';
+    if (!busy.length) vscode.window.showInformationMessage(`Ports free for ${r.length - none.length} machines${without}.`);
+    else {
+      out.appendLine(`\nports taken:\n${ports.message(busy, nameOf)}`);
+      vscode.window.showWarningMessage(`Ports taken: ${busy.map((b) => nameOf(b.machine)).join(', ')}`,
+        { modal: true, detail: ports.message(busy, nameOf) });
+    }
+    return r;
+  }));
   // Verify on one machine, on the machines selected in the tree (VS Code passes the clicked node
   // and the selection), or on the ones picked from a list
   reg('retroWorkbench.verify', guard(async (node, nodes) => {
@@ -941,7 +993,7 @@ function activate(context) {
       if (!picks) return [];
       machines = picks.map((p) => p.machine);
     }
-    return verify(machines);
+    return verify(machines, { ask: true });
   }));
   reg('retroWorkbench.generateMcp', guard(generateMcp));
   reg('retroWorkbench.syncAgents', guard(syncAgents));
@@ -982,7 +1034,7 @@ function activate(context) {
   context.subscriptions.push(vscode.workspace.onDidGrantWorkspaceTrust(() => start()));
   const ready = start();
   // for the integration test and for other extensions
-  return { ready, refresh, state, newProject, diagnostics: () => diagnostics, checkMemory, openInspector, inspectors, compareShots: compareCommand, makeDisk, diskRun, build, shot, shotAll, verify, generateMcp, syncAgents, mcpConnect, kitOf, targetOf, shotStore };
+  return { ready, refresh, state, newProject, portCheck, diagnostics: () => diagnostics, checkMemory, openInspector, inspectors, compareShots: compareCommand, makeDisk, diskRun, build, shot, shotAll, verify, generateMcp, syncAgents, mcpConnect, kitOf, targetOf, shotStore };
 }
 
 // the walkthrough of package.json (contributes.walkthroughs), as VS Code's Help > Welcome shows it

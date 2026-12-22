@@ -63,6 +63,12 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
   delete the old shot files, shot, and refresh the panel, one machine after another (kits share
   ports). A shot that writes nothing shows no old picture. **Verify all target machines** (the
   button above the view) does it for every target of the project and shows all screens side by side.
+- **Port check before Verify** (2026-12-22): before the first build, every chosen machine's kit
+  runs its `make ports` (`commands.ports`), all at once: can its shot start, or does another
+  program hold its ports - another emulator, or the inspector's own (`make mcp`). Taken ports
+  bring one dialog with what holds them (pid and command line): **Verify the others**, **Verify
+  anyway**, or Cancel. Kits without `make ports` count as free. **Check ports** (the view's `...`
+  menu, a machine's menu, or the command palette) runs the same check alone.
 - **Compiler messages in the Problems view**: after each build the workbench reads the output of
   cc65, ca65, SDCC (with its assembler sdasz80), GCC, vbcc and vasm (Amiga), Open Watcom (PC),
   z88dk (ZX Spectrum), C68 (QL) and RASM (CPC) and lists errors and warnings with file and line,

@@ -29,7 +29,7 @@ Every path in a file is relative to the kit folder.
 | `emulator`, `roms` | emulator, and ROMs the user brings (with a fallback, if there is one) |
 | `setup` | setup scripts, parts that can be rebuilt one by one |
 | `program` | output formats, and **how a project hands its program to the kit** (`give_as`) |
-| `commands` | the make calls, `check` first (is the kit ready?); `{file}`, `{ms}`, `{keys}`, `{image}`, `{dir}`, `{name}` are filled in by the extension |
+| `commands` | the make calls, `check` first (is the kit ready?); `{file}`, `{ms}`, `{keys}`, `{image}`, `{dir}`, `{name}` are filled in by the extension; `ports` (optional, 2026-12-22): can `make shot` start? exit 0, or 1 with what holds its ports |
 | `shot` | result files, frame rate, what `FRAMES` counts, key script commands and the key core (`key_core`), extra needs, clean-up |
 | `mcp` | the MCP server: name, transport (stdio or http), how it starts |
 | `ports` | make variables for ports, with defaults, so the extension can spot clashes |
@@ -211,3 +211,31 @@ codes everywhere; the CPC's cursor keys from the 6128 OS ROM's key table, since 
 keys are the joystick); and all nine machines of one project built and shot by the workbench's
 integration test (`RWB_PROJECT`). The kits' key scripts name the delete key differently (`DEL`,
 `DELETE`, `BACKSPACE`, ZX `caps+0`): not unified yet.
+
+## Port check: `make ports` (2026-12-22)
+
+`make ports` (`commands.ports`) answers before a shot: can it start? Exit 0, or 1 with a line per
+program that is in the way (pid and command line). The workbench runs it for every machine before
+Verify, all at once, and asks what to do when one fails; without the workbench it is a plain make
+target. The kits know which of their own helpers a shot uses again (a FujiNet-PC that runs, the
+test web server): those are fine.
+
+Most kits use `tools/portcheck.py`, a copy of the workbench's `kits/tools/portcheck.py` (a unit
+test checks the copies): it binds each port on 127.0.0.1 and all addresses, names the holders
+through `ss` (Linux) or `lsof` (macOS), allows holders matching `--own`, and refuses running
+processes matching `--refuse` (an emulator whose files the shot would share).
+
+| Kit | Checks | Found when writing it |
+|---|---|---|
+| CPC | command API 6128, test web server 8765 (own allowed) | the shot refused a busy 6128 itself (the inspector's `make mcp` holds it), but only once Verify got there |
+| C64 | the kit's `tools/check-ports` with `vice` (web and NetIEC port, own FujiNet-PC allowed, no second VICE on it), the VICE monitor 6520 | `make stop` left the inspector's VICE running: now it stops the kit's VICE too |
+| Atari XL | the kit's `tools/check-ports` (web port, NetSIO: no other atari800) | as the shot itself checks |
+| Apple II | 1985 and 64001, fixed | the shot refused them itself, late |
+| PC | this kit's 86Box must not run; BoIP 1987 and the web page 8012 (own FujiNet-PC allowed) | a shot next to a running AT **succeeded**: both ATs shared FujiNet-PC's one connection and the automation socket |
+| Amiga | this kit's FS-UAE must not run; FujiNet-PC's web port 8016, the test web server 6816 (own allowed) | a shot next to a running FS-UAE **succeeded**, its Amiga found no FujiNet: both share the serial cable `build/pty/` |
+
+The ST, QL and ZX Spectrum shots open no ports: no `make ports`, they count as free. The CPC and C64
+kits' `make stop` end their own emulators now (anchored to the start of the command line, so a
+shell that only names the emulator, such as a running shot's, is not hit); the Atari XL kit's
+does not, since its `make mcp` calls `make stop` to restart FujiNet-PC under a running emulator.
+

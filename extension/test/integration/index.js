@@ -75,7 +75,7 @@ async function run() {
     await step('tree shows targets, other kits and the missing kit', async () => {
       // the tree provider is internal: check the commands are there and the state it draws from
       const cmds = await vscode.commands.getCommands(true);
-      for (const c of ['refresh', 'build', 'run', 'shot', 'shotAll', 'showShots', 'mcpStart', 'mcpCall', 'initProject', 'newProject'])
+      for (const c of ['refresh', 'build', 'run', 'shot', 'shotAll', 'showShots', 'mcpStart', 'mcpCall', 'initProject', 'newProject', 'checkPorts'])
         assert.ok(cmds.includes(`retroWorkbench.${c}`), c);
       assert.ok(s.otherKits.length >= 1);
     });
@@ -371,6 +371,32 @@ async function run() {
         ac.abort();
         await emu;
         await sh(kit.desc.commands.stop || 'true', kit.dir);
+      }
+    });
+    await step('port check: the inspector\'s C64 emulator (make mcp) is named, the ST is free', async () => {
+      const { run: sh } = require('../../src/runner');
+      const kit = api.kitOf('c64');
+      const before = await api.portCheck(['c64', 'atari-st']);
+      assert.deepStrictEqual(before.map((x) => x.ok), [true, true], JSON.stringify(before));
+      const ac = new AbortController();
+      const emu = sh(`make mcp MCP_HIDDEN=1 PROGRAM='${api.targetOf('c64').program}'`, kit.dir, { signal: ac.signal });
+      try {
+        let r;
+        for (let i = 0; i < 30; i++) {            // VICE connects to FujiNet-PC after a few seconds
+          await new Promise((res) => setTimeout(res, 1000));
+          r = await api.portCheck(['c64', 'atari-st']);
+          if (!r[0].ok) break;
+        }
+        assert.ok(!r[0].ok, `c64 free while make mcp runs: ${JSON.stringify(r)}`);
+        assert.match(r[0].text, /x64sc/, r[0].text);
+        assert.ok(r[1].ok, `atari-st: ${r[1].text}`);
+        return r[0].text.split('\n')[0].slice(0, 120);
+      } finally {
+        ac.abort();
+        await emu;
+        await sh(kit.desc.commands.stop || 'true', kit.dir);
+        const after = await api.portCheck(['c64']);
+        assert.ok(after[0].ok, `c64 after make stop: ${after[0].text}`);
       }
     });
   }
