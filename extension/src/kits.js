@@ -3,6 +3,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const memory = require('./memory');
 
 const FORMAT = '0.1';
 
@@ -30,6 +31,7 @@ function validate(desc) {
     problems.push(`format ${desc.retrokit}, this extension reads ${FORMAT}`);
   for (const [name, cmd] of Object.entries(desc.commands || {}))
     if (cmd !== null && typeof cmd !== 'string') problems.push(`commands.${name} is not a string`);
+  problems.push(...memory.validate(desc.memory));
   return problems;
 }
 

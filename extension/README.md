@@ -60,6 +60,15 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
   looking below it (one match only). Linker messages carry no line and stay in the output
   "Retro Workbench". (VS Code's own problem matchers only watch tasks; the workbench runs make
   itself, so it reads the output.)
+- **Memory check**: after a good build of a project target the workbench compares the program's
+  size with the kit's limits (`memory` in `retrokit.json`, see `kits/README.md`): from the linker
+  map on the 8-bit machines and the PC (it includes BSS and the stack), from the executable's header
+  on the Atari ST, Amiga and QL. The machine shows `memory: RAM: ends at $758E (with 2.0 KB stack),
+  limit $BC20: 21.4 KB of 39.0 KB (55 %)`; above 90 % a warning, above 100 % an error in the
+  Problems view, on the machine's line in `retroworkbench.json`, and the build counts as failed
+  (Verify takes no shot). The map is found through `"map"` in the project file, beside the program,
+  or as the only `.map` below the machine's folder; without one the machine shows why it was not
+  checked.
 - For AI agents (the `...` menu above the view):
   - **Write the MCP config** adds a server per target machine to `.vscode/mcp.json` (VS Code) and
     `.mcp.json` (Claude Code): the kit's stdio server (`python3 <kit>/tools/xx_mcp.py`, an

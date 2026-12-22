@@ -7,6 +7,7 @@
 //   "shot": { "ms": 8000, "keys": "" },              defaults for every machine
 //   "machines": {
 //     "c64": { "dir": "clients/c64", "build": "make", "program": "clients/c64/game.prg",
+//              "map": "clients/c64/build/game.map",     optional: the linker map for the RAM check
 //              "shot": { "ms": 12000, "keys": "wait 3000ms; key SPACE" } },
 //     "ql":  { "dir": "clients/ql", "program": "clients/ql/build/ql/game",
 //              "shot": { "command": "make shot SHOT_MS={ms} KEYS={keys}", "outputs": ["build/shot.png"] } }
@@ -46,6 +47,7 @@ function readProject(root) {
     if (!Number.isInteger(ms) || ms <= 0) project.problems.push(`machines.${machine}: shot ms must be a positive whole number`);
     const own = (m.shot || {}).command;
     if (own !== undefined && (typeof own !== 'string' || !own)) project.problems.push(`machines.${machine}: shot command must be a command line`);
+    if (m.map !== undefined && (typeof m.map !== 'string' || !m.map)) project.problems.push(`machines.${machine}: map must be a path`);
     const outputs = (m.shot || {}).outputs;
     if (outputs !== undefined && !(Array.isArray(outputs) && outputs.every((o) => typeof o === 'string')))
       project.problems.push(`machines.${machine}: shot outputs must be a list of paths`);
@@ -54,6 +56,7 @@ function readProject(root) {
       dir: path.resolve(root, m.dir || '.'),
       build: typeof m.build === 'string' ? m.build : (m.build === null ? null : 'make'),
       program: path.resolve(root, m.program),
+      map: typeof m.map === 'string' && m.map ? path.resolve(root, m.map) : null,
       shot: {
         ms, keys: (m.shot || {}).keys ?? shot.keys ?? '',
         command: typeof own === 'string' && own ? own : null,

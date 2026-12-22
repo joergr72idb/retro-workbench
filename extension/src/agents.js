@@ -8,6 +8,7 @@
 const fs = require('fs');
 const path = require('path');
 const kits = require('./kits');
+const memory = require('./memory');
 
 // the two config files and the key their servers live under
 const MCP_FILES = [
@@ -113,6 +114,14 @@ function agentsBlock(proj, targets) {
     if (d.network && d.network.hardware) facts.push(`network: ${d.network.hardware}`);
     if (facts.length) L.push(`- ${facts.join(', ')}`);
     L.push(`- Kit: \`${kdir}\` (details in its README.md and retrokit.json)`);
+    if (d.memory && Array.isArray(d.memory.areas)) {
+      const hex = (v) => '$' + memory.num(v).toString(16).toUpperCase().padStart(4, '0');
+      for (const a of d.memory.areas) {
+        const limit = a.end !== undefined ? `from ${hex(a.start ?? 0)} to below ${hex(a.end)}` : `at most ${(memory.num(a.size) / 1024).toFixed(0)} KB`;
+        L.push(`- Memory (${a.name}): ${limit}${a.note ? ` - ${a.note}` : ''}`);
+      }
+      L.push(`  - the workbench checks it after each build (${d.memory.read}${memory.READERS[d.memory.read] && memory.READERS[d.memory.read].map ? `: keep the linker writing its map${t.map ? `, \`${rel(root, t.map)}\`` : ''}` : ''}); above 90 % it warns, above 100 % the build fails`);
+    }
     L.push(`- Program: \`${prog}\``);
     if (t.build !== null) L.push(`- Build: \`${t.build}\` in \`${rel(root, t.dir)}\``);
     const ownShot = t.shot.command;

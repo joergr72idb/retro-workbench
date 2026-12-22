@@ -23,7 +23,7 @@ test('machines get absolute paths, build default make, shot defaults from the to
   assert.deepStrictEqual(p.problems, []);
   assert.strictEqual(p.name, 'Game');
   const [c64, cpc] = p.machines;
-  assert.deepStrictEqual(c64, { machine: 'c64', dir: path.join(root, 'clients/c64'), build: 'make', program: path.join(root, 'clients/c64/g.prg'), shot: { ms: 5000, keys: 'key SPACE', command: null, outputs: ['build/shot.png', 'build/shot.txt'] } });
+  assert.deepStrictEqual(c64, { machine: 'c64', dir: path.join(root, 'clients/c64'), build: 'make', program: path.join(root, 'clients/c64/g.prg'), map: null, shot: { ms: 5000, keys: 'key SPACE', command: null, outputs: ['build/shot.png', 'build/shot.txt'] } });
   assert.deepStrictEqual([cpc.dir, cpc.build, cpc.shot.ms, cpc.shot.keys], [root, null, 9000, 'wait 1s']);
 });
 

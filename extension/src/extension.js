@@ -12,6 +12,7 @@ const { McpClient, contentOf, argTemplate } = require('./mcp');
 const panel = require('./panel');
 const agents = require('./agents');
 const problems = require('./problems');
+const memory = require('./memory');
 
 const state = {
   found: { kits: [], shadowed: [], broken: [] },
@@ -23,6 +24,7 @@ const state = {
   mcp: new Map(),      // machine -> McpClient
   busy: new Map(),     // machine -> what runs now
   problems: new Map(), // machine -> compiler messages of its last build
+  memory: new Map(),   // machine -> { file, results } or { missing } or { error } after its last build
 };
 let out, tree, shotPanel, ctx, diagnostics;
 
@@ -145,6 +147,11 @@ function detailNodes(machine) {
     add('program', path.relative(state.project.root, t.program) + (fs.existsSync(t.program) ? '' : ' (not built yet)'), { icon: 'file-binary' });
     add('build', t.build === null ? 'none' : `${t.build} in ${path.relative(state.project.root, t.dir) || '.'}`, { icon: 'tools' });
     add('shot', `${t.shot.ms} ms${t.shot.keys ? ', keys: ' + t.shot.keys : ''}${t.shot.command ? ', own: ' + t.shot.command : ''}`, { icon: 'device-camera' });
+    const mem = state.memory.get(machine);
+    if (mem && mem.results) for (const x of mem.results)
+      add('memory', x.text, { icon: x.level === 'error' ? 'error' : x.level === 'warning' ? 'warning' : 'dashboard', tooltip: `${x.text}\n${x.note}\nfrom ${mem.file}`, file: mem.file });
+    else if (mem) add('memory', `not checked: ${mem.missing || mem.error}`, { icon: 'info' });
+    else if (kit && kit.desc.memory) add('memory', 'checked after the next build', { icon: 'dashboard' });
   }
   if (kit) {
     add('cpu', d.cpu, { icon: 'chip' });
@@ -224,6 +231,7 @@ async function build(machine, signal) {
   if (!cmd) return { code: 0, output: '' };
   return busy(machine, 'building', async () => {
     state.problems.delete(machine);
+    state.memory.delete(machine);
     publishProblems();
     const r = await run(cmd, cwd, { log: logRun(machine, cmd, cwd), signal });
     if (r.code !== 0) out.appendLine(`[${machine}] build failed (exit ${r.code})`);
@@ -237,8 +245,50 @@ async function build(machine, signal) {
       out.appendLine(`[${machine}] build failed: exit 0, but the compiler reported ${r.errors} errors`);
       r.code = 1;
     }
+    if (r.code === 0) {
+      const m = checkMemory(machine);
+      if (m && m.results && m.results.some((x) => x.level === 'error')) {
+        out.appendLine(`[${machine}] build failed: the program does not fit (${m.results.filter((x) => x.level === 'error').map((x) => x.text).join('; ')})`);
+        r.code = 1;
+        r.memory = true;
+      }
+    }
     return r;
   });
+}
+
+/**
+ * The program's memory use against the kit's limits (retrokit.json "memory"), for project targets
+ * after a good build. Kept in state.memory for the tree, the Problems view and AGENTS.md.
+ */
+function checkMemory(machine) {
+  const kit = kitOf(machine), t = targetOf(machine);
+  state.memory.delete(machine);
+  if (!t || !kit || !kit.desc.memory) { publishProblems(); return null; }
+  const where = memory.locate(kit.desc.memory, { program: t.program, dir: t.dir, map: t.map });
+  let rec;
+  if (where.missing) rec = { missing: where.missing };
+  else {
+    try {
+      rec = { file: where.file, results: memory.check(kit.desc.memory, where.file) };
+      for (const x of rec.results) out.appendLine(`[${machine}] memory ${x.level === 'ok' ? '' : x.level.toUpperCase() + ' '}${x.text}`);
+    } catch (e) { rec = { file: where.file, error: e.message }; }
+  }
+  if (rec.missing) out.appendLine(`[${machine}] memory: not checked, ${rec.missing}`);
+  if (rec.error) out.appendLine(`[${machine}] memory: ${rec.error} (${rec.file})`);
+  state.memory.set(machine, rec);
+  publishProblems();
+  tree.changed();
+  return rec;
+}
+
+/** The line of a machine's entry in retroworkbench.json (0 if not found), for the Problems view. */
+function projectLine(machine) {
+  try {
+    const lines = fs.readFileSync(state.project.file, 'utf8').split('\n');
+    const i = lines.findIndex((l) => l.includes(`"${machine}"`));
+    return i < 0 ? 0 : i;
+  } catch { return 0; }
 }
 
 /**
@@ -261,13 +311,26 @@ function publishProblems() {
       byFile.get(d.file).push(diag);
     }
   }
+  // a program that does not fit (error) or nearly (warning): on its machine in retroworkbench.json
+  for (const [machine, rec] of state.memory) {
+    if (!rec.results || !state.project) continue;
+    for (const x of rec.results.filter((y) => y.level !== 'ok')) {
+      const line = projectLine(machine);
+      const diag = new vscode.Diagnostic(new vscode.Range(line, 0, line, Number.MAX_SAFE_INTEGER),
+        `${machine}: ${x.level === 'error' ? 'does not fit' : 'nearly full'}: ${x.text}${x.note ? ` - ${x.note}` : ''}`,
+        SEV[x.level]);
+      diag.source = `${machine} (memory)`;
+      if (!byFile.has(state.project.file)) byFile.set(state.project.file, []);
+      byFile.get(state.project.file).push(diag);
+    }
+  }
   diagnostics.clear();
   for (const [file, list] of byFile) diagnostics.set(vscode.Uri.file(file), list);
 }
 
 function buildFailed(machine, r) {
-  const counts = r.errors || r.warnings ? ` ${r.errors} errors, ${r.warnings} warnings.` : '';
-  const actions = r.errors || r.warnings ? ['Show Problems', 'Show Output'] : ['Show Output'];
+  const counts = r.memory ? ' The program does not fit into memory.' : r.errors || r.warnings ? ` ${r.errors} errors, ${r.warnings} warnings.` : '';
+  const actions = r.memory || r.errors || r.warnings ? ['Show Problems', 'Show Output'] : ['Show Output'];
   vscode.window.showErrorMessage(`${kitOf(machine).desc.name}: build failed (exit ${r.code}).${counts}`, ...actions).then((a) => {
     if (a === 'Show Problems') vscode.commands.executeCommand('workbench.actions.view.problems');
     if (a === 'Show Output') out.show(true);
@@ -350,7 +413,7 @@ async function verify(machines) {
       progress.report({ message: name, increment: 100 / list.length });
       const b = await build(m, ac.signal);
       if (!b || b.code !== 0) {
-        const counts = b && (b.errors || b.warnings) ? ` (${b.errors} errors, ${b.warnings} warnings: see Problems)` : '';
+        const counts = b && b.memory ? ' (does not fit into memory: see Problems)' : b && (b.errors || b.warnings) ? ` (${b.errors} errors, ${b.warnings} warnings: see Problems)` : '';
         state.shots.set(m, { machine: m, name, state: 'failed', when: new Date().toLocaleTimeString(), detail: `build failed${counts} - see the output "Retro Workbench"` });
         updatePanel();
         results.push({ machine: m, ok: false, stage: 'build' });
@@ -670,7 +733,7 @@ function activate(context) {
   context.subscriptions.push(vscode.workspace.onDidGrantWorkspaceTrust(() => start()));
   const ready = start();
   // for the integration test and for other extensions
-  return { ready, refresh, state, diagnostics: () => diagnostics, build, shot, shotAll, verify, generateMcp, syncAgents, mcpConnect, kitOf, targetOf, shotStore };
+  return { ready, refresh, state, diagnostics: () => diagnostics, checkMemory, build, shot, shotAll, verify, generateMcp, syncAgents, mcpConnect, kitOf, targetOf, shotStore };
 }
 
 // the walkthrough of package.json (contributes.walkthroughs), as VS Code's Help > Welcome shows it

@@ -33,6 +33,42 @@ Every path in a file is relative to the kit folder.
 | `shot` | result files, frame rate, what `FRAMES` counts, key script commands and the key core (`key_core`), extra needs, clean-up |
 | `mcp` | the MCP server: name, transport (stdio or http), how it starts |
 | `ports` | make variables for ports, with defaults, so the extension can spot clashes |
+| `memory` | how much memory a built program may use (2026-12-22): `read` names how the extension finds the program's size, `areas` the limits, each with its source in `note` (below) |
+
+### `memory`
+
+```json
+"memory": {
+  "read": "cc65-map",
+  "areas": [ { "name": "RAM", "start": "0x2000", "end": "0xBC20", "note": "where the limit comes from" } ]
+}
+```
+
+An area is an address range (`start`, `end` = the first address the program may not use) or a
+`size` in bytes. `read` is one of:
+
+| `read` | reads | the program's size | kits |
+|---|---|---|---|
+| `cc65-map` | the ld65 map (`-m`) | highest segment end + `__STACKSIZE__` | Atari XL, C64, Apple II |
+| `sdcc-map` | the sdldz80 map | `s__STACK` + `l__STACK` | CPC |
+| `z88dk-map` | the z88dk map (`-m`) | `__BSS_END_tail` | ZX Spectrum |
+| `watcom-map` | the wlink map (`option map`) | `code` = CODE class segments, `data` = DGROUP | PC |
+| `tos-header` | the program | text + data + BSS from the TOS header | Atari ST |
+| `hunk-header` | the program | all hunks from the hunk header | Amiga |
+| `qdos-xtcc` | the program | code + the C68 dataspace (XTcc trailer) | QL |
+
+The 8-bit kits and the PC read the map, because it knows BSS and the stack, which the file does not
+hold. The 16-bit kits' executables carry the same numbers in their headers, so their projects need
+no map. The extension finds a map through `"map"` in `retroworkbench.json`, else beside the program
+(same name, `.map`), else as the only `.map` below the machine's folder. Above 90 % of an area it
+warns, above 100 % the build fails.
+
+The limits, as the kits set them: Atari XL $2000-$BC20 (GR.0 display list with BASIC off, Das ATARI
+Profibuch p.110), C64 $0801-$D000 (C64 Programmer's Reference Guide p.127), Apple II $2000-$BF00
+(ProDOS global page, Inside the Apple IIe p.37), CPC &4000-&A5F7 (HIMEM with the M4 ROM), ZX
+Spectrum $8000-$FF58 (z88dk's `CLEAR 32767` loader, UDGs at $FF58), PC 64 KB code + 64 KB data
+(small model), Atari ST 1 MB (Hatari), Amiga 1 MB (FS-UAE's A500: 512 KB chip + 512 KB slow), QL
+768 KB (sQLux RAMTOP 896). The 16-bit limits are the whole RAM: the operating system uses part of it.
 
 ## What writing them showed
 

@@ -164,7 +164,7 @@ async function run() {
       const k = (m) => api.kitOf(m);
       const cmds = {
         amiga: `VBCC=opt/vbcc PATH=opt/vbcc/bin:$PATH vc +aos68k -c '${src}' -o /dev/null`,
-        pc: `WATCOM=$PWD/opt/watcom INCLUDE=$PWD/opt/watcom/h PATH=$PWD/opt/watcom/binl64:$PATH wcc -q -0 -bt=dos -ms -fo=/dev/null '${src}'`,
+        pc: `WATCOM=$PWD/opt/watcom INCLUDE=$PWD/opt/watcom/h PATH=$PWD/opt/watcom/binl64:$PATH wcc -q -0 -bt=dos -ms -fr -fo=/dev/null '${src}'`,
         'zx-spectrum': `ZCCCFG=$PWD/opt/z88dk/lib/config/ PATH=$PWD/opt/z88dk/bin:$PATH zcc +zx -vn -c '${src}' -o /dev/null`,
       };
       const saved = {};
@@ -218,6 +218,29 @@ async function run() {
         api.state.problems.delete('cpc');
         await api.build('ql');
       }
+    });
+    await step('memory check: headers (ST, QL), no map (C64), too big = failed build on its project line', async () => {
+      for (const m of ['atari-st', 'ql', 'c64']) await api.build(m);
+      const st = api.state.memory.get('atari-st'), ql = api.state.memory.get('ql'), c64 = api.state.memory.get('c64');
+      assert.ok(st && st.results && st.results[0].level === 'ok', JSON.stringify(st));
+      assert.ok(ql && ql.results && ql.results[0].level === 'ok', JSON.stringify(ql));
+      assert.ok(c64 && /no linker map/.test(c64.missing), JSON.stringify(c64));
+      // a map that ends far above $D000: the build fails, the error sits on the c64 line
+      const t = api.targetOf('c64');
+      const big = path.join(s.project.root, 'big.map');
+      fs.writeFileSync(big, 'Segment list:\n-------------\nName                   Start     End    Size  Align\n----------------------------------------------------\nCODE                  000801  00E000  00D800  00001\n\nExports list by name:\n__STACKSIZE__             000800 REA\n');
+      t.map = big;
+      try {
+        const r = await api.build('c64');
+        assert.strictEqual(r.code, 1, 'the build counts as failed');
+        assert.ok(r.memory, 'because of memory');
+        const ds = api.diagnostics().get(vscode.Uri.file(s.project.file)) || [];
+        const d = ds.find((x) => x.source === 'c64 (memory)');
+        assert.ok(d && d.severity === vscode.DiagnosticSeverity.Error, ds.map((x) => x.message).join('\n'));
+        const line = fs.readFileSync(s.project.file, 'utf8').split('\n')[d.range.start.line];
+        assert.ok(line.includes('"c64"'), `on the c64 line: ${line}`);
+        return [st.results[0].text, ql.results[0].text, `c64 without map: ${c64.missing.slice(0, 40)}...`, d.message.slice(0, 120)].join('\n');
+      } finally { t.map = null; await api.build('c64'); }
     });
     await step('shots panel opens', async () => { await vscode.commands.executeCommand('retroWorkbench.showShots'); });
     await step('MCP: connect to the CPC bridge without an emulator', async () => {
