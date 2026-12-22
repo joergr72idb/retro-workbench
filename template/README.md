@@ -1,6 +1,7 @@
 # The start of a new project
 
-`core/` is what every kit's `make new` puts into a new project's `core/` folder:
+`core/` is what every kit's `make new` puts into a new project's `core/` folder (in VS Code:
+**Retro Workbench: New project**, which calls the kits' `make new` and writes the project file):
 
 - `main.c` - says hello with the machine's name and counts keys until RETURN (or ENTER);
 - `retro_platform.h` - the calls the program may use: the start subset of the machine layer

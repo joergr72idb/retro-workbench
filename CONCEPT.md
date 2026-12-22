@@ -196,7 +196,11 @@ If that feels good in daily use, next would come:
   decided with the user that the kits must work without the workbench, so each kit has
   `make new DIR=…` (its `template/`), and the workbench will only call it. All nine kits, the
   start subset of the machine layer (`rp_init`, `rp_clear`, `rp_print`, `rp_key`, `rp_wait_key`,
-  `rp_exit`); see [kits/](kits/README.md#new-projects-make-new-2026-12-22);
+  `rp_exit`); see [kits/](kits/README.md#new-projects-make-new-2026-12-22). The workbench's
+  **New project** command (2026-12-22) calls the picked kits' `make new`, asks each
+  `make -s program` and writes `retroworkbench.json`; a project far from the kits gets
+  `make DEV=` builds and the kit folders in its `.vscode/settings.json`. Tested: nine machines from
+  one command, built and shot by the integration test;
 - the test and result table in the panel;
 - a debug view on the MCP connection (breakpoints, memory) - AI stays outside (decision 7).
 

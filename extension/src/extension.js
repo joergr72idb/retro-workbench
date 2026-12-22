@@ -15,6 +15,7 @@ const problems = require('./problems');
 const memory = require('./memory');
 const inspector = require('./inspector');
 const compare = require('./compare');
+const newproject = require('./newproject');
 const crypto = require('crypto');
 
 const state = {
@@ -795,6 +796,79 @@ async function initProject() {
   await refresh();
 }
 
+// ---- new project: the kits' make new ------------------------------------------------------
+async function newProject() {
+  const able = newproject.newKits(state.found.kits);
+  if (!able.length) {
+    vscode.window.showErrorMessage('No kit can start a project: kits with make new (retrokit.json commands.new) are needed. Update your kits, then Refresh.');
+    return null;
+  }
+  // where: this folder (if it has no project yet) or a new folder
+  const here = (vscode.workspace.workspaceFolders || [])[0];
+  const places = [{ label: '$(new-folder) In a new folder...', place: 'new' }];
+  if (here && !fs.existsSync(path.join(here.uri.fsPath, project.FILE)))
+    places.unshift({ label: `$(folder) In this folder: ${path.basename(here.uri.fsPath)}`, description: here.uri.fsPath, place: 'here' });
+  const place = places.length > 1 ? await vscode.window.showQuickPick(places, { placeHolder: 'Where does the new project go?' }) : places[0];
+  if (!place) return null;
+  let root, name;
+  if (place.place === 'here') {
+    root = here.uri.fsPath;
+    name = path.basename(root);
+  } else {
+    // next to this folder by default: the kits often lie there, and the new project finds them
+    const start = here ? path.dirname(here.uri.fsPath) : os.homedir();
+    const parent = await vscode.window.showOpenDialog({
+      canSelectFiles: false, canSelectFolders: true, canSelectMany: false,
+      title: 'The folder the new project folder goes into', openLabel: 'Put the project here', defaultUri: vscode.Uri.file(start),
+    });
+    if (!parent || !parent[0]) return null;
+    name = await vscode.window.showInputBox({
+      prompt: `Project name: the folder in ${parent[0].fsPath}`, placeHolder: 'my-game',
+      validateInput: (v) => {
+        if (!v.trim()) return 'A name, please';
+        if (/[\/\\]/.test(v) || v.startsWith('.')) return 'One folder name, without / and not starting with a dot';
+        const d = path.join(parent[0].fsPath, v.trim());
+        const bad = newproject.badPath(d);
+        if (bad) return bad;
+        if (fs.existsSync(d) && fs.readdirSync(d).length) return `${d} exists and is not empty`;
+        return null;
+      },
+    });
+    if (!name) return null;
+    name = name.trim();
+    root = path.join(parent[0].fsPath, name);
+  }
+  const picks = await vscode.window.showQuickPick(
+    able.map((k) => ({ label: k.desc.name, description: `${k.desc.machine}${state.status.get(k.desc.machine) === 'not ready' ? ' (not set up yet: it makes the files, building needs make check ready)' : ''}`, kit: k })),
+    { canPickMany: true, placeHolder: `Machines of ${name} (each kit's make new writes its folder; program name ${newproject.slug(name)})` });
+  if (!picks || !picks.length) return null;
+  const list = picks.map((p) => p.kit);
+  const no = newproject.refuse(root, list);
+  if (no) { vscode.window.showErrorMessage(`New project: ${no}.`); return null; }
+  out.show(true);
+  out.appendLine(`\nNew project ${name} in ${root}`);
+  const r = await vscode.window.withProgress(
+    { location: vscode.ProgressLocation.Notification, title: `New project ${name}` },
+    () => newproject.create({ root, name, kits: list, run, log: (s) => out.append(s) }));
+  for (const x of r.results) out.appendLine(`[${x.machine}] ${x.ok ? 'made: ' : ''}${x.text}`);
+  const made = r.results.filter((x) => x.ok), failed = r.results.filter((x) => !x.ok);
+  if (!made.length) { vscode.window.showErrorMessage(`New project ${name}: no machine made (see the Retro Workbench output).`); return r; }
+  newproject.writeProject(root, r.data, r.kitFolders);
+  out.appendLine(`wrote ${path.join(root, project.FILE)}${r.kitFolders.length ? ' and .vscode/settings.json (kit folders)' : ''}`);
+  if (failed.length) vscode.window.showWarningMessage(`New project ${name}: ${failed.map((x) => x.machine).join(', ')} failed (see the Retro Workbench output).`);
+  if (place.place === 'here') {
+    await refresh();
+    const main = path.join(root, 'core', 'main.c');
+    if (fs.existsSync(main)) vscode.window.showTextDocument(vscode.Uri.file(main));
+    return r;
+  }
+  const open = await vscode.window.showInformationMessage(
+    `New project ${name}: ${made.map((x) => x.machine).join(', ')}. Open it, then Verify all builds and shoots every machine.`,
+    'Open', 'Open in a new window');
+  if (open) vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(root), { forceNewWindow: open !== 'Open' });
+  return r;
+}
+
 // ---- activation ---------------------------------------------------------------------------
 // Every command but Welcome runs through guard: none of them runs in Restricted Mode (they call
 // the kits' make commands), they say why instead.
@@ -883,6 +957,7 @@ function activate(context) {
     if (fs.existsSync(readme)) vscode.commands.executeCommand('markdown.showPreview', vscode.Uri.file(readme));
   }));
   reg('retroWorkbench.initProject', guard(initProject));
+  reg('retroWorkbench.newProject', guard(newProject));
   reg('retroWorkbench.welcome', () => openWelcome());
   // The Get Started page once, on the first start after installing (VS Code itself may already
   // have opened it on install: workbench.welcomePage.walkthroughs.openOnInstall). Not in tests.
@@ -902,7 +977,7 @@ function activate(context) {
   context.subscriptions.push(vscode.workspace.onDidGrantWorkspaceTrust(() => start()));
   const ready = start();
   // for the integration test and for other extensions
-  return { ready, refresh, state, diagnostics: () => diagnostics, checkMemory, openInspector, inspectors, compareShots: compareCommand, makeDisk, diskRun, build, shot, shotAll, verify, generateMcp, syncAgents, mcpConnect, kitOf, targetOf, shotStore };
+  return { ready, refresh, state, newProject, diagnostics: () => diagnostics, checkMemory, openInspector, inspectors, compareShots: compareCommand, makeDisk, diskRun, build, shot, shotAll, verify, generateMcp, syncAgents, mcpConnect, kitOf, targetOf, shotStore };
 }
 
 // the walkthrough of package.json (contributes.walkthroughs), as VS Code's Help > Welcome shows it

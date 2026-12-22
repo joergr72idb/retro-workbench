@@ -115,8 +115,21 @@ runs from the installed folder and carries no tests).
 
 ## The project file: `retroworkbench.json`
 
-In the top folder of the project. **Create a project file** in the command palette writes one for
-the machines you pick.
+In the top folder of the project. Two commands write one:
+
+- **New project** (command palette, the view's `...` menu, or the Get Started page) starts a new
+  program: pick a place (this folder, if it has no project file yet, or a new folder), a name and
+  the machines. Each kit's own `make new` (retrokit.json `commands.new`) writes `core/` (once,
+  shared) and `platforms/<machine>/`; the workbench asks each machine's Makefile for its program
+  (`make -s program`, the kit's `template.program`) and writes `retroworkbench.json`. Then
+  **Verify all target machines** builds and shoots every one: a hello screen with the machine's
+  name. A project that is not next to a kit (nor has it in `devkits/`) gets `make DEV=<kit>` as the
+  machine's build, and the kit folders in its `.vscode/settings.json` (`retroWorkbench.kitFolders`),
+  so its own window finds them. Paths with spaces are refused: make splits them. Kits without
+  `make new` are not offered. The same works without the workbench: `make new DIR=../my-game` in
+  each kit.
+- **Create a project file** writes one for code you have, for the machines you pick (the paths are
+  guesses: correct `dir` and `program`).
 
 ```json
 {

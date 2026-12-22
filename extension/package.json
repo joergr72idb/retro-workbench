@@ -59,6 +59,7 @@
       { "command": "retroWorkbench.inspect", "title": "Open the inspector (screen, keys, memory, breakpoints)", "category": "Retro Workbench", "icon": "$(inspect)" },
       { "command": "retroWorkbench.mcpDisconnect", "title": "Disconnect MCP", "category": "Retro Workbench", "icon": "$(debug-disconnect)" },
       { "command": "retroWorkbench.stop", "title": "Stop (make stop)", "category": "Retro Workbench", "icon": "$(debug-stop)" },
+      { "command": "retroWorkbench.newProject", "title": "New project (the kits' make new: one program for the machines you pick)", "category": "Retro Workbench", "icon": "$(add)" },
       { "command": "retroWorkbench.initProject", "title": "Create a project file (retroworkbench.json)", "category": "Retro Workbench", "icon": "$(new-file)" },
       { "command": "retroWorkbench.openKit", "title": "Open the kit's README", "category": "Retro Workbench", "icon": "$(book)" },
       { "command": "retroWorkbench.welcome", "title": "Welcome (Get Started)", "category": "Retro Workbench", "icon": "$(rocket)" }
@@ -83,9 +84,9 @@
           },
           {
             "id": "project", "title": "Open or start a project",
-            "description": "A project lists its machines in retroworkbench.json: where each one builds and which file it makes. Open a project folder, or create the file for the machines you pick.\n[Open a folder](command:workbench.action.files.openFolder)\n[Create a project file](command:retroWorkbench.initProject)",
+            "description": "A project lists its machines in retroworkbench.json: where each one builds and which file it makes. Start a new one: each kit's make new writes a hello program for its machine, all sharing one core/main.c. Or open a project folder, or create the file for code you have.\n[New project](command:retroWorkbench.newProject)\n[Open a folder](command:workbench.action.files.openFolder)\n[Create a project file](command:retroWorkbench.initProject)",
             "media": { "image": "media/logo.png", "altText": "The Prompt & Solder badge" },
-            "completionEvents": ["onCommand:retroWorkbench.initProject"]
+            "completionEvents": ["onCommand:retroWorkbench.newProject", "onCommand:retroWorkbench.initProject"]
           },
           {
             "id": "shots", "title": "Verify every machine",
@@ -102,6 +103,7 @@
         { "command": "retroWorkbench.compare", "when": "view == retroWorkbench.machines", "group": "agents@0" },
         { "command": "retroWorkbench.showShots", "when": "view == retroWorkbench.machines", "group": "navigation@2" },
         { "command": "retroWorkbench.refresh", "when": "view == retroWorkbench.machines", "group": "navigation@3" },
+        { "command": "retroWorkbench.newProject", "when": "view == retroWorkbench.machines", "group": "project@1" },
         { "command": "retroWorkbench.generateMcp", "when": "view == retroWorkbench.machines", "group": "agents@1" },
         { "command": "retroWorkbench.syncAgents", "when": "view == retroWorkbench.machines", "group": "agents@2" }
       ],
