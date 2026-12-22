@@ -142,7 +142,8 @@ RWB_PROJECT=../../my-game tools/itest.sh   # a real project: every target built 
 ```
 
 First real project (2026-12-17): Quest of the Four, eight clients (Atari XL, C64, Apple II, CPC,
-Atari ST, PC, QL, ZX Spectrum), all built, shot and in the game against a local server. Second:
+Atari ST, PC, QL, ZX Spectrum), all built, shot and in the game against a local server; the Amiga
+client, the ninth, followed on 2026-12-19. Second:
 Retro Game Battle, four clients, each through the game menu to "WAITING FOR OPPONENT...".
 
 No Node needed: `tools/node.sh` uses a `node` from the PATH, else the Node inside VS Code. The

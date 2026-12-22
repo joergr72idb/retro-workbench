@@ -15,7 +15,7 @@ A Visual Studio Code extension that is the one place to write software for retro
 ## 2. Why this is realistic: what already exists
 
 Most of the hard work is done. Over the last weeks we built eight development kits that all
-behave the same way:
+behave the same way (a ninth, the Amiga, followed on 2026-12-17 with everything below from the start):
 
 | Machine | Kit | Compiler | Network |
 |---|---|---|---|
@@ -27,6 +27,7 @@ behave the same way:
 | Atari ST | `development-kit-atari-st-and-sting` | GCC 13 (m68k) | STinG |
 | Sinclair QL | `development-kit-ql-and-fujinet` | C68 | FujiNet |
 | IBM PC/AT | `development-kit-pc-and-fujinet` | Open Watcom | FujiNet |
+| Commodore Amiga | `development-kit-amiga-and-fujinet` | vbcc, vasm | FujiNet (serial port) |
 
 What they have in common:
 

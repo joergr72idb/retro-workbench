@@ -16,7 +16,7 @@ git clone https://github.com/joergr72idb/retro-workbench.git
 
 Kits: `development-kit-` + `atari-xl-and-fujinet`, `c64-and-fujinet`, `cpc-and-m4`,
 `apple2-and-fujinet`, `atari-st-and-sting`, `pc-and-fujinet`, `ql-and-fujinet`,
-`zx-spectrum-and-spectranet`.
+`zx-spectrum-and-spectranet`, `amiga-and-fujinet`.
 
 ## 2. Set up each kit once
 

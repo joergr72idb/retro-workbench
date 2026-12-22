@@ -131,7 +131,7 @@ After each machine, use **Verify all target machines** (the toolbar of the workb
 view). It builds and shoots every target and shows all screens side by side. Something that worked
 before and now fails is visible at once.
 
-Good order for the eight machines, from easy to hard:
+Good order for the other eight machines, from easy to hard:
 
 1. **Atari XL, Apple //e**: cc65 and fujinet-lib like the C64. A new `platform.c` is enough.
 2. **CPC (M4)**: SDCC and fujinet-network-cpc, the same calls.
@@ -185,5 +185,5 @@ knowing for your own projects:
   machine.
 - **`User-Agent: curl`.** Without it wttr.in sends an HTML page instead of the short text.
 
-With all eight passing, every kit's network path is tested: from the C program through each
+With all nine passing, every kit's network path is tested: from the C program through each
 machine's network device to a real web server and back.

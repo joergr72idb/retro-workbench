@@ -17,7 +17,7 @@ Every path in a file is relative to the kit folder.
 
 **Required** (decision 3 in [CONCEPT.md](../CONCEPT.md), 2026-12-17): `retrokit`, `kit`, `machine`, `name`,
 `setup`, `program` (`formats`, `give_as`), `commands` (`check`, `build`, `run`, `shot`), `shot` (`outputs`,
-`shot_ms`). Everything else is optional. All eight kits' files have the required fields.
+`shot_ms`). Everything else is optional. All nine kits' files have the required fields.
 
 | Field | Meaning |
 |---|---|
