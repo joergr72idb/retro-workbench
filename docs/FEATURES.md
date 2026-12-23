@@ -226,3 +226,9 @@ A new machine joins with a new kit: the extension itself does not change.
 - No marketplace release; private repository.
 - A full fresh setup of a kit with the pinned versions was not run (hours per kit); the pins
   were checked against the tools built here instead.
+- A container with all kits (idea, for when the workbench goes public): no image to download -
+  the nine built kits alone are 2.2 GB, too much to hand out, and some parts may not be passed on
+  (vasm, vbcc, ProDOS; the IBM AT ROMs and the Kickstart are the user's own anyway). Instead a
+  README on how to build the container yourself from the tagged kits. All nine emulators draw into
+  normal X11 windows, so Run could show them in the browser (virtual screen + noVNC or Xpra);
+  sound, OpenGL and special keys would need testing. First the macOS and Windows tests.
