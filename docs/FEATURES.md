@@ -218,7 +218,8 @@ A new machine joins with a new kit: the extension itself does not change.
 - Tested on Linux only: no macOS or Windows (WSL2) runs yet. The first run is prepared:
   [TEST-macos-windows.md](TEST-macos-windows.md) - what to install, 12 steps from Get kits to the
   web links, what to note; the `.vsix` to take along with its checksum. On macOS only the Atari XL,
-  C64, Apple II and CPC kits have a setup; on Windows all nine run inside WSL2.
+  C64, Apple II and CPC kits have a setup; on Windows all nine run inside WSL2 (VS Code on Windows
+  with its WSL extension, the workbench installed on the Ubuntu side).
 - The full machine layer (`platform/`): only a start subset (`rp_init`, `rp_print`, `rp_key`, ...)
   is in the kits.
 - The inspector is slim on purpose: no source view, no watch list, no disassembly.
