@@ -26,6 +26,10 @@ works on its own, without the workbench.
 - **Kit tags**: all nine kits are tagged `v1.0` (each checked: ready, shot OK; the tag's message
   lists the tool versions). Get kits clones the newest tag instead of the newest state.
   Quest of the Four and Retro Game Battle carry their four kits at `v1.0` too.
+- **QL kit `v1.1`** (2026-12-23): a tag already showed its worth. The GitHub mirror the QL kit built
+  vasm from was emptied (vasm's author no longer offers the source for public download), so a fresh
+  setup at `v1.0` failed. `v1.1` makes ROM images with GNU as from apt (`binutils-m68k-linux-gnu`,
+  tested 2.46): same ROM, byte for byte; a fresh setup took 47 s. Get kits takes `v1.1` by itself.
 - The C64 kit's `hello.c` clears the screen first, so its shot no longer depends on VICE's boot
   lines (Quest and RGB have the updated kit).
 
@@ -228,7 +232,7 @@ A new machine joins with a new kit: the extension itself does not change.
   were checked against the tools built here instead.
 - A container with all kits (idea, for when the workbench goes public): no image to download -
   the nine built kits alone are 2.2 GB, too much to hand out, and some parts may not be passed on
-  (vasm, vbcc, ProDOS; the IBM AT ROMs and the Kickstart are the user's own anyway). Instead a
+  (the Amiga's vbcc and vasm, ProDOS; the IBM AT ROMs and the Kickstart are the user's own anyway). Instead a
   README on how to build the container yourself from the tagged kits. All nine emulators draw into
   normal X11 windows, so Run could show them in the browser (virtual screen + noVNC or Xpra);
   sound, OpenGL and special keys would need testing. First the macOS and Windows tests.
