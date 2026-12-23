@@ -232,3 +232,14 @@ A new machine joins with a new kit: the extension itself does not change.
   README on how to build the container yourself from the tagged kits. All nine emulators draw into
   normal X11 windows, so Run could show them in the browser (virtual screen + noVNC or Xpra);
   sound, OpenGL and special keys would need testing. First the macOS and Windows tests.
+- **Platform plan** (2026-12-23): ship scripts, never machine images - everything builds on the
+  user's computer from the tagged kits.
+  1. Finish the tests: Windows in WSL2 (WSL2 is a small Linux VM that Microsoft maintains for us),
+     the four existing macOS kits on a Mac.
+  2. macOS setups for the other five kits, one by one: ZX Spectrum and QL look easy (Fuse, z88dk,
+     sQLux, xtc68), the Atari ST and Amiga doable (Hatari, the GCC cross compiler, FS-UAE, vbcc,
+     vasm); the PC kit's Open Watcom on macOS (Apple Silicon) is the big unknown - checked first.
+  3. A script for a small Debian VM on the Mac (Lima; VS Code connects with Remote-SSH, as with
+     WSL) only for what stays Linux-only. A finished VM image is what FujiNet once offered and
+     dropped: an OS to keep updated, gigabytes to host, users on old images.
+  4. When going public: the README for building the container yourself.
