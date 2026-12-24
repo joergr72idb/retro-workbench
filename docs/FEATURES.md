@@ -45,7 +45,9 @@ works on its own, without the workbench.
   newest GitHub release via `gh`, a `start-workbench.sh`, and VS Code started on
   `~/retro/my-first-project`. On Ubuntu 24.04 and newer it prints two sudo lines once (an
   AppArmor profile, so VS Code keeps its sandbox); `NO_SANDBOX=1` without. On WSL it uses the
-  Windows VS Code.
+  Windows VS Code. The guide explains the two ways to use the kits (each stand-alone, or all in
+  one retro folder with its own VS Code: delete the folder and everything is gone) and the disk
+  space of a full install: about 15 GB for all nine kits plus VS Code.
 - **First workbench release `v0.1.0`** (test build) with the `.vsix` and `SHA256SUMS`.
 - **Get Started after a command-line install:** the workbench now also activates when VS Code
   starts, so its Get Started page opens on the first start even after `code --install-extension`.
