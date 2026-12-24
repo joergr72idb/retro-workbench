@@ -37,6 +37,20 @@ works on its own, without the workbench.
 - **`tools/get-kits.sh`** for a computer without the workbench (e.g. WSL): clones all kits at their
   newest tag, updates existing clones without local changes. ZIP downloads from GitHub have no tags
   and no updates: use the script or `git clone` instead.
+- **`retro-getting-started`** (new repository, private for now): the way in for newcomers - a
+  welcome page ("the crazy retro computing world"), the nine machines, the words you meet, and a
+  step-by-step guide. It holds `get-kits.sh` (`KITS="c64 cpc"` now takes the short machine names)
+  and **`get-workbench.sh`**: Microsoft's portable VS Code into `~/retro/vscode` (checksum checked,
+  own settings, telemetry off, no sudo, an existing VS Code untouched), the workbench from the
+  newest GitHub release via `gh`, a `start-workbench.sh`, and VS Code started on
+  `~/retro/my-first-project`. On Ubuntu 24.04 and newer it prints two sudo lines once (an
+  AppArmor profile, so VS Code keeps its sandbox); `NO_SANDBOX=1` without. On WSL it uses the
+  Windows VS Code.
+- **First workbench release `v0.1.0`** (test build) with the `.vsix` and `SHA256SUMS`.
+- **Get Started after a command-line install:** the workbench now also activates when VS Code
+  starts, so its Get Started page opens on the first start even after `code --install-extension`.
+  The kits are still only checked at once in a project or kit folder; elsewhere when the view is
+  opened or a command is used.
 - **ZX Spectrum `shot.txt`** now reads z88dk's 64-column console font too, so the hello sample's
   text screen is no longer `#####` (after `v1.1`, in the next tag).
 - The C64 kit's `hello.c` clears the screen first, so its shot no longer depends on VICE's boot
