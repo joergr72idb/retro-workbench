@@ -8,8 +8,8 @@ one or two kits the way a newcomer would, and write down every place where we ge
 - `retro-workbench-0.1.0.vsix` (the workbench repository is private: bring the file on a USB
   stick or copy it over the network). Check the copy:
   `shasum -a 256 retro-workbench-0.1.0.vsix` (macOS) or `sha256sum ...` (WSL) must print
-  `90eadc52f04144a19e6b2e155f2b390811fcd1aaa4ed3579ef0e0aeb8529f5b3`.
-- This sheet. The kits come from GitHub through **Get kits** (public, tagged `v1.0`).
+  `54154cb1c2650847865b61d4fb93121199f630169c16275f7bbeb3c40f619583`.
+- This sheet. The kits come from GitHub through **Get kits** (public, at their newest tag: `v1.1` for the QL and ZX Spectrum, `v1.0` for the others).
 - Time: a kit's setup builds its tools from source - 10 to 60 minutes per kit. Start the setups
   first, test the rest while they run.
 
@@ -74,9 +74,9 @@ Note for each step: OK / problem (exact message) / how long it took.
 
 | # | Step | Expected |
 |---|---|---|
-| 1 | **Get kits** (view's `...` menu or the empty view): tick C64 and CPC (Windows: also ZX Spectrum), choose "next to the folder" | cloned into `~/retro/`, the message names `v1.0` for each |
+| 1 | **Get kits** (view's `...` menu or the empty view): tick C64 and CPC (Windows: also ZX Spectrum), choose "next to the folder" | cloned into `~/retro/`, the message names the tag for each (`v1.0`; the ZX Spectrum `v1.1`), and no git warning |
 | 2 | **Set up now** | a terminal runs the setup scripts one after another; a missing package is printed as an install line - run it yourself, then Set up again |
-| 3 | After the setup: the Machines view | the kits **ready**, each with its vendor sign; under a machine a **versions** line (`kit: v1.0`, ...) |
+| 3 | After the setup: the Machines view | the kits **ready**, each with its vendor sign; under a machine a **versions** line (`kit: v1.0`, ZX Spectrum `v1.1`, ...) |
 | 4 | **New project** (in this folder), tick the ready kits | `core/main.c` opens, the machines appear under the project |
 | 5 | **Verify all** (button above the view) | the shots panel: one hello screen per machine |
 | 6 | **Keep all last shots as good**, then **Verify all** again | every card: "same picture; same text" |
