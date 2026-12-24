@@ -1,5 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><!-- the red, green and blue stripes of the CPC -->
-  <rect x="1" y="3" width="14" height="2.6" rx=".6" fill="#e2231a"/>
-  <rect x="1" y="6.7" width="14" height="2.6" rx=".6" fill="#2fa84f"/>
-  <rect x="1" y="10.4" width="14" height="2.6" rx=".6" fill="#2a5db0"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><!-- a plain computer in the maker's colour (no logo) -->
+  <rect x="1" y="2" width="14" height="9.5" rx="1.5" fill="#00838f"/>
+  <rect x="2.6" y="3.6" width="10.8" height="6.3" rx="0.6" fill="#fff" fill-opacity="0.85"/>
+  <rect x="6.5" y="11.5" width="3" height="2" fill="#00838f"/>
+  <rect x="4" y="13.3" width="8" height="1.5" rx="0.6" fill="#00838f"/>
 </svg>

@@ -2,19 +2,39 @@
 
 <p align="center"><img src="extension/media/banner.png" alt="Prompt &amp; Solder: vintage computing and networking - 8-bit and 16-bit, MCP servers, retro hardware. It was all already there - just recombined while sucking a lot of energy!"></p>
 
-Idea for a Visual Studio Code extension: one place to write software for retro computers, build it
-for many machines from one source, and add new machines by importing their development kits.
+> **Made with AI:** most of this project was built together with Claude, Anthropic's AI assistant:
+> much of the code, the documentation and the texts. The idea, the testing and the decisions about
+> what goes in are mine. If you'd rather not spend your time on AI-assisted work, that's completely
+> fine - thanks for stopping by!
 
-Status: **concept agreed, MVP being built** (first slice of the extension works on Linux). Read [CONCEPT.md](CONCEPT.md).
-The kit description format (`retrokit.json`, in every kit since 2026-12-17): [kits/](kits/README.md).
+A Visual Studio Code extension for writing software for retro computers: one project, built for
+up to nine machines, each one run in its emulator and screenshotted, all screens side by side.
+The development kits do the work (compilers, emulators, network emulation, headless screenshots,
+MCP servers); the workbench drives them. A new machine joins a project by importing its kit.
 
-The VS Code extension (MVP, first slice 2026-12-17): [extension/](extension/README.md).
+What it does today, and what not yet: [docs/FEATURES.md](docs/FEATURES.md).
 
-Setting it up: [INSTALL.md](INSTALL.md).
+## Getting it
 
-With an AI assistant: [docs/howto-claude-code.md](docs/howto-claude-code.md) - Claude Code in VS Code
-writes a network program (the weather in Celle over TCP) for one machine, the workbench builds and
-shoots it, Claude ports it to the other eight.
+- **The quick way:** `get-workbench.sh` from
+  [retro-getting-started](https://github.com/joergr72idb/retro-getting-started) gets an own,
+  portable VS Code, installs the workbench from the newest release and starts it. That repository
+  also has the guide for newcomers and `get-kits.sh`.
+- **By hand:** the `.vsix` from the [releases](https://github.com/joergr72idb/retro-workbench/releases),
+  `code --install-extension retro-workbench-*.vsix`. Details, and how to build it yourself:
+  [INSTALL.md](INSTALL.md).
+
+Linux is tested. macOS and Windows (WSL2) are being tested now; on macOS four of the nine kits have a
+setup so far.
+
+## More
+
+- [CONCEPT.md](CONCEPT.md) - how it was designed, and why.
+- The kit description format (`retrokit.json`, in every kit): [kits/](kits/README.md).
+- The extension itself: [extension/](extension/README.md).
+- With an AI assistant: [docs/howto-claude-code.md](docs/howto-claude-code.md) - Claude Code in VS
+  Code writes a network program (the weather in Celle over TCP) for one machine, the workbench
+  builds and shoots it, Claude ports it to the other eight.
 
 ## The kits
 
@@ -29,7 +49,7 @@ Nine development kits, one per machine, all with the same make targets (`make`, 
 | Amstrad/Schneider CPC | [development-kit-cpc-and-m4](https://github.com/joergr72idb/development-kit-cpc-and-m4) | SDCC, RASM | M4 board |
 | ZX Spectrum | [development-kit-zx-spectrum-and-spectranet](https://github.com/joergr72idb/development-kit-zx-spectrum-and-spectranet) | z88dk | Spectranet |
 | Atari ST | [development-kit-atari-st-and-sting](https://github.com/joergr72idb/development-kit-atari-st-and-sting) | GCC 13 (m68k) | STinG |
-| Sinclair QL | [development-kit-ql-and-fujinet](https://github.com/joergr72idb/development-kit-ql-and-fujinet) | C68 | FujiNet |
+| Sinclair QL | [development-kit-ql-and-fujinet](https://github.com/joergr72idb/development-kit-ql-and-fujinet) | C68, GNU as | planned |
 | IBM PC/AT | [development-kit-pc-and-fujinet](https://github.com/joergr72idb/development-kit-pc-and-fujinet) | Open Watcom | FujiNet |
 | Commodore Amiga | [development-kit-amiga-and-fujinet](https://github.com/joergr72idb/development-kit-amiga-and-fujinet) | vbcc, vasm | FujiNet (serial port) |
 

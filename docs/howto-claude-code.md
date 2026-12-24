@@ -6,10 +6,12 @@ the workbench builds and tests it, and Claude ports it to the other seven machin
 
 The example is **Retro Weather**: the temperature in Celle, fetched from the internet over a raw TCP
 connection. It is a small program, and it tests the whole network path of each machine. The
-finished project is in `../retro-weather` (private, local). This is what "Verify all target
-machines" shows for it:
+finished project is not published: the steps below build it again. This is what "Verify all target
+machines" showed for it:
 
 ![Retro Weather on nine machines](images/retro-weather-all.png)
+
+*The QL tile is a teaser: the QL's network part is not public yet.*
 
 ## 1. What you need
 
@@ -138,7 +140,7 @@ Good order for the other eight machines, from easy to hard:
 3. **PC (DOS)**: Open Watcom and fujinet-lib for MS-DOS.
 4. **ZX Spectrum**: z88dk and fujinet-network-zx-spectrum. The screen code is the work.
 5. **Atari ST, Sinclair QL**: no fujinet-lib. A small shim gives them the same `network_*` calls
-   (STinG on the ST, fujinet-ql's `n1_` driver on the QL). Quest of the Four has both. Tell Claude
+   (STinG on the ST, a QDOS network driver on the QL). Quest of the Four has both. Tell Claude
    where to find them.
 6. **Amiga** (the 9th kit, `development-kit-amiga-and-fujinet`): vbcc, and FujiNet on the serial
    port through the kit's `lib/fujinet`. It has the same `network_*` calls, so it is like the
@@ -178,7 +180,7 @@ knowing for your own projects:
   weather client runs in user mode and reads the timer through `Supexec`.
 - **Atari ST kit on Debian 13.** The SLIP bridge was written for libslirp 4.9. Debian 13 has 4.8.
   The kit now builds with both.
-- **QL.** fujinet-ql's test script could only start a program called `quest`. It now takes
+- **QL.** The QL's network test script could only start a program called `quest`. It now takes
   `PROG=`.
 - **HTTP/1.0 on purpose.** With 1.0 the server closes the connection after its answer, so "the
   connection closed" means "everything has arrived". This keeps the read loop simple on every

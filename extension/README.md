@@ -87,8 +87,8 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
   its compiler or assembler per language (`emulator`, `languages` in `retrokit.json`), and a line
   "Built on the work of others" naming the projects the kit uses (`credits`); opened, it shows
   who made each one, what it does there, and a link. The Machines view shows each machine with
-  its vendor's sign (`vendor`: Atari, Commodore, Apple, Amstrad, Sinclair, IBM - own small
-  drawings in `media/vendors/`); a spinner while busy, an error mark when the kit is not ready.
+  a small computer icon in its maker's colour (`vendor`: Atari, Commodore, Apple, Amstrad,
+  Sinclair, IBM - `media/vendors/`; plain icons, no logos); a spinner while busy, an error mark when the kit is not ready.
 - **Web links** (2026-12-22): the pages that belong to a running machine, so nobody has to know
   the port - the virtual FujiNet's web UI (Atari XL, C64, Amiga, Apple II, PC) and the kits' test
   web servers - plus folders such as the CPC's M4 SD card (the emulated M4 serves no web page).

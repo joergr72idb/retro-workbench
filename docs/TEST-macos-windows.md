@@ -5,10 +5,10 @@ one or two kits the way a newcomer would, and write down every place where we ge
 
 ## Bring along
 
-- `retro-workbench-0.1.0.vsix` (the workbench repository is private: bring the file on a USB
-  stick or copy it over the network). Check the copy:
+- `retro-workbench-0.1.0.vsix`: from the release `v0.1.0` on GitHub (`get-workbench.sh` from
+  retro-getting-started fetches and checks it), or on a USB stick. Check a copy:
   `shasum -a 256 retro-workbench-0.1.0.vsix` (macOS) or `sha256sum ...` (WSL) must print
-  `ed80b1feb45107b89a4d38161a1c04a379ef420ff0b122be6afb917d8362531f`.
+  `93276fb4604b05790e65f288417e838765d28cf69075bbaf5a5ce06447c456b5`.
 - This sheet. The kits come from GitHub through **Get kits** (public, at their newest tag: `v1.1` for the QL and ZX Spectrum, `v1.0` for the others).
 - Time: a kit's setup builds its tools from source - 10 to 60 minutes per kit. Start the setups
   first, test the rest while they run.
@@ -76,7 +76,7 @@ Note for each step: OK / problem (exact message) / how long it took.
 |---|---|---|
 | 1 | **Get kits** (view's `...` menu or the empty view): tick C64 and CPC (Windows: also ZX Spectrum), choose "next to the folder" | cloned into `~/retro/`, the message names the tag for each (`v1.0`; the ZX Spectrum `v1.1`), and no git warning |
 | 2 | **Set up now** | a terminal runs the setup scripts one after another; a missing package is printed as an install line - run it yourself, then Set up again |
-| 3 | After the setup: the Machines view | the kits **ready**, each with its vendor sign; under a machine a **versions** line (`kit: v1.0`, ZX Spectrum `v1.1`, ...) |
+| 3 | After the setup: the Machines view | the kits **ready**, each with a computer icon in its maker's colour; under a machine a **versions** line (`kit: v1.0`, ZX Spectrum `v1.1`, ...) |
 | 4 | **New project** (in this folder), tick the ready kits | `core/main.c` opens, the machines appear under the project |
 | 5 | **Verify all** (button above the view) | the shots panel: one hello screen per machine |
 | 6 | **Keep all last shots as good**, then **Verify all** again | every card: "same picture; same text" |

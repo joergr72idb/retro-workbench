@@ -32,7 +32,13 @@ Some kits need files you bring yourself (e.g. ROMs) - each kit's README says whi
 
 ## 3. Install the extension
 
-Pack it as a `.vsix` (VS Code's installer format; Python only, no Node or npm) and install that:
+**The quick way:** `get-workbench.sh` from
+[retro-getting-started](https://github.com/joergr72idb/retro-getting-started) gets an own,
+portable VS Code, installs the workbench from the newest release and starts it. Or take the
+`.vsix` from the [releases](https://github.com/joergr72idb/retro-workbench/releases) yourself and
+`code --install-extension retro-workbench-0.1.0.vsix`.
+
+**From the source:** pack it as a `.vsix` (VS Code's installer format; Python only, no Node or npm) and install that:
 
 ```sh
 python3 -I retro-workbench/extension/tools/package.py      # -> retro-workbench/dist/retro-workbench-0.1.0.vsix

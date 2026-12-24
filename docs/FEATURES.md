@@ -15,8 +15,8 @@ works on its own, without the workbench.
 - **Shot vs last good**: a kept screen per machine, every later shot compared with it.
 - Screenshots of the main dialogs, and the new Prompt & Solder badge and banner; the shots panel
   picture shows the web links (the C64's FujiNet running, the Atari's not).
-- Under every shot: emulator, compilers and the projects each kit is built on; vendor signs in the
-  view.
+- Under every shot: emulator, compilers and the projects each kit is built on; a computer icon in
+  the maker's colour in the view.
 - **Web links**: the virtual FujiNet's web UI of a running machine, one click away in the default
   browser (no port to remember); the CPC gets its M4 SD card folder. Six kits declare them.
 - **Pinned kits**: the last moving parts (cc65 in three kits, the ST's GCC and binutils) are
@@ -37,7 +37,7 @@ works on its own, without the workbench.
 - **`tools/get-kits.sh`** for a computer without the workbench (e.g. WSL): clones all kits at their
   newest tag, updates existing clones without local changes. ZIP downloads from GitHub have no tags
   and no updates: use the script or `git clone` instead.
-- **`retro-getting-started`** (new repository, private for now): the way in for newcomers - a
+- **`retro-getting-started`** (new repository): the way in for newcomers - a
   welcome page ("the crazy retro computing world"), the nine machines, the words you meet, and a
   step-by-step guide. It holds `get-kits.sh` (`KITS="c64 cpc"` now takes the short machine names)
   and **`get-workbench.sh`**: Microsoft's portable VS Code into `~/retro/vscode` (checksum checked,
@@ -105,8 +105,9 @@ A new machine joins with a new kit: the extension itself does not change.
   kits are checked again.
 - **Ready or not:** every kit's `make check` runs at start; the Machines view shows ready, or not
   ready with a Set up button.
-- **Vendor signs:** each machine in the view with its maker's sign (Atari, Commodore, Apple,
-  Amstrad, Sinclair, IBM), small drawings of our own.
+- **Maker colours:** each machine in the view with a small computer icon in its maker's colour
+  (Atari, Commodore, Apple, Amstrad, Sinclair, IBM). Plain icons since 2026-12-24: the makers'
+  logos are trademarks, so the public workbench shows none.
 - **Pinned:** every kit builds fixed versions - tags or commits in its setup script, checksums
   for downloads without a version in the name. A setup next month builds what was tested today.
   Tools from apt or Homebrew (SDCC for the CPC, Hatari for the ST) cannot be pinned: `make check`
@@ -253,7 +254,7 @@ A new machine joins with a new kit: the extension itself does not change.
 - The full machine layer (`platform/`): only a start subset (`rp_init`, `rp_print`, `rp_key`, ...)
   is in the kits.
 - The inspector is slim on purpose: no source view, no watch list, no disassembly.
-- No marketplace release; private repository.
+- No marketplace release: the `.vsix` comes from the GitHub releases (or `get-workbench.sh`).
 - A full fresh setup of a kit with the pinned versions was not run (hours per kit); the pins
   were checked against the tools built here instead.
 - A container with all kits (idea, for when the workbench goes public): no image to download -

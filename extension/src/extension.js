@@ -95,7 +95,7 @@ function kitOf(machine) { return state.found.kits.find((k) => k.desc.machine ===
 function targetOf(machine) { return state.targets.find((t) => t.machine === machine) || null; }
 
 let extensionDir = null;
-/** The vendor sign of a kit (retrokit.json "vendor": Atari, Commodore, ...): media/vendors/<vendor>.svg, or null. */
+/** The icon of a kit, a plain computer in its maker's colour (retrokit.json "vendor": Atari, Commodore, ...): media/vendors/<vendor>.svg, or null. */
 function vendorIcon(desc) {
   const v = desc && typeof desc.vendor === 'string' ? desc.vendor.toLowerCase().replace(/[^a-z0-9]/g, '') : '';
   if (!v || !extensionDir) return null;
