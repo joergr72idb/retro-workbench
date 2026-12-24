@@ -81,7 +81,8 @@ A new machine joins with a new kit: the extension itself does not change.
   GitHub next to the project (or into a chosen folder, which it adds to the setting) and finds them.
   Also from the empty view, and from a target machine without a kit.
   Each kit comes at its newest version tag (`v1.0`: a tested set); a kit without tags at its
-  newest state.
+  newest state. A good clone prints nothing: no more "is not a commit" warning and detached HEAD
+  explanation from git (fixed 2026-12-24).
 - **Set up:** a kit's own setup script (it builds the kit's tools into its `opt/`, once), in a
   terminal you can watch; several kits one after another. The scripts never use sudo: a missing
   system package is printed as an apt line for your own terminal. When the terminal closes, the
