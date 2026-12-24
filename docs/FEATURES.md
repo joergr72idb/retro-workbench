@@ -48,7 +48,14 @@ works on its own, without the workbench.
   Windows VS Code. The guide explains the two ways to use the kits (each stand-alone, or all in
   one retro folder with its own VS Code: delete the folder and everything is gone) and the disk
   space of a full install: about 15 GB for all nine kits plus VS Code.
-- **First workbench release `v0.1.0`** (test build) with the `.vsix` and `SHA256SUMS`.
+- **First workbench release `v0.1.0`** with the `.vsix` and `SHA256SUMS` (made again on
+  2026-12-24 with the plain icons: sha256 `93276fb4...`, the test sheet has it).
+- **Ready to go public** (planned for Saturday, 2026-12-26, together with retro-getting-started):
+  "Made with AI" note and a current README, GPL-3 at the top level (retro-getting-started: MIT
+  like the kits), no names of private projects in the docs, and `get-workbench.sh` downloads the
+  release with plain `curl` once the repository is public (`gh` only until then).
+- **Plain machine icons:** the makers' logos in the Machines view (trademarks) are replaced by a
+  small computer in the maker's colour; the docs pictures are retaken.
 - **Get Started after a command-line install:** the workbench now also activates when VS Code
   starts, so its Get Started page opens on the first start even after `code --install-extension`.
   The kits are still only checked at once in a project or kit folder; elsewhere when the view is
