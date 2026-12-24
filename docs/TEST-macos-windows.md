@@ -8,7 +8,7 @@ one or two kits the way a newcomer would, and write down every place where we ge
 - `retro-workbench-0.1.0.vsix` (the workbench repository is private: bring the file on a USB
   stick or copy it over the network). Check the copy:
   `shasum -a 256 retro-workbench-0.1.0.vsix` (macOS) or `sha256sum ...` (WSL) must print
-  `54154cb1c2650847865b61d4fb93121199f630169c16275f7bbeb3c40f619583`.
+  `ed80b1feb45107b89a4d38161a1c04a379ef420ff0b122be6afb917d8362531f`.
 - This sheet. The kits come from GitHub through **Get kits** (public, at their newest tag: `v1.1` for the QL and ZX Spectrum, `v1.0` for the others).
 - Time: a kit's setup builds its tools from source - 10 to 60 minutes per kit. Start the setups
   first, test the rest while they run.

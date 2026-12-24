@@ -1224,7 +1224,7 @@ async function untrusted() {
 function guard(fn) {
   return async (...a) => {
     if (!vscode.workspace.isTrusted) return untrusted();
-    try { return await fn(...a); } catch (e) {
+    try { await ensureStarted(); return await fn(...a); } catch (e) {
       out.appendLine(`error: ${e.stack || e.message}`);
       vscode.window.showErrorMessage(`Retro Workbench: ${e.message}`);
       return undefined;
@@ -1240,6 +1240,10 @@ function onMachine(fn, prompt) {
     return fn(machine);
   });
 }
+
+// the first search for kits: at activation in a project or kit folder, otherwise on demand (activate)
+let started = null;
+let ensureStarted = () => Promise.resolve();
 
 function activate(context) {
   extensionDir = context.extensionPath;
@@ -1376,9 +1380,21 @@ function activate(context) {
     vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration('retroWorkbench')) refresh(); }));
 
   const start = () => refresh().then(() => { try { loadSavedShots(); updatePanel(); } catch (e) { out.appendLine(`saved shots: ${e.message}`); } watchWeb(); });
+  ensureStarted = () => (started = started || start());
   // in Restricted Mode refresh() finds nothing; trusting the folder starts the workbench, no reload
-  context.subscriptions.push(vscode.workspace.onDidGrantWorkspaceTrust(() => start()));
-  const ready = start();
+  context.subscriptions.push(vscode.workspace.onDidGrantWorkspaceTrust(() => { started = start(); }));
+  // Also activated at every VS Code start (onStartupFinished, for the Get Started page above after
+  // an install from the command line): the kits are looked for (make check in each) at once only
+  // in a project or kit folder, otherwise when the view is shown or a command is used - a folder
+  // that just happens to have kits next to it stays quiet.
+  const folders = (vscode.workspace.workspaceFolders || []).map((f) => f.uri.fsPath);
+  const eager = folders.some((f) => fs.existsSync(path.join(f, project.FILE)) || fs.existsSync(path.join(f, 'retrokit.json')));
+  let ready = Promise.resolve();
+  if (eager || treeView.visible) ready = ensureStarted();
+  else {
+    const once = treeView.onDidChangeVisibility((e) => { if (e.visible) { once.dispose(); ensureStarted(); } });
+    context.subscriptions.push(once);
+  }
   // for the integration test and for other extensions
   return { ready, refresh, state, webLinks, pollWeb, openWeb, newProject, addMachine, portCheck, keepGood, goodDir, getKits, setupKits, diagnostics: () => diagnostics, checkMemory, openInspector, inspectors, compareShots: compareCommand, makeDisk, diskRun, build, shot, shotAll, verify, generateMcp, syncAgents, mcpConnect, kitOf, targetOf, shotStore };
 }

@@ -18,7 +18,7 @@
       "description": "Retro Workbench runs the kits' make commands (check, build, run, shot) in the project and kit folders. In Restricted Mode it shows only the Get Started page and why it is switched off: trust the folder to use it."
     }
   },
-  "activationEvents": ["workspaceContains:retroworkbench.json", "workspaceContains:retrokit.json"],
+  "activationEvents": ["onStartupFinished", "workspaceContains:retroworkbench.json", "workspaceContains:retrokit.json"],
   "contributes": {
     "viewsContainers": {
       "activitybar": [
