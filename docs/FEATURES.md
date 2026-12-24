@@ -30,6 +30,15 @@ works on its own, without the workbench.
   vasm from was emptied (vasm's author no longer offers the source for public download), so a fresh
   setup at `v1.0` failed. `v1.1` makes ROM images with GNU as from apt (`binutils-m68k-linux-gnu`,
   tested 2.46): same ROM, byte for byte; a fresh setup took 47 s. Get kits takes `v1.1` by itself.
+- **ZX Spectrum kit `v1.1`** (2026-12-24): on the WSL computer the Spectranet libraries did not
+  build, because their Makefile calls z88dk's assembler by its old name `z80asm` (missing there; on
+  Debian `/usr/bin/z80asm` is even a different assembler). The setup now passes `z88dk-z80asm`; a
+  fresh setup took 21 min, same libraries, same shot.
+- **`tools/get-kits.sh`** for a computer without the workbench (e.g. WSL): clones all kits at their
+  newest tag, updates existing clones without local changes. ZIP downloads from GitHub have no tags
+  and no updates: use the script or `git clone` instead.
+- **ZX Spectrum `shot.txt`** now reads z88dk's 64-column console font too, so the hello sample's
+  text screen is no longer `#####` (after `v1.1`, in the next tag).
 - The C64 kit's `hello.c` clears the screen first, so its shot no longer depends on VICE's boot
   lines (Quest and RGB have the updated kit).
 
