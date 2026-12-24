@@ -69,7 +69,10 @@ async function clone({ entries, run, log, signal }) {
     fs.mkdirSync(path.dirname(e.target), { recursive: true });
     const ls = await run(`git ls-remote --tags --refs ${shq(e.url)}`, path.dirname(e.target), { env, signal });
     const tag = ls.code === 0 ? newestTag(ls.output) : null;
-    const cmd = `git clone --quiet${tag ? ` --branch ${shq(tag)}` : ''} ${shq(e.url)} ${shq(e.target)}`;
+    // clone, then check out the tag: `clone --branch` on an annotated tag warns "... is not a
+    // commit" and explains detached HEAD at length - noise for a normal, good clone
+    const cmd = `git clone --quiet ${shq(e.url)} ${shq(e.target)}` +
+      (tag ? ` && git -C ${shq(e.target)} -c advice.detachedHead=false checkout --quiet ${shq(tag)}` : '');
     if (log) log(`$ ${cmd}`);
     const r = await run(cmd, path.dirname(e.target), { env, signal });
     const ok = r.code === 0 && fs.existsSync(path.join(e.target, 'retrokit.json'));

@@ -68,6 +68,7 @@ test('clone: the newest version tag (a tested set), without tags the default bra
   const [tagged] = await g.clone({ run, entries: [{ machine: 'm', url: repo, target: path.join(dir, 'a') }] });
   assert.strictEqual(tagged.ok, true, tagged.output);
   assert.strictEqual(tagged.tag, 'v1.10');
+  assert.strictEqual(tagged.output.trim(), '', 'a good clone at a tag prints nothing');
   assert.match(fs.readFileSync(path.join(dir, 'a', 'retrokit.json'), 'utf8'), /two/);
   git(repo, 'tag', '-d', 'v1.9'); git(repo, 'tag', '-d', 'v1.10');
   const [plain] = await g.clone({ run, entries: [{ machine: 'm', url: repo, target: path.join(dir, 'b') }] });
