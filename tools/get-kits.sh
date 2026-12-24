@@ -4,10 +4,12 @@
 # moved to their newest tag (unless they have local changes).
 #
 #   sh get-kits.sh [FOLDER]              all nine kits into FOLDER (default: ~/retro)
-#   KITS="c64 cpc" sh get-kits.sh        only these kits (short names below)
+#   KITS="c64 cpc" sh get-kits.sh        only these kits: atari-xl c64 apple2 cpc atari-st pc ql
+#                                        zx-spectrum amiga
 #   PROJECTS=1 sh get-kits.sh            also the projects Quest of the Four and Retro Game Battle
 #
 # Afterwards, in each kit: tools/setup-linux.sh (it prints the apt packages it needs), make check.
+# On macOS the Atari XL, C64, Apple II and CPC kits have tools/setup-macos.sh instead.
 set -e
 
 DIR="${1:-$HOME/retro}"
@@ -55,9 +57,22 @@ get() {  # get <repo name>
     fi
 }
 
+# a machine name (as in the repository names) -> the kit's repository
+kit_repo() {
+    case "$1" in
+    development-kit-*) echo "$1" ;;
+    *-and-*)           echo "development-kit-$1" ;;
+    *) for r in $ALL; do
+           case "$r" in "$1"-and-*) echo "development-kit-$r"; return ;; esac
+       done
+       echo "unknown kit: $1 (atari-xl c64 apple2 cpc atari-st pc ql zx-spectrum amiga)" >&2
+       return 1 ;;
+    esac
+}
+
 for k in ${KITS:-$ALL}; do
-    case "$k" in development-kit-*) ;; *) k="development-kit-$k" ;; esac
-    get "$k"
+    r=$(kit_repo "$k") || exit 1
+    get "$r"
 done
 if [ -n "${PROJECTS:-}" ]; then
     get quest-of-the-four
