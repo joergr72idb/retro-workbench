@@ -68,6 +68,37 @@ kits, `make` and the emulators. The window on Windows only shows it.
 **Expected on Windows:** emulator windows (Run) appear as normal Windows windows (WSLg, Windows 11);
 the FujiNet web UI link should open in the Windows browser - note whether it does.
 
+## The quick way: `get-workbench.sh` (about 10 minutes, no kits needed)
+
+The script from retro-getting-started is what newcomers will use: it fetches VS Code (macOS: a
+portable copy of its own) and the workbench release, and starts it. Only its Linux part is
+tested. Run it in a **test folder** first, so the steps above stay a separate test.
+
+**Get the script** (while the repositories are private, through the GitHub CLI):
+
+```sh
+brew install gh                         # macOS; in Ubuntu (WSL): sudo apt install gh
+gh auth login
+gh repo clone joergr72idb/retro-getting-started
+sh retro-getting-started/get-workbench.sh ~/retro-test
+```
+
+(Once the repositories are public: `curl -O https://raw.githubusercontent.com/joergr72idb/retro-getting-started/main/get-workbench.sh`, no `gh` needed.)
+
+| # | Step | Expected |
+|---|---|---|
+| Q1 | macOS: the run above | "VS Code 1.x: downloading ...", "Workbench: ... checksum OK", "Ready", then a VS Code window with the workbench's **Get Started** page (VS Code may first show its own sign-in dialog: "Continue without Signing In") |
+| Q2 | macOS: `ls ~/retro-test/vscode/code-portable-data/extensions` | lists `joergr72idb.retro-workbench-0.1.0`: portable mode works |
+| Q3 | macOS: your normal VS Code (if you have one), Extensions view | **no** Retro Workbench there: the copy is separate |
+| Q4 | the same command again | "VS Code 1.x: already there", no second download |
+| Q5 | macOS: `~/retro-test/start-workbench.sh` | the copy starts again on `~/retro-test/my-first-project` |
+| Q6 | Windows: in Ubuntu, after VS Code and its WSL extension are installed on Windows | "VS Code: the Windows one, through WSL", the workbench installed, a **WSL: Ubuntu** window on `~/retro-test/my-first-project` |
+| Q7 | Windows: the same, but before VS Code is installed (or in a fresh Ubuntu) | a clear message with the `winget install` line, nothing else happens |
+| Q8 | `rm -rf ~/retro-test` | everything from the script is gone (macOS: the VS Code copy too) |
+
+If a step fails, note the script's last lines on screen. Things to watch on macOS: whether the app
+unpacks and starts at all (Gatekeeper messages), and whether it uses its own settings or yours.
+
 ## Both systems
 
 Note for each step: OK / problem (exact message) / how long it took.
