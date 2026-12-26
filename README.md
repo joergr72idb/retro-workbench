@@ -24,8 +24,10 @@ What it does today, and what not yet: [docs/FEATURES.md](docs/FEATURES.md).
   `code --install-extension retro-workbench-*.vsix`. Details, and how to build it yourself:
   [INSTALL.md](INSTALL.md).
 
-Tested on Linux and macOS (Apple Silicon): the workbench and all nine kits. Windows (WSL2) is being
-tested now.
+Tested on Linux and macOS (Apple Silicon): the workbench and all nine kits. Windows (WSL2) is partly
+tested (2026-12-26): `get-workbench.sh` installs the workbench into the Windows VS Code, which opens
+it on the Ubuntu side (**WSL: Ubuntu**); Get kits clones the kits at their newest tags, and the
+setups run there (the CPC so far). Building, Verify and Run on WSL are next.
 
 ## More
 
