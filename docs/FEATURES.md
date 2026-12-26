@@ -50,10 +50,11 @@ works on its own, without the workbench.
   space of a full install: about 15 GB for all nine kits plus VS Code.
 - **First workbench release `v0.1.0`** with the `.vsix` and `SHA256SUMS` (made again on
   2026-12-26 with the macOS fix for New project: sha256 `30db7147...`, the test sheet has it).
-- **Ready to go public** (planned for Saturday, 2026-12-26, together with retro-getting-started):
-  "Made with AI" note and a current README, GPL-3 at the top level (retro-getting-started: MIT
-  like the kits), no names of private projects in the docs, and `get-workbench.sh` downloads the
-  release with plain `curl` once the repository is public (`gh` only until then).
+- **Public since 2026-12-26**, together with retro-getting-started (and linked from the profile
+  page under "Start here"); `get-workbench.sh` and `get-kits.sh` tested with plain `curl` from
+  the public repositories, no `gh` needed. Prepared for it: a "Made with AI" note and a current
+  README, GPL-3 at the top level (retro-getting-started: MIT like the kits), no names of private
+  projects in the docs.
 - **Plain machine icons:** the makers' logos in the Machines view (trademarks) are replaced by a
   small computer in the maker's colour; the docs pictures are retaken.
 - **Get Started after a command-line install:** the workbench now also activates when VS Code
