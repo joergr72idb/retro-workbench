@@ -90,7 +90,10 @@ async function makeMachines({ root, progName, kits: list, run, log = () => {} })
       results.push({ machine, ok: false, text: `${t.program} in ${t.creates} failed: ${line || `exit ${p.code}`}` });
       continue;
     }
-    const program = path.relative(root, path.resolve(dir, line)).split(path.sep).join('/');
+    // real paths on both sides: make prints $(CURDIR), the real path - on macOS /var and /tmp are
+    // links to /private/..., so ROOT as given would make '../../private/...' of it
+    const program = path.relative(fs.realpathSync(root), path.resolve(fs.realpathSync(dir), line))
+      .split(path.sep).join('/');
     machines[machine] = { dir: t.creates, build, program };
     results.push({ machine, ok: true, text: build === 'make' ? program : `${program} (the kit is not next to the project: ${build})` });
   }
