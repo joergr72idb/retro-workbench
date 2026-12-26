@@ -75,8 +75,14 @@ works on its own, without the workbench.
   the guide now warns against ZIP downloads (no version, no updates, a second copy from
   `get-kits.sh`) and against running a setup with `sudo` (files owned by root), with the fix for
   each.
+- **Root check:** the setup scripts of all nine kits, `get-kits.sh` and `get-workbench.sh` stop
+  at once when they run as root or with `sudo` (seen in the WSL test: a shell as root), with a
+  message saying why; `RETRO_ALLOW_ROOT=1` for a container that only has root. The guide tells
+  WSL users to check their prompt (`$`, not `#`). New tags for it in every kit (tools unchanged,
+  `make check` ready): Atari XL, C64, Apple II and CPC `v1.1`, Amiga, ST and PC `v1.2`, QL and
+  ZX Spectrum `v1.3`.
 - **ZX Spectrum `shot.txt`** now reads z88dk's 64-column console font too, so the hello sample's
-  text screen is no longer `#####` (after `v1.1`, in the next tag).
+  text screen is no longer `#####` (since `v1.2`).
 - The C64 kit's `hello.c` clears the screen first, so its shot no longer depends on VICE's boot
   lines (Quest and RGB have the updated kit).
 
