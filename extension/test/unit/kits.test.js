@@ -68,6 +68,22 @@ test('findKits: first kit per machine wins, broken and shadowed ones are kept ap
   assert.deepStrictEqual(r.broken.map((k) => path.basename(k.dir)).sort(), ['kit-bad', 'kit-old']);
 });
 
+test('findKits: kits linked into a devkits/ folder are found; broken links and links to files are not', () => {
+  const kitsHome = tmpdir(), project = tmpdir();
+  writeKit(kitsHome, 'kit-x', good());
+  writeKit(kitsHome, 'kit-z', { ...good(), machine: 'z' });
+  const devkits = path.join(project, 'devkits');
+  fs.mkdirSync(devkits);
+  fs.symlinkSync(path.join(kitsHome, 'kit-x'), path.join(devkits, 'kit-x'));
+  fs.symlinkSync(path.relative(devkits, path.join(kitsHome, 'kit-z')), path.join(devkits, 'kit-z'));   // relative, as ln -s ../../ makes
+  fs.symlinkSync(path.join(kitsHome, 'gone'), path.join(devkits, 'broken'));
+  fs.symlinkSync(path.join(kitsHome, 'kit-x', 'retrokit.json'), path.join(devkits, 'a-file'));
+  const r = kits.findKits([devkits]);
+  assert.deepStrictEqual(r.kits.map((k) => k.desc.machine), ['x', 'z']);
+  assert.deepStrictEqual(r.kits.map((k) => k.dir), [fs.realpathSync(path.join(kitsHome, 'kit-x')), fs.realpathSync(path.join(kitsHome, 'kit-z'))]);
+  assert.deepStrictEqual([r.shadowed.length, r.broken.length], [0, 0]);
+});
+
 // the eight real kits, when this repository sits next to them
 const family = path.resolve(__dirname, '../../../..');
 const real = fs.readdirSync(family).filter((n) => n.startsWith('development-kit-'));

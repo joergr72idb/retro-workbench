@@ -125,7 +125,8 @@ A new machine joins with a new kit: the extension itself does not change.
 ## Kits
 
 - **Found on their own:** next to the project folder, in its `devkits/` folder, or in the folders
-  of the setting `retroWorkbench.kitFolders`. The first kit for a machine wins; unused copies and
+  of the setting `retroWorkbench.kitFolders`. Links to kit folders count too (`ln -s` into
+  `devkits/`; since 2026-12-26, not yet in release `v0.1.0`). The first kit for a machine wins; unused copies and
   broken `retrokit.json` files are listed under Problems.
 - **Get kits:** pick the kits you want from the nine public ones; the workbench clones them from
   GitHub next to the project (or into a chosen folder, which it adds to the setting) and finds them.

@@ -58,10 +58,18 @@ function readKit(dir) {
   return { dir, desc, problems: validate(desc) };
 }
 
+/** A folder, or a link to one (a kit linked into devkits/); a broken link or a link to a file is not. */
+function isDirEntry(base, e) {
+  if (e.isDirectory()) return true;
+  if (!e.isSymbolicLink()) return false;
+  try { return fs.statSync(path.join(base, e.name)).isDirectory(); } catch { return false; }
+}
+
 /**
- * Looks for kits in each search folder: the folder itself and its direct subfolders.
- * The first kit found for a machine wins; later ones for the same machine are returned as
- * `shadowed`, so the user can see why a copy is not used.
+ * Looks for kits in each search folder: the folder itself and its direct subfolders (links to
+ * folders count, so kits can be linked into a project's devkits/). The first kit found for a
+ * machine wins; later ones for the same machine are returned as `shadowed`, so the user can see
+ * why a copy is not used.
  */
 function findKits(searchDirs) {
   const kits = [], shadowed = [], broken = [];
@@ -70,7 +78,7 @@ function findKits(searchDirs) {
     let candidates = [base];
     try {
       candidates = candidates.concat(fs.readdirSync(base, { withFileTypes: true })
-        .filter((e) => e.isDirectory() && !e.name.startsWith('.'))
+        .filter((e) => isDirEntry(base, e) && !e.name.startsWith('.'))
         .map((e) => path.join(base, e.name))
         .sort());
     } catch { continue; }
