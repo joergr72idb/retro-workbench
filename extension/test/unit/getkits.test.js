@@ -50,6 +50,7 @@ test('newestTag: version tags only, numbers compared as numbers', () => {
   assert.strictEqual(g.newestTag(ls('v1.0', 'v1.10', 'v1.9', 'v1.2')), 'v1.10');
   assert.strictEqual(g.newestTag(ls('v1.0', 'v2', 'latest', 'nightly-v3.0', 'v1.5.1')), 'v2');
   assert.strictEqual(g.newestTag(ls('v1.0', 'v1.0.1')), 'v1.0.1');
+  assert.strictEqual(g.newestTag(ls('v1.0', 'v3.0-beta', 'v2-rc1')), 'v1.0');   // the whole name is a version
   assert.strictEqual(g.newestTag(ls('latest', 'release-1')), null);
   assert.strictEqual(g.newestTag(''), null);
 });
