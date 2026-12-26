@@ -3,7 +3,7 @@
 # own VS Code is used or changed). Needs the kits next to this repository and a desktop session.
 #   tools/itest.sh [WORK_DIR]
 #   RWB_PROJECT=../../my-game tools/itest.sh [WORK_DIR]   a real project: build and shot all its targets
-#   RWB_VSIX=../dist/retro-workbench-0.1.0.vsix tools/itest.sh   the same tests on the installed package
+#   RWB_VSIX=../dist/retro-workbench-0.1.1.vsix tools/itest.sh   the same tests on the installed package
 set -e
 case "$1" in
     -h|--help) sed -n '2,5p' "$0"; exit 0 ;;

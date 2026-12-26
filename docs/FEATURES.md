@@ -50,6 +50,9 @@ works on its own, without the workbench.
   space of a full install: about 15 GB for all nine kits plus VS Code.
 - **First workbench release `v0.1.0`** with the `.vsix` and `SHA256SUMS` (made again on
   2026-12-26 with the macOS fix for New project: sha256 `30db7147...`, the test sheet has it).
+- **Release `v0.1.1`** (2026-12-26): kits linked into a project's `devkits/` (`ln -s`) are found
+  too; before, only real folders counted, though `make` found the links. 115 unit tests, the
+  integration test on the installed package 25/25. sha256 `2618566e...`.
 - **Public since 2026-12-26**, together with retro-getting-started (and linked from the profile
   page under "Start here"); `get-workbench.sh` and `get-kits.sh` tested with plain `curl` from
   the public repositories, no `gh` needed. Prepared for it: a "Made with AI" note and a current
@@ -126,7 +129,7 @@ A new machine joins with a new kit: the extension itself does not change.
 
 - **Found on their own:** next to the project folder, in its `devkits/` folder, or in the folders
   of the setting `retroWorkbench.kitFolders`. Links to kit folders count too (`ln -s` into
-  `devkits/`; since 2026-12-26, not yet in release `v0.1.0`). The first kit for a machine wins; unused copies and
+  `devkits/`; since release `v0.1.1`). The first kit for a machine wins; unused copies and
   broken `retrokit.json` files are listed under Problems.
 - **Get kits:** pick the kits you want from the nine public ones; the workbench clones them from
   GitHub next to the project (or into a chosen folder, which it adds to the setting) and finds them.
