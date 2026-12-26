@@ -55,6 +55,22 @@ Nine development kits, one per machine, all with the same make targets (`make`, 
 | IBM PC/AT | [development-kit-pc-and-fujinet](https://github.com/joergr72idb/development-kit-pc-and-fujinet) | Open Watcom | FujiNet |
 | Commodore Amiga | [development-kit-amiga-and-fujinet](https://github.com/joergr72idb/development-kit-amiga-and-fujinet) | vbcc (Linux), GCC 6.5 from amiga-gcc (macOS) | FujiNet (serial port) |
 
+## Thanks
+
+The workbench is a thin layer; the work it shows is other people's:
+
+- [Visual Studio Code](https://code.visualstudio.com/) and its open source base
+  [Code - OSS](https://github.com/microsoft/vscode) (Microsoft and contributors): the editor, its extension
+  API, and the Electron runtime the tests run on.
+- The [Model Context Protocol](https://modelcontextprotocol.io/) and its community: how the kits' emulators
+  talk to AI agents and to the workbench's inspector.
+- [FujiNet](https://fujinet.online/) - Thomas Cherryhomes and the whole FujiNet community - and the other
+  network cards the kits use: Duke's [M4 board](https://github.com/M4Duke/M4examples), Dylan Smith's
+  [Spectranet](https://github.com/spectrumero/spectranet) and [STinG](https://github.com/th-otto/STinG) by
+  Peter Rottengatter and Ronald Andersson.
+- Every compiler, emulator and tool inside the nine kits: each kit's README has a "Built on the work of
+  others" section, and the workbench shows the same list (`credits` in `retrokit.json`) on every machine's card.
+
 ## Example
 
 ![Quest of the Four in VS Code: eight machines built, shot and in the game](examples/vscode-quest-of-the-four.png)
