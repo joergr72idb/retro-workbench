@@ -24,8 +24,8 @@ What it does today, and what not yet: [docs/FEATURES.md](docs/FEATURES.md).
   `code --install-extension retro-workbench-*.vsix`. Details, and how to build it yourself:
   [INSTALL.md](INSTALL.md).
 
-Linux is tested. macOS and Windows (WSL2) are being tested now; on macOS four of the nine kits have a
-setup so far.
+Tested on Linux and macOS (Apple Silicon): the workbench and all nine kits. Windows (WSL2) is being
+tested now.
 
 ## More
 
@@ -51,7 +51,7 @@ Nine development kits, one per machine, all with the same make targets (`make`, 
 | Atari ST | [development-kit-atari-st-and-sting](https://github.com/joergr72idb/development-kit-atari-st-and-sting) | GCC 13 (m68k) | STinG |
 | Sinclair QL | [development-kit-ql-and-fujinet](https://github.com/joergr72idb/development-kit-ql-and-fujinet) | C68, GNU as | planned |
 | IBM PC/AT | [development-kit-pc-and-fujinet](https://github.com/joergr72idb/development-kit-pc-and-fujinet) | Open Watcom | FujiNet |
-| Commodore Amiga | [development-kit-amiga-and-fujinet](https://github.com/joergr72idb/development-kit-amiga-and-fujinet) | vbcc, vasm | FujiNet (serial port) |
+| Commodore Amiga | [development-kit-amiga-and-fujinet](https://github.com/joergr72idb/development-kit-amiga-and-fujinet) | vbcc (Linux), GCC 6.5 from amiga-gcc (macOS) | FujiNet (serial port) |
 
 ## Example
 

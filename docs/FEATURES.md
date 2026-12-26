@@ -1,4 +1,4 @@
-# Retro Workbench: features (2026-12-22)
+# Retro Workbench: features (2026-12-26)
 
 What the VS Code extension does today, and what it does not do yet. Details in
 [extension/README.md](../extension/README.md); the ideas behind it in [CONCEPT.md](../CONCEPT.md).
@@ -49,7 +49,7 @@ works on its own, without the workbench.
   one retro folder with its own VS Code: delete the folder and everything is gone) and the disk
   space of a full install: about 15 GB for all nine kits plus VS Code.
 - **First workbench release `v0.1.0`** with the `.vsix` and `SHA256SUMS` (made again on
-  2026-12-24 with the plain icons: sha256 `93276fb4...`, the test sheet has it).
+  2026-12-26 with the macOS fix for New project: sha256 `30db7147...`, the test sheet has it).
 - **Ready to go public** (planned for Saturday, 2026-12-26, together with retro-getting-started):
   "Made with AI" note and a current README, GPL-3 at the top level (retro-getting-started: MIT
   like the kits), no names of private projects in the docs, and `get-workbench.sh` downloads the
@@ -60,6 +60,20 @@ works on its own, without the workbench.
   starts, so its Get Started page opens on the first start even after `code --install-extension`.
   The kits are still only checked at once in a project or kit folder; elsewhere when the view is
   opened or a command is used.
+- **Tested on macOS** (2026-12-26, Apple Silicon, macOS 27): **all nine kits** now have a
+  `tools/setup-macos.sh` (Homebrew) - the Atari ST, PC, QL, ZX Spectrum and Amiga joined the
+  first four - each set up and checked with `make` and `make shot` on the Mac. The workbench's
+  unit tests and its integration test (24/24) ran there too; they found one bug (New project
+  wrote a wrong program path where `/var` and `/tmp` are links), fixed in the release.
+  `get-workbench.sh` set up the portable VS Code on the Mac. The Amiga kit builds GCC 6.5 from
+  amiga-gcc on macOS (vbcc has no macOS build) and still vbcc on Linux.
+- **New kit tags** for the macOS setups, each checked on Linux again (ready, shot OK): Amiga, ST
+  and PC `v1.1`, QL and ZX Spectrum `v1.2`. Get kits and `get-kits.sh` take them by themselves.
+- **Kit setups on Windows (WSL2)** ran through for six kits (Atari ST, Amiga, Apple II, C64, CPC,
+  ZX Spectrum; logs without errors); the workbench itself on WSL is not tested yet. Learned there:
+  the guide now warns against ZIP downloads (no version, no updates, a second copy from
+  `get-kits.sh`) and against running a setup with `sudo` (files owned by root), with the fix for
+  each.
 - **ZX Spectrum `shot.txt`** now reads z88dk's 64-column console font too, so the hello sample's
   text screen is no longer `#####` (after `v1.1`, in the next tag).
 - The C64 kit's `hello.c` clears the screen first, so its shot no longer depends on VICE's boot
@@ -253,11 +267,10 @@ A new machine joins with a new kit: the extension itself does not change.
 
 ## Not yet
 
-- Tested on Linux only: no macOS or Windows (WSL2) runs yet. The first run is prepared:
-  [TEST-macos-windows.md](TEST-macos-windows.md) - what to install, 12 steps from Get kits to the
-  web links, what to note; the `.vsix` to take along with its checksum. On macOS only the Atari XL,
-  C64, Apple II and CPC kits have a setup; on Windows all nine run inside WSL2 (VS Code on Windows
-  with its WSL extension, the workbench installed on the Ubuntu side).
+- The workbench on Windows (WSL2) is not tested yet: VS Code on Windows with its WSL extension,
+  the workbench on the Ubuntu side. The steps are in [TEST-macos-windows.md](TEST-macos-windows.md)
+  (the quick test with `get-workbench.sh`, then Get kits to the web links). Intel Macs are not
+  tested either (only Apple Silicon).
 - The full machine layer (`platform/`): only a start subset (`rp_init`, `rp_print`, `rp_key`, ...)
   is in the kits.
 - The inspector is slim on purpose: no source view, no watch list, no disassembly.
@@ -269,15 +282,14 @@ A new machine joins with a new kit: the extension itself does not change.
   (the Amiga's vbcc and vasm, ProDOS; the IBM AT ROMs and the Kickstart are the user's own anyway). Instead a
   README on how to build the container yourself from the tagged kits. All nine emulators draw into
   normal X11 windows, so Run could show them in the browser (virtual screen + noVNC or Xpra);
-  sound, OpenGL and special keys would need testing. First the macOS and Windows tests.
+  sound, OpenGL and special keys would need testing. First the Windows test.
 - **Platform plan** (2026-12-23): ship scripts, never machine images - everything builds on the
   user's computer from the tagged kits.
-  1. Finish the tests: Windows in WSL2 (WSL2 is a small Linux VM that Microsoft maintains for us),
-     the four existing macOS kits on a Mac.
-  2. macOS setups for the other five kits, one by one: ZX Spectrum and QL look easy (Fuse, z88dk,
-     sQLux, xtc68), the Atari ST and Amiga doable (Hatari, the GCC cross compiler, FS-UAE, vbcc,
-     vasm); the PC kit's Open Watcom on macOS (Apple Silicon) is the big unknown - checked first.
+  1. Finish the tests: Windows in WSL2 (WSL2 is a small Linux VM that Microsoft maintains for us);
+     the macOS tests are done (2026-12-26).
+  2. ~~macOS setups for the other five kits~~ - done 2026-12-26: all nine kits set up on macOS,
+     Open Watcom included; only vbcc stayed out (the Amiga kit takes amiga-gcc there).
   3. A script for a small Debian VM on the Mac (Lima; VS Code connects with Remote-SSH, as with
-     WSL) only for what stays Linux-only. A finished VM image is what FujiNet once offered and
+     WSL) - not needed any more, as nothing stays Linux-only. A finished VM image is what FujiNet once offered and
      dropped: an OS to keep updated, gigabytes to host, users on old images.
   4. When going public: the README for building the container yourself.

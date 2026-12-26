@@ -9,7 +9,7 @@
 #   PROJECTS=1 sh get-kits.sh            also the projects Quest of the Four and Retro Game Battle
 #
 # Afterwards, in each kit: tools/setup-linux.sh (it prints the apt packages it needs), make check.
-# On macOS the Atari XL, C64, Apple II and CPC kits have tools/setup-macos.sh instead.
+# On macOS every kit has tools/setup-macos.sh instead.
 set -e
 
 DIR="${1:-$HOME/retro}"

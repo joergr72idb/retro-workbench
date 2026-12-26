@@ -230,7 +230,7 @@ If that feels good in daily use, next would come:
 4. **The machine layer header:** drafted by Claude from the platform files of Retro Game Battle
    (four machines) and Quest of the Four (eight clients), for the two of us to review:
    [platform/](platform/README.md).
-5. **Where the kits run:** **natively** - Linux, macOS (four kits so far), Windows through **WSL2**.
+5. **Where the kits run:** **natively** - Linux, macOS (all nine kits since 2026-12-26), Windows through **WSL2**.
    No containers: the extension calls `make` in the kit folder.
 6. **How the extension talks to the kits:** **make and MCP from the start.** `make` for check,
    build, run and shot; the kits' MCP servers for driving and debugging a running emulator (keys,

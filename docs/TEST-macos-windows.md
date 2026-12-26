@@ -1,15 +1,30 @@
-# Test evening: the workbench and the kits on macOS and Windows (2026-12-22)
+# Test evening: the workbench and the kits on macOS and Windows (2026-12-22, macOS done 2026-12-26)
 
-Linux is tested; macOS and Windows (WSL2) are not. Goal of the evening: install the `.vsix` and
-one or two kits the way a newcomer would, and write down every place where we get stuck.
+Linux is tested, and **macOS too since 2026-12-26** (results below). Windows (WSL2) is still open.
+Goal: install the `.vsix` and one or two kits the way a newcomer would, and write down every place
+where we get stuck.
+
+## Results so far
+
+- **macOS** (2026-12-26, Apple Silicon, macOS 27): all nine kits set up with their
+  `setup-macos.sh`, each checked with `make` and `make shot`; the workbench's unit tests and its
+  integration test (24/24) ran on the Mac; `get-workbench.sh` set up the portable VS Code. One bug
+  found and fixed (New project's program path where `/var` and `/tmp` are links). Not tested: an
+  Intel Mac.
+- **Windows (WSL2):** the kit setups of the Atari ST, Amiga, Apple II, C64, CPC and ZX Spectrum ran
+  through (logs without errors). Learned: kits downloaded as ZIP and setups run with `sudo` cause
+  trouble - the guide in retro-getting-started now warns about both. **Open:** the workbench itself
+  on WSL (the quick test Q6/Q7 and the steps under Both systems), and the Atari XL, QL and PC
+  setups (no logs).
 
 ## Bring along
 
 - `retro-workbench-0.1.0.vsix`: from the release `v0.1.0` on GitHub (`get-workbench.sh` from
   retro-getting-started fetches and checks it), or on a USB stick. Check a copy:
   `shasum -a 256 retro-workbench-0.1.0.vsix` (macOS) or `sha256sum ...` (WSL) must print
-  `93276fb4604b05790e65f288417e838765d28cf69075bbaf5a5ce06447c456b5`.
-- This sheet. The kits come from GitHub through **Get kits** (public, at their newest tag: `v1.1` for the QL and ZX Spectrum, `v1.0` for the others).
+  `30db7147b2845ef498aaa7c49e119dc873920715fc254b39dc7570bb190b5850`.
+- This sheet. The kits come from GitHub through **Get kits** (public, at their newest tag: `v1.2` for the QL and ZX Spectrum, `v1.1` for the Amiga, Atari ST
+  and PC, `v1.0` for the others).
 - Time: a kit's setup builds its tools from source - 10 to 60 minutes per kit. Start the setups
   first, test the rest while they run.
 
@@ -17,11 +32,10 @@ one or two kits the way a newcomer would, and write down every place where we ge
 
 | Kit | macOS | Windows (WSL2) |
 |---|---|---|
-| Atari XL, C64, Apple II, CPC | yes (`setup-macos.sh`, checked in November) | yes (Linux setup) |
-| Atari ST, PC, QL, ZX Spectrum, Amiga | no setup for macOS - Set up says so (expected) | yes (Linux setup) |
+| all nine | yes (`setup-macos.sh`, tested 2026-12-26; the Amiga builds amiga-gcc instead of vbcc) | yes (Linux setup) |
 
 Suggestion: **C64** (FujiNet, web UI, the most features) and **CPC** (quick to build) on both;
-on Windows also the **ZX Spectrum** (a Linux-only kit).
+on Windows also the **ZX Spectrum**.
 
 ## macOS
 
@@ -71,8 +85,8 @@ the FujiNet web UI link should open in the Windows browser - note whether it doe
 ## The quick way: `get-workbench.sh` (about 10 minutes, no kits needed)
 
 The script from retro-getting-started is what newcomers will use: it fetches VS Code (macOS: a
-portable copy of its own) and the workbench release, and starts it. Only its Linux part is
-tested. Run it in a **test folder** first, so the steps above stay a separate test.
+portable copy of its own) and the workbench release, and starts it. Its Linux and macOS parts are
+tested; the WSL part (Q6, Q7) is not. Run it in a **test folder** first, so the steps above stay a separate test.
 
 **Get the script** (while the repositories are private, through the GitHub CLI):
 
@@ -105,9 +119,9 @@ Note for each step: OK / problem (exact message) / how long it took.
 
 | # | Step | Expected |
 |---|---|---|
-| 1 | **Get kits** (view's `...` menu or the empty view): tick C64 and CPC (Windows: also ZX Spectrum), choose "next to the folder" | cloned into `~/retro/`, the message names the tag for each (`v1.0`; the ZX Spectrum `v1.1`), and no git warning |
+| 1 | **Get kits** (view's `...` menu or the empty view): tick C64 and CPC (Windows: also ZX Spectrum), choose "next to the folder" | cloned into `~/retro/`, the message names the tag for each (C64 and CPC `v1.0`, the ZX Spectrum `v1.2`), and no git warning |
 | 2 | **Set up now** | a terminal runs the setup scripts one after another; a missing package is printed as an install line - run it yourself, then Set up again |
-| 3 | After the setup: the Machines view | the kits **ready**, each with a computer icon in its maker's colour; under a machine a **versions** line (`kit: v1.0`, ZX Spectrum `v1.1`, ...) |
+| 3 | After the setup: the Machines view | the kits **ready**, each with a computer icon in its maker's colour; under a machine a **versions** line (`kit: v1.0`, ZX Spectrum `v1.2`, ...) |
 | 4 | **New project** (in this folder), tick the ready kits | `core/main.c` opens, the machines appear under the project |
 | 5 | **Verify all** (button above the view) | the shots panel: one hello screen per machine |
 | 6 | **Keep all last shots as good**, then **Verify all** again | every card: "same picture; same text" |
@@ -116,7 +130,6 @@ Note for each step: OK / problem (exact message) / how long it took.
 | 9 | CPC: **M4 SD card** link | the folder opens in Finder (Windows: in WSL this may do nothing - note what happens) |
 | 10 | A machine's menu: **Copy the kit's versions**, paste it into the notes | the kit line and its parts |
 | 11 | **Add a machine** (+ on a kit under Other kits, if one is left) | its folder appears, Verify works for it |
-| 12 | macOS only: **Set up** on a Linux-only kit (e.g. get the ZX Spectrum kit first) | a clear message: no setup for macOS |
 
 ## When something goes wrong
 
@@ -129,4 +142,4 @@ Note for each step: OK / problem (exact message) / how long it took.
 ## Afterwards
 
 Bring the notes back; every "problem" becomes a fix in the kit or the workbench, and the
-platform line in `docs/FEATURES.md` ("Tested on Linux only") changes to what really ran.
+WSL line under "Not yet" in `docs/FEATURES.md` changes to what really ran.
