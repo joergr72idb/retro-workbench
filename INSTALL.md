@@ -1,6 +1,6 @@
 # Setting up Retro Workbench
 
-Linux (tested), macOS, or Windows through WSL2. You need VS Code, git, make and Python 3 - no Node,
+Linux and macOS (both tested; macOS on Apple Silicon, 2026-12-26), or Windows through WSL2. You need VS Code, git, make and Python 3 - no Node,
 no npm: the extension is plain JavaScript.
 
 ## 1. Kits and projects side by side

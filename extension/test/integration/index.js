@@ -178,15 +178,19 @@ async function run() {
         return lines.join('\n');
       } finally { [c64.build, st.build] = saved; await api.build('c64'); await api.build('atari-st'); }
     });
-    await step('compiler messages of vbcc, Open Watcom and z88dk (kits outside the project)', async () => {
+    await step('compiler messages of the Amiga compiler (GCC or vbcc), Open Watcom and z88dk (kits outside the project)', async () => {
       const root = s.project.root;
       const src = path.join(root, 'core', 'broken2.c');
       fs.mkdirSync(path.dirname(src), { recursive: true });
       fs.writeFileSync(src, 'int main(void)\n{\n    return nothing;\n}\n');
       const k = (m) => api.kitOf(m);
+      // the Amiga kit's compiler as its Makefile picks it: amiga-gcc when set up (always on macOS), else vbcc
+      const amigaGcc = k('amiga') && fs.existsSync(path.join(k('amiga').dir, 'opt/amiga-gcc/bin/m68k-amigaos-gcc'));
       const cmds = {
-        amiga: `VBCC=opt/vbcc PATH=opt/vbcc/bin:$PATH vc +aos68k -c '${src}' -o /dev/null`,
-        pc: `WATCOM=$PWD/opt/watcom INCLUDE=$PWD/opt/watcom/h PATH=$PWD/opt/watcom/binl64:$PATH wcc -q -0 -bt=dos -ms -fr -fo=/dev/null '${src}'`,
+        amiga: amigaGcc ? `opt/amiga-gcc/bin/m68k-amigaos-gcc -noixemul -c '${src}' -o /dev/null`
+                        : `VBCC=opt/vbcc PATH=opt/vbcc/bin:$PATH vc +aos68k -c '${src}' -o /dev/null`,
+        // Open Watcom's host tools: binl64 on Linux, armo64 / bino64 on macOS
+        pc: `WATCOM=$PWD/opt/watcom INCLUDE=$PWD/opt/watcom/h PATH=$PWD/opt/watcom/binl64:$PWD/opt/watcom/armo64:$PWD/opt/watcom/bino64:$PATH wcc -q -0 -bt=dos -ms -fr -fo=/dev/null '${src}'`,
         'zx-spectrum': `ZCCCFG=$PWD/opt/z88dk/lib/config/ PATH=$PWD/opt/z88dk/bin:$PATH zcc +zx -vn -c '${src}' -o /dev/null`,
       };
       const saved = {};
@@ -203,7 +207,7 @@ async function run() {
         const ds = api.diagnostics().get(vscode.Uri.file(src)) || [];
         for (const d of ds) lines.push(`${d.range.start.line + 1}:${d.range.start.character + 1} ${d.source} ${d.code || ''} ${d.message}`);
         lines.sort();
-        for (const want of ['amiga (vbcc)', 'pc (watcom)', 'zx-spectrum (z88dk)'])
+        for (const want of [amigaGcc ? 'amiga (gcc)' : 'amiga (vbcc)', 'pc (watcom)', 'zx-spectrum (z88dk)'])
           assert.ok(ds.some((d) => d.source === want && d.range.start.line === 2), `${want} on line 3:\n${lines.join('\n')}`);
         return lines.join('\n');
       } finally {
@@ -410,7 +414,8 @@ async function run() {
     await step('get kits: a kit cloned (a local copy), found, kit folder set; set up script', async () => {
       const st = api.state;
       const family = path.dirname(st.found.kits.find((k) => k.desc.machine === 'zx-spectrum').dir);
-      const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'rwb-getkits-'));
+      // the real path: kits are found by theirs (on macOS the temp folder /var/... is /private/var/...)
+      const dir = fs.realpathSync(fs.mkdtempSync(path.join(require('os').tmpdir(), 'rwb-getkits-')));
       const cfg = vscode.workspace.getConfiguration('retroWorkbench');
       const before = cfg.inspect('kitFolders');
       try {
@@ -423,8 +428,9 @@ async function run() {
         // the copy is a second Spectrum kit: found, and listed as an unused copy
         assert.ok(st.found.shadowed.some((k) => k.dir === path.join(dir, 'zx-copy')), 'copy not found');
         const script = await api.setupKits(['zx-spectrum', 'c64'], { dry: true });
-        assert.match(script, /development-kit-zx-spectrum-and-spectranet' && bash 'tools\/setup-linux.sh'/);
-        assert.match(script, /development-kit-c64-and-fujinet' && sh 'tools\/setup-linux.sh'/);
+        const os_ = process.platform === 'darwin' ? 'macos' : 'linux';     // the setup for this system
+        assert.match(script, new RegExp(`development-kit-zx-spectrum-and-spectranet' && bash 'tools/setup-${os_}.sh'`));
+        assert.match(script, new RegExp(`development-kit-c64-and-fujinet' && sh 'tools/setup-${os_}.sh'`));
         return `cloned into ${dir}, setup script ${script.split('\n').length} lines`;
       } finally {
         await cfg.update('kitFolders', before.workspaceValue, vscode.ConfigurationTarget.Workspace);
