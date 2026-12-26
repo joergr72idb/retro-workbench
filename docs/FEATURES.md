@@ -71,7 +71,7 @@ works on its own, without the workbench.
 - **New kit tags** for the macOS setups, each checked on Linux again (ready, shot OK): Amiga, ST
   and PC `v1.1`, QL and ZX Spectrum `v1.2`. Get kits and `get-kits.sh` take them by themselves.
 - **Kit setups on Windows (WSL2)** ran through for six kits (Atari ST, Amiga, Apple II, C64, CPC,
-  ZX Spectrum; logs without errors); the workbench itself on WSL is not tested yet. Learned there:
+  ZX Spectrum; logs without errors); the workbench itself: see below. Learned there:
   the guide now warns against ZIP downloads (no version, no updates, a second copy from
   `get-kits.sh`) and against running a setup with `sudo` (files owned by root), with the fix for
   each.
@@ -81,6 +81,12 @@ works on its own, without the workbench.
   WSL users to check their prompt (`$`, not `#`). New tags for it in every kit (tools unchanged,
   `make check` ready): Atari XL, C64, Apple II and CPC `v1.1`, Amiga, ST and PC `v1.2`, QL and
   ZX Spectrum `v1.3`.
+- **The workbench on Windows (WSL2), first part tested** (2026-12-26): without VS Code,
+  `get-workbench.sh` only prints the `winget` line and stops; with VS Code on Windows (and its WSL
+  extension) it installs the workbench on the Ubuntu side and opens a **WSL: Ubuntu** window with
+  the workbench. Get kits cloned C64 and CPC at `v1.1` and the ZX Spectrum at `v1.3`; the CPC
+  setup finished in the workbench's terminal. Noticed: kits cloned again from outside showed up
+  only after **Refresh** - the view could watch for new kit folders itself.
 - **ZX Spectrum `shot.txt`** now reads z88dk's 64-column console font too, so the hello sample's
   text screen is no longer `#####` (since `v1.2`).
 - The C64 kit's `hello.c` clears the screen first, so its shot no longer depends on VICE's boot
@@ -274,9 +280,8 @@ A new machine joins with a new kit: the extension itself does not change.
 
 ## Not yet
 
-- The workbench on Windows (WSL2) is not tested yet: VS Code on Windows with its WSL extension,
-  the workbench on the Ubuntu side. The steps are in [TEST-macos-windows.md](TEST-macos-windows.md)
-  (the quick test with `get-workbench.sh`, then Get kits to the web links). Intel Macs are not
+- The workbench on Windows (WSL2) is only partly tested: install, Get kits and the CPC setup work;
+  New project, Verify, Run and the web links are next ([TEST-macos-windows.md](TEST-macos-windows.md)). Intel Macs are not
   tested either (only Apple Silicon).
 - The full machine layer (`platform/`): only a start subset (`rp_init`, `rp_print`, `rp_key`, ...)
   is in the kits.
