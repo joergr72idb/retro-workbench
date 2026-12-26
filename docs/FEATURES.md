@@ -7,6 +7,19 @@ The kits do the work: compilers, emulators, screenshots, MCP servers. The workbe
 reads each kit's `retrokit.json`, calls its `make` targets and shows the results. Every kit also
 works on its own, without the workbench.
 
+## Where it stands (2026-12-26, evening)
+
+- **Public** since 2026-12-26, with [retro-getting-started](https://github.com/joergr72idb/retro-getting-started)
+  as the way in. **Release `v0.1.1`** is the newest; `get-workbench.sh` takes it with plain `curl`.
+- **Tested:** Linux and macOS (Apple Silicon) - the workbench and all nine kits. Windows (WSL2) in part:
+  install, Get kits, the CPC setup; New project, Verify, Run and the web links still to do.
+- **Kits:** all nine tagged (Atari XL, C64, Apple II, CPC `v1.1`; Amiga, ST, PC `v1.2`; QL, ZX Spectrum
+  `v1.3`); every setup script and both get scripts refuse to run as root.
+- **Found by people using it:** the WSL test (ZIP downloads, setups run with `sudo`, the trust dialog nobody
+  explained) led to warnings in the guide, the root check and a first-start paragraph; writing course material on
+  top of the workbench found a test gap in the newest-tag code and the `devkits/` link bug fixed in `v0.1.1`.
+- **Next:** the rest of the WSL test ([TEST-macos-windows.md](TEST-macos-windows.md)).
+
 ## New since the first list (88d6b92, earlier on 2026-12-22)
 
 - **Get kits** and **Set up**: from nothing to ready kits inside VS Code.
@@ -42,7 +55,8 @@ works on its own, without the workbench.
   step-by-step guide. It holds `get-kits.sh` (`KITS="c64 cpc"` now takes the short machine names)
   and **`get-workbench.sh`**: Microsoft's portable VS Code into `~/retro/vscode` (checksum checked,
   own settings, telemetry off, no sudo, an existing VS Code untouched), the workbench from the
-  newest GitHub release via `gh`, a `start-workbench.sh`, and VS Code started on
+  newest GitHub release with `curl` (checked against its `SHA256SUMS`; `gh` was only needed while the
+  repository was private, and that path is gone since 2026-12-26), a `start-workbench.sh`, and VS Code started on
   `~/retro/my-first-project`. On Ubuntu 24.04 and newer it prints two sudo lines once (an
   AppArmor profile, so VS Code keeps its sandbox); `NO_SANDBOX=1` without. On WSL it uses the
   Windows VS Code. The guide explains the two ways to use the kits (each stand-alone, or all in
@@ -50,6 +64,9 @@ works on its own, without the workbench.
   space of a full install: about 15 GB for all nine kits plus VS Code.
 - **First workbench release `v0.1.0`** with the `.vsix` and `SHA256SUMS` (made again on
   2026-12-26 with the macOS fix for New project: sha256 `30db7147...`, the test sheet has it).
+- **The guide's first start** (2026-12-26): step 7 now says what a first-time VS Code user meets - the
+  "Do you trust the authors" question, the robot head in the column of icons on the left, what the
+  Retro Workbench view shows and which button helps when no kit is listed. A WSL tester asked where to click.
 - **Release `v0.1.1`** (2026-12-26): kits linked into a project's `devkits/` (`ln -s`) are found
   too; before, only real folders counted, though `make` found the links. 115 unit tests, the
   integration test on the installed package 25/25. sha256 `2618566e...`.
@@ -262,8 +279,9 @@ A new machine joins with a new kit: the extension itself does not change.
 
 ## Tested
 
-- 114 unit tests, and an integration test in a real VS Code (24 steps; 25 on the installed
-  package, which also checks that the package itself runs). The screenshots here come from real runs too (`extension/tools/tour.sh`).
+- 115 unit tests, and an integration test in a real VS Code (24 steps; 25 on the installed
+  package, which also checks that the package itself runs - 25/25 on `v0.1.1`). Newest additions: version-like
+  tags with a suffix (`v3.0-beta`) never count as the newest tag; kits linked into `devkits/` are found. The screenshots here come from real runs too (`extension/tools/tour.sh`).
 - Each new command ran in the real VS Code test: a kit cloned through Get kits, the C64 setup in
   a terminal, the ZX Spectrum added to a project, a C64 shot kept as good and compared again, the
   C64's FujiNet web UI found running and handed to the browser, the versions of all nine kits
