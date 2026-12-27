@@ -11,7 +11,7 @@ machines" showed for it:
 
 ![Retro Weather on nine machines](images/retro-weather-all.png)
 
-*The QL tile is a teaser: the QL's network part is not public yet.*
+*The QL's network part is [fujinet-ql](https://github.com/joergr72idb/fujinet-ql): an unofficial experiment that runs in the emulator only.*
 
 ## 1. What you need
 
