@@ -4,7 +4,8 @@ const { spawn } = require('child_process');
 
 /**
  * run(cmd, cwd, { log, env, signal }) -> Promise<{ code, output }>
- * log(text) gets the output as it comes (stdout and stderr). With an AbortSignal the whole
+ * log(text) gets the output as it comes (stdout and stderr); keep: false = output stays empty (a
+ * server that runs for hours). With an AbortSignal the whole
  * process group is stopped (make starts emulators as children): SIGINT, after graceMs (5000)
  * SIGTERM, 3 s later SIGKILL.
  */
@@ -16,7 +17,7 @@ function run(cmd, cwd, opts = {}) {
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     let output = '';
-    const take = (b) => { const s = b.toString(); output += s; log(s); };
+    const take = (b) => { const s = b.toString(); if (opts.keep !== false) output += s; log(s); };
     child.stdout.on('data', take);
     child.stderr.on('data', take);
     let onAbort, done = false;

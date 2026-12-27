@@ -21,11 +21,13 @@ const good = require('./good');
 const getkits = require('./getkits');
 const web = require('./web');
 const versions = require('./versions');
+const { Server } = require('./server');
 const crypto = require('crypto');
 
 const state = {
   found: { kits: [], shadowed: [], broken: [] },
   project: null,
+  server: null,     // the project's Server (retroworkbench.json "server"), or null
   targets: [],      // project machines with .kit
   otherKits: [],    // kits the project does not target
   status: new Map(),   // machine -> 'checking' | 'ready' | 'not ready'
@@ -40,6 +42,7 @@ const state = {
   versions: new Map(), // machine -> [{ name, version }] from the kit's make versions (after a good make check)
   notes: new Map(),    // machine -> the note lines of its make check (e.g. another SDCC than the tested one)
 };
+let serverOut = null;   // the server's own output channel, made at its first start
 let out, tree, treeView, shotPanel, ctx, diagnostics;
 
 // ---- finding kits and the project ---------------------------------------------------------
@@ -88,6 +91,7 @@ async function refresh() {
   state.found = kits.findKits(searchDirs());
   const root = projectRoot();
   state.project = root ? project.readProject(root) : null;
+  await syncServer();
   const m = project.match(state.project, state.found.kits);
   state.targets = m.targets;
   state.otherKits = m.otherKits;
@@ -128,7 +132,7 @@ class Tree {
   getChildren(node) {
     if (!node) {
       const groups = [];
-      if (state.project) groups.push({ kind: 'group', id: 'targets', label: state.project.name, items: state.targets.map((t) => machineNode(t.machine)) });
+      if (state.project) groups.push({ kind: 'group', id: 'targets', label: state.project.name, items: [...(state.server ? [{ kind: 'server' }] : []), ...state.targets.map((t) => machineNode(t.machine))] });
       const others = state.project ? state.otherKits : state.found.kits;
       if (others.length) groups.push({ kind: 'group', id: 'kits', label: state.project ? 'Other kits' : 'Kits', items: others.map((k) => machineNode(k.desc.machine)) });
       const problems = problemNodes();
@@ -152,6 +156,7 @@ class Tree {
       if (node.id === 'problems') it.iconPath = new vscode.ThemeIcon('warning');
       return it;
     }
+    if (node.kind === 'server') return serverItem();
     if (node.kind === 'machine') {
       const kit = kitOf(node.machine);
       const it = new vscode.TreeItem(kit ? kit.desc.name : node.machine, vscode.TreeItemCollapsibleState.Collapsed);
@@ -249,6 +254,54 @@ function problemNodes() {
       nodes.push({ kind: 'detail', label: t.machine, description: 'the project targets it, but no kit for it was found', icon: 'warning' });
   }
   return nodes;
+}
+
+// ---- the project's server -----------------------------------------------------------------
+/** state.server after the project file was read: a changed entry stops the old server (if ours). */
+async function syncServer() {
+  const want = state.project && state.project.server, have = state.server;
+  if (have && want && JSON.stringify(have.settings) === JSON.stringify(want)) { have.look(); return; }
+  if (have) { state.server = null; if (have.own) { out.appendLine('server: its entry in the project file changed, stopping the old one'); await have.stop(); } }
+  if (!want) return;
+  const s = state.server = new Server(want, {
+    log: (t) => { serverOut = serverOut || vscode.window.createOutputChannel('Retro Workbench: Server'); serverOut.append(t); },
+    onChange: () => tree.changed(),
+    onExit: (code) => vscode.window.showWarningMessage(`${want.name} ended by itself (exit ${code}).`, 'Show log').then((a) => { if (a) showServerLog(); }),
+  });
+  s.look();
+}
+function showServerLog() { if (serverOut) serverOut.show(true); else vscode.window.showInformationMessage('No server log yet: the workbench has not started the server.'); }
+function noServer() {
+  vscode.window.showInformationMessage(`The project has no server: "server": { "command": ..., "port": ... } in ${project.FILE}.`);
+  return false;
+}
+/** Starts the server; false (and a message) when it cannot be used. */
+async function startServer() {
+  const s = state.server;
+  if (!s) return noServer();
+  const ok = await s.start();
+  if (!ok && s.state === 'failed') vscode.window.showErrorMessage(`${s.settings.name} did not start: ${s.detail}`, 'Show log').then((a) => { if (a) showServerLog(); });
+  return ok;
+}
+async function stopServer() {
+  const s = state.server;
+  if (!s) return noServer();
+  const stopped = await s.stop();
+  if (!stopped && s.state === 'elsewhere') vscode.window.showInformationMessage(`${s.settings.name}: ${s.detail}. The workbench stops only a server it started.`);
+  return stopped;
+}
+function serverItem() {
+  const s = state.server;
+  const it = new vscode.TreeItem(s ? s.settings.name : 'Server', vscode.TreeItemCollapsibleState.None);
+  it.id = 'server';
+  if (!s) return it;
+  const running = s.state === 'running' || s.state === 'elsewhere';
+  it.description = `${s.state === 'elsewhere' ? 'running (started elsewhere)' : s.state} · port ${s.settings.port}`;
+  it.tooltip = `${s.settings.command}\nin ${s.settings.dir}${s.detail ? `\n${s.detail}` : ''}\nclick: its log`;
+  it.iconPath = new vscode.ThemeIcon(s.state === 'starting' || s.state === 'stopping' ? 'loading~spin' : s.state === 'failed' ? 'error' : running ? 'server-process' : 'server');
+  it.contextValue = s.own ? 'server-own' : s.state === 'elsewhere' ? 'server-elsewhere' : 'server-stopped';
+  it.command = { command: 'retroWorkbench.serverLog', title: 'Show the log' };
+  return it;
 }
 
 // ---- running the kits ---------------------------------------------------------------------
@@ -564,6 +617,18 @@ async function verify(machines, opts = {}) {
     list = await portsBeforeVerify(list, !!opts.ask);
     if (!list || !list.length) return [];
   }
+  // the clients need their server: started here, it is stopped again afterwards
+  const srv = state.server;
+  let ownStart = false;
+  if (srv && srv.settings.verify && list.some((m) => targetOf(m))) {
+    const was = srv.own;
+    if (!await startServer()) return [];
+    ownStart = !was && srv.own;
+  }
+  try { return await verifyRun(list); } finally { if (ownStart) await srv.stop(); }
+}
+
+async function verifyRun(list) {
   showPanel();
   const results = [];
   const title = list.length === 1 ? `Verify ${kitOf(list[0]).desc.name}` : `Verify ${list.length} machines`;
@@ -1364,6 +1429,9 @@ function activate(context) {
   }));
   reg('retroWorkbench.generateMcp', guard(generateMcp));
   reg('retroWorkbench.syncAgents', guard(syncAgents));
+  reg('retroWorkbench.serverStart', guard(startServer));
+  reg('retroWorkbench.serverStop', guard(stopServer));
+  reg('retroWorkbench.serverLog', guard(async () => showServerLog()));
   reg('retroWorkbench.showShots', guard(async () => showPanel()));
   // what a kit has built, for a bug report: the machine, its kit folder and the make versions lines
   reg('retroWorkbench.copyVersions', onMachine(async (m) => {
@@ -1431,7 +1499,7 @@ function activate(context) {
     context.subscriptions.push(once);
   }
   // for the integration test and for other extensions
-  return { ready, refresh, state, webLinks, pollWeb, openWeb, newProject, addMachine, portCheck, keepGood, goodDir, getKits, setupKits, diagnostics: () => diagnostics, checkMemory, sizeOverview, openInspector, inspectors, compareShots: compareCommand, makeDisk, diskRun, build, shot, shotAll, verify, generateMcp, syncAgents, mcpConnect, kitOf, targetOf, shotStore };
+  return { ready, refresh, state, webLinks, pollWeb, openWeb, newProject, addMachine, portCheck, keepGood, goodDir, getKits, setupKits, diagnostics: () => diagnostics, checkMemory, sizeOverview, startServer, stopServer, openInspector, inspectors, compareShots: compareCommand, makeDisk, diskRun, build, shot, shotAll, verify, generateMcp, syncAgents, mcpConnect, kitOf, targetOf, shotStore };
 }
 
 // the walkthrough of package.json (contributes.walkthroughs), as VS Code's Help > Welcome shows it
@@ -1443,6 +1511,7 @@ function openWelcome() {
 function deactivate() {
   for (const c of state.mcp.values()) c.stop();
   state.mcp.clear();
+  return state.server ? state.server.stop() : undefined;   // VS Code waits for it
 }
 
 module.exports = { activate, deactivate };

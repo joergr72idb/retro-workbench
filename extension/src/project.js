@@ -18,6 +18,8 @@
 //   "good": { "dir": "test/good", "ignore": ["^TIME "] }   optional: where the shots kept as good
 //                                   are (default .retroworkbench/good, out of git), and text lines
 //                                   the comparison with them leaves out (a clock, a counter)
+//   "server": { "command": "python3 server/game.py", "port": 6540 }   optional: the server the clients
+//                                   talk to (server.js: start, stop, log; Verify starts it)
 // }
 //
 // shot.command: the project's own shot instead of the kit's (a client that needs a bridge or a
@@ -27,6 +29,7 @@
 const fs = require('fs');
 const compare = require('./compare');
 const path = require('path');
+const server = require('./server');
 
 const FILE = 'retroworkbench.json';
 const DEFAULT_SHOT_MS = 8000;
@@ -36,7 +39,7 @@ function readProject(root) {
   const file = path.join(root, FILE);
   let text;
   try { text = fs.readFileSync(file, 'utf8'); } catch { return null; }
-  const project = { root, file, name: path.basename(root), machines: [], problems: [] };
+  const project = { root, file, name: path.basename(root), machines: [], problems: [], server: null };
   let data;
   try { data = JSON.parse(text); } catch (e) {
     project.problems.push(`${FILE} is no valid JSON: ${e.message}`);
@@ -74,6 +77,9 @@ function readProject(root) {
     });
   }
   project.problems.push(...compare.validate(data.compare, project.machines.map((m) => m.machine)));
+  const srv = server.parse(data.server, root);
+  project.server = srv.server;
+  project.problems.push(...srv.problems);
   project.good = { dir: null, ignore: [] };
   if (data.good !== undefined) {
     const g = data.good;

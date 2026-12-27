@@ -239,6 +239,9 @@ A new machine joins with a new kit: the extension itself does not change.
   followed); only pages on this computer and folders inside the kit. A wrong entry is skipped
   and named under Problems: the machine still builds, runs and shoots.
 - **Stop** a running emulator.
+- **The project's server** (`"server"` in the project file): for programs that talk to a server of
+  their own, like Quest of the Four. Start and Stop in the view, its log in an output channel of its
+  own; Verify starts it when needed and stops it afterwards. One started in a terminal is left alone.
 
 ![Verify all: the hello screens of the Atari XL, C64, CPC and ZX Spectrum; the C64's FujiNet web UI running, the Atari's starts with Run](images/workbench-verify-all.png)
 

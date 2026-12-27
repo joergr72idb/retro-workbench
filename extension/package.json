@@ -61,6 +61,9 @@
       { "command": "retroWorkbench.syncAgents", "title": "Sync AGENTS.md and CLAUDE.md with the target machines", "category": "Retro Workbench", "icon": "$(sparkle)" },
       { "command": "retroWorkbench.openWeb", "title": "Open a web page of the machine (e.g. the FujiNet web UI) in your browser", "category": "Retro Workbench", "icon": "$(link-external)" },
       { "command": "retroWorkbench.copyVersions", "title": "Copy the kit's versions (for a bug report)", "category": "Retro Workbench", "icon": "$(versions)" },
+      { "command": "retroWorkbench.serverStart", "title": "Start the project's server", "category": "Retro Workbench", "icon": "$(play)" },
+      { "command": "retroWorkbench.serverStop", "title": "Stop the project's server", "category": "Retro Workbench", "icon": "$(debug-stop)" },
+      { "command": "retroWorkbench.serverLog", "title": "Show the server's log", "category": "Retro Workbench", "icon": "$(output)" },
       { "command": "retroWorkbench.showShots", "title": "Show the shots", "category": "Retro Workbench", "icon": "$(preview)" },
       { "command": "retroWorkbench.mcpStart", "title": "Start the emulator for MCP (make mcp)", "category": "Retro Workbench", "icon": "$(debug-alt)" },
       { "command": "retroWorkbench.mcpCall", "title": "Call an MCP tool", "category": "Retro Workbench", "icon": "$(symbol-method)" },
@@ -121,6 +124,9 @@
         { "command": "retroWorkbench.syncAgents", "when": "view == retroWorkbench.machines", "group": "agents@2" }
       ],
       "view/item/context": [
+        { "command": "retroWorkbench.serverStart", "when": "view == retroWorkbench.machines && viewItem == server-stopped", "group": "inline" },
+        { "command": "retroWorkbench.serverStop", "when": "view == retroWorkbench.machines && viewItem == server-own", "group": "inline" },
+        { "command": "retroWorkbench.serverLog", "when": "view == retroWorkbench.machines && viewItem =~ /^server-/", "group": "1_server@1" },
         { "command": "retroWorkbench.openWeb", "when": "view == retroWorkbench.machines && viewItem =~ /^web-/", "group": "inline@0" },
         { "command": "retroWorkbench.copyVersions", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "3_kit@2" },
         { "command": "retroWorkbench.openWeb", "when": "view == retroWorkbench.machines && viewItem =~ /^web-/", "group": "1_web@0" },

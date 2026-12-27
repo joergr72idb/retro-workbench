@@ -122,6 +122,41 @@ async function run() {
       assert.ok(!txt.includes('STALE'), 'the copy is the new shot');
       return txt.split('\n').filter(Boolean).slice(0, 2).join(' | ');
     });
+    await step('project server: started from the project file, Verify starts and stops it, one started elsewhere stays', async () => {
+      const net = require('net');
+      const port = await new Promise((r) => { const x = net.createServer().listen(0, '127.0.0.1', () => { const p = x.address().port; x.close(() => r(p)); }); });
+      const up = () => new Promise((r) => { const c = net.connect(port, '127.0.0.1', () => { c.destroy(); r(true); }); c.on('error', () => r(false)); });
+      const file = s.project.file, before = fs.readFileSync(file, 'utf8');
+      const seen = [];
+      try {
+        const data = JSON.parse(before);
+        data.server = { name: 'Test server', command: `python3 -I -m http.server ${port} --bind 127.0.0.1`, port };
+        fs.writeFileSync(file, JSON.stringify(data, null, 2));
+        await api.refresh();
+        assert.strictEqual(api.state.server.state, 'stopped');
+        assert.strictEqual(await vscode.commands.executeCommand('retroWorkbench.serverStart'), true);
+        assert.ok(await up(), 'its port answers');
+        await api.refresh();
+        assert.strictEqual(api.state.server.state, 'running', 'a refresh keeps it running');
+        assert.strictEqual(await vscode.commands.executeCommand('retroWorkbench.serverStop'), true);
+        assert.ok(!await up(), 'stopped');
+        const srv = api.state.server, change = srv.onChange;
+        srv.onChange = () => { seen.push(srv.state); change(); };
+        const r = await api.verify(['c64']);
+        assert.ok(r.length === 1 && r[0].ok, JSON.stringify(r));
+        assert.deepStrictEqual(seen, ['starting', 'running', 'stopping', 'stopped']);
+        assert.ok(!await up(), 'stopped after Verify');
+        const other = net.createServer((c) => c.end());
+        await new Promise((ok) => other.listen(port, '127.0.0.1', ok));
+        assert.strictEqual(await api.startServer(), true);
+        assert.strictEqual(srv.state, 'elsewhere');
+        assert.strictEqual(await api.stopServer(), false);
+        assert.ok(await up(), 'not ours: still there');
+        await new Promise((ok) => other.close(ok));
+      } finally { fs.writeFileSync(file, before); await api.refresh(); }
+      assert.strictEqual(api.state.server, null);
+      return `Verify: ${seen.join(', ')}`;
+    });
     await step('MCP config files written, own servers kept', async () => {
       const root = s.project.root;
       fs.writeFileSync(path.join(root, '.mcp.json'), JSON.stringify({ mcpServers: { mine: { command: 'x', args: [] } } }));

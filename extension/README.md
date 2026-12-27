@@ -246,6 +246,14 @@ New project, step by step: where it goes, the machines, the result (the project 
   disk image** (machine context menu) writes one at any time, also without `"disk"` in the file.
   Formats: `.atr`, `.d64`, `.po`, `.dsk`, `.tap`, `.st`, QL `.img`, PC `.img`, `.adf`: the table in
   [kits/README.md](../kits/README.md#disk-images-2026-12-22).
+- `server` (optional, 2026-12-27): `{ "command": "python3 server/game_server.py", "port": 6540 }`. The
+  server the project's clients talk to. It is the first line under the project in the view, with
+  **Start** and **Stop**; a click shows its log (output channel "Retro Workbench: Server"). It is
+  ready when its port answers on this computer. **Verify** starts it when it does not run, and stops
+  it again afterwards. A server started elsewhere (a terminal) is used and never stopped, and closing
+  VS Code stops the workbench's own. Optional: `dir` (where the command runs, default the project
+  folder), `name`, `verify` (`false`: Verify leaves it alone), `readyMs` (how long to wait for the
+  port, default 10000).
 - `good` (optional, 2026-12-22): `{ "dir": "test/good", "ignore": ["^TIME "] }`. Where the shots
   kept as good are (default `.retroworkbench/good`, out of git; a folder of the project can be
   committed, so the whole team compares with the same screens), and text lines the comparison with
