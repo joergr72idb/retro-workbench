@@ -11,11 +11,14 @@ where we get stuck.
   integration test (24/24) ran on the Mac; `get-workbench.sh` set up the portable VS Code. One bug
   found and fixed (New project's program path where `/var` and `/tmp` are links). Not tested: an
   Intel Mac.
-- **Windows (WSL2):** the kit setups of the Atari ST, Amiga, Apple II, C64, CPC and ZX Spectrum ran
-  through (logs without errors). Learned: kits downloaded as ZIP and setups run with `sudo` cause
+- **Windows (WSL2):** the kit setups of the Atari XL, Atari ST, Amiga, Apple II, C64, CPC and ZX
+  Spectrum ran through. Learned: kits downloaded as ZIP and setups run with `sudo` cause
   trouble - the guide in retro-getting-started now warns about both. **Open:** the workbench itself
-  on WSL (the quick test Q6/Q7 and the steps under Both systems), and the Atari XL, QL and PC
-  setups (no logs).
+  on WSL (the quick test Q6/Q7 and the steps under Both systems), and the QL and PC setups (no logs).
+- **The Windows computer of this test** (`wsl --version` and `wsl -l -v`, 2026-12-27): Windows
+  10.0.26320.10270 (Windows 11, Insider), WSL 3.0.5.0, kernel 6.18.58.1-1, WSLg 1.0.79; Ubuntu is
+  version 2 in `wsl -l -v`, so this is WSL2 (3.0.5 is the version of the WSL program). A preview
+  Windows: a problem found here needs a second look on a normal Windows 11, which is not tested yet.
 
 ## Bring along
 
@@ -57,6 +60,8 @@ kits, `make` and the emulators. The window on Windows only shows it.
 
 1. **Before:** Windows 11 (emulator windows need WSLg; Windows 10 can do headless shots only).
    In PowerShell as administrator: `wsl --install` (Ubuntu), restart, create the Linux user.
+   Check: `wsl -l -v` shows VERSION 2 for Ubuntu (1: `wsl --set-version Ubuntu 2`). Write down
+   `wsl --version` with the results.
    In Ubuntu: `sudo apt update && sudo apt install build-essential git python3 make`.
 2. **VS Code** on Windows, plus its extension **WSL** (by Microsoft).
 3. **Folder in Linux:** in the Ubuntu terminal `mkdir -p ~/retro/test && cd ~/retro/test && code .`

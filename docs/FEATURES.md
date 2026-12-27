@@ -12,7 +12,7 @@ works on its own, without the workbench.
 - **Public** since 2026-12-26, with [retro-getting-started](https://github.com/joergr72idb/retro-getting-started)
   as the way in. **Release `v0.1.2`** is the newest; `get-workbench.sh` takes it with plain `curl`.
 - **Tested:** Linux and macOS (Apple Silicon) - the workbench and all nine kits. Windows (WSL2) in part:
-  install, Get kits and the setups of six kits; New project, Verify, Run and the web links still to do.
+  install, Get kits and the setups of seven kits (on a Windows 11 Insider build); New project, Verify, Run and the web links still to do.
 - **Kits:** all nine tagged (C64, Apple II, CPC `v1.1`; Amiga, ST, PC `v1.2`; Atari XL, QL `v1.3`;
   ZX Spectrum `v1.4`); every setup script and both get scripts refuse to run as root. Atari XL `v1.2`
   (2026-12-27): its setup now asks for ffmpeg - on a fresh WSL it ended "ready" while `make check`
@@ -315,7 +315,7 @@ A new machine joins with a new kit: the extension itself does not change.
 
 ## Not yet
 
-- The workbench on Windows (WSL2) is only partly tested: install, Get kits and the setups of six kits work;
+- The workbench on Windows (WSL2) is only partly tested: install, Get kits and the setups of seven kits work;
   New project, Verify, Run and the web links are next ([TEST-macos-windows.md](TEST-macos-windows.md)). Intel Macs are not
   tested either (only Apple Silicon).
 - The full machine layer (`platform/`): only a start subset (`rp_init`, `rp_print`, `rp_key`, ...)

@@ -44,8 +44,8 @@ How to use them: [extension/README.md](extension/README.md).
 Tested on Linux and macOS (Apple Silicon): the workbench and all nine kits. Windows (WSL2) is partly
 tested (2026-12-26): `get-workbench.sh` installs the workbench into the Windows VS Code, which opens
 it on the Ubuntu side (**WSL: Ubuntu**); Get kits clones the kits at their newest tags, and the
-setups of six kits ran through there (Atari ST, Amiga, Apple II, C64, CPC, ZX Spectrum). New project,
-Verify and Run in the workbench on WSL are next.
+setups of seven kits ran through there (Atari XL, Atari ST, Amiga, Apple II, C64, CPC, ZX Spectrum), on
+a Windows 11 Insider build. New project, Verify and Run in the workbench on WSL are next.
 
 ## More
 
