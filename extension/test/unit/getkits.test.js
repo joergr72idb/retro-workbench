@@ -95,6 +95,22 @@ test('setupScript: per system, sh or bash by the first line, reasons', () => {
   }
 });
 
+test('folderProblem: quotes, shell characters, spaces, relative or missing folders', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rwb-gk-'));
+  assert.strictEqual(g.folderProblem(dir), null);
+  assert.strictEqual(g.folderProblem(path.join(dir, 'later'), { mustExist: false }), null);
+  assert.match(g.folderProblem(path.join(dir, 'later')), /no existing folder/);
+  assert.match(g.folderProblem('/Volumes/x/my-first-project"exec "/Volumes/x/', { mustExist: false }), /character "/);
+  assert.match(g.folderProblem('/a/my-first-project;exec;/b', { mustExist: false }), /character ;/);
+  assert.match(g.folderProblem('/a/my-first-projectexec /b', { mustExist: false }), /a space/);
+  assert.match(g.folderProblem('kits'), /not a full path/);
+  assert.match(g.folderProblem(''), /no folder given/);
+  const quoted = path.join(dir, 'a"b');                              // a kit in such a folder is not set up
+  fs.mkdirSync(path.join(quoted, 'tools'), { recursive: true });
+  fs.writeFileSync(path.join(quoted, 'tools/setup-linux.sh'), '#!/bin/sh\n');
+  assert.match(g.setupScript({ name: 'T', setup: { linux: 'tools/setup-linux.sh' } }, quoted, 'linux').reason, /^T: .*character "/);
+});
+
 test('setupShell: one after another, a failed one is named, the terminal waits', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rwb-gk-'));
   fs.mkdirSync(path.join(dir, 'ok kit'));

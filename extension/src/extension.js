@@ -47,10 +47,26 @@ function expand(p, base) {
   return path.resolve(base || '/', p);
 }
 
+const warnedFolders = new Set();
+/** The kit folders of the settings, without the ones kits cannot live in (each said once). */
+function kitFolders() {
+  const cfg = vscode.workspace.getConfiguration('retroWorkbench');
+  const folders = (vscode.workspace.workspaceFolders || []).map((f) => f.uri.fsPath);
+  return cfg.get('kitFolders', []).filter((p) => String(p || '').trim()).map((p) => expand(p, folders[0])).filter((d) => {
+    const bad = getkits.folderProblem(d, { mustExist: false });
+    if (bad && !warnedFolders.has(d)) {
+      warnedFolders.add(d);
+      vscode.window.showWarningMessage(`Retro Workbench: the setting Kit Folders has ${bad}; it is left out.`, 'Open the setting')
+        .then((go) => go && vscode.commands.executeCommand('workbench.action.openSettings', 'retroWorkbench.kitFolders'));
+    }
+    return !bad;
+  });
+}
+
 function searchDirs() {
   const cfg = vscode.workspace.getConfiguration('retroWorkbench');
   const folders = (vscode.workspace.workspaceFolders || []).map((f) => f.uri.fsPath);
-  const dirs = cfg.get('kitFolders', []).map((p) => expand(p, folders[0]));
+  const dirs = kitFolders();
   if (cfg.get('searchNearProject', true))
     for (const f of folders) dirs.push(f, path.dirname(f), path.join(f, 'devkits'));
   return dirs;
@@ -677,7 +693,7 @@ async function kitTarget() {
   const cfg = vscode.workspace.getConfiguration('retroWorkbench');
   const items = [];
   if (folders[0] && cfg.get('searchNearProject', true)) items.push({ label: 'Next to this folder', description: path.dirname(folders[0]), dir: path.dirname(folders[0]) });
-  for (const d of cfg.get('kitFolders', []).map((p) => expand(p, folders[0])))
+  for (const d of kitFolders())
     if (!items.some((i) => i.dir === d)) items.push({ label: 'In a kit folder of the settings', description: d, dir: d });
   items.push({ label: 'Choose a folder...', description: 'it is added to the setting Retro Workbench: Kit Folders', choose: true });
   const pick = items.length === 1 ? items[0] : await vscode.window.showQuickPick(items, { title: 'Get kits: where should they go?', ignoreFocusOut: true });
@@ -720,6 +736,8 @@ async function getKits(opts = {}) {
   }
   const dir = opts.dir || await kitTarget();
   if (!dir) return [];
+  const problem = getkits.folderProblem(dir);
+  if (problem) { vscode.window.showErrorMessage(`Get kits: ${problem}.`); return []; }
   const planned = getkits.plan(chosen, state.found.kits, dir);
   const blocked = planned.filter((e) => e.blocked);
   if (blocked.length) vscode.window.showWarningMessage(`Get kits: skipped ${blocked.map((e) => `${e.machine} (${e.blocked})`).join('; ')}`);

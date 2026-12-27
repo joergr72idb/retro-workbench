@@ -85,6 +85,22 @@ async function clone({ entries, run, log, signal }) {
 function shq(s) { return `'${String(s).replace(/'/g, "'\\''")}'`; }
 
 /**
+ * folderProblem(dir, { mustExist }) -> a reason, or null when kits can live (and build) there.
+ * Quotes, shell characters or spaces in a path break the kits' Makefiles (cc65 writes the path
+ * into its assembler files): a pasted shell line in the kit folders setting once made folders
+ * like my-first-project"exec "/... and every setup there failed.
+ */
+function folderProblem(dir, { mustExist = true } = {}) {
+  const s = String(dir || '');
+  if (!s.trim()) return 'no folder given';
+  if (!path.isAbsolute(s)) return `${s} is not a full path`;
+  const bad = s.match(/["'`$;&|<>*?\\\s\x00-\x1f]/);
+  if (bad) return `${s} contains ${/\s/.test(bad[0]) ? 'a space' : `the character ${bad[0]}`}, which the kits' builds cannot handle (use a folder without quotes, shell characters or spaces)`;
+  if (mustExist && !(fs.existsSync(s) && fs.statSync(s).isDirectory())) return `${s} is no existing folder`;
+  return null;
+}
+
+/**
  * setupScript(desc, kitDir, platform) -> { script, command } or { reason }
  * The kit's setup script for this system (setup.linux / setup.macos in retrokit.json).
  */
@@ -93,6 +109,8 @@ function setupScript(desc, kitDir, platform = process.platform) {
   if (!key) return { reason: `${desc.name}: no setup for ${platform} (Linux and macOS only; on Windows use WSL2)` };
   const rel = desc.setup && desc.setup[key];
   if (!rel) return { reason: `${desc.name}: the kit has no setup for ${key === 'macos' ? 'macOS' : 'Linux'} yet` };
+  const bad = folderProblem(kitDir);
+  if (bad) return { reason: `${desc.name}: ${bad}` };
   const script = path.join(kitDir, rel);
   if (!fs.existsSync(script)) return { reason: `${desc.name}: ${rel} is missing in ${kitDir}` };
   // through sh or bash as its first line says, so a lost exec bit does not matter
@@ -119,4 +137,4 @@ function setupShell(items) {
   return lines.join('\n');
 }
 
-module.exports = { newestTag, CATALOG, plan, clone, setupScript, setupShell, shq };
+module.exports = { newestTag, CATALOG, plan, clone, setupScript, setupShell, shq, folderProblem };
