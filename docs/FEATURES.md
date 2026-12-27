@@ -13,14 +13,15 @@ works on its own, without the workbench.
   as the way in. **Release `v0.1.2`** is the newest; `get-workbench.sh` takes it with plain `curl`.
 - **Tested:** Linux and macOS (Apple Silicon) - the workbench and all nine kits. Windows (WSL2) in part:
   install, Get kits and the setups of seven kits (on a Windows 11 Insider build); New project, Verify, Run and the web links still to do.
-- **Kits:** all nine tagged (C64, Apple II, CPC `v1.1`; Amiga, ST, PC `v1.2`; Atari XL, QL `v1.3`;
+- **Kits:** all nine tagged (C64, Apple II, CPC `v1.1`; ST, PC `v1.2`; Amiga, Atari XL, QL `v1.3`;
   ZX Spectrum `v1.4`); every setup script and both get scripts refuse to run as root. Atari XL `v1.2`
   (2026-12-27): its setup now asks for ffmpeg - on a fresh WSL it ended "ready" while `make check`
   said "NOT ready". ZX Spectrum `v1.4` (2026-12-27): a new project's make failed on macOS (`zcc` not found: make 3.81
   ignores the exported PATH); the template calls zcc by its full path.
   Atari XL `v1.3` (2026-12-27): `make run` refused to start next to the Amiga kit - its port check
   took the Amiga's serial FujiNet-PC (NetSIO off) for one on port 9997; it now reads the config
-  a FujiNet-PC runs with and skips one without NetSIO.
+  a FujiNet-PC runs with and skips one without NetSIO. Amiga `v1.3` (2026-12-28): GCC is the default
+  compiler on Linux too, and a new project no longer reads endless keys when built with GCC.
 - **Found by people using it:** the WSL test (ZIP downloads, setups run with `sudo`, the trust dialog nobody
   explained) led to warnings in the guide, the root check and a first-start paragraph; writing course material on
   top of the workbench found a test gap in the newest-tag code and the `devkits/` link bug fixed in `v0.1.1`.
@@ -98,7 +99,7 @@ works on its own, without the workbench.
   unit tests and its integration test (24/24) ran there too; they found one bug (New project
   wrote a wrong program path where `/var` and `/tmp` are links), fixed in the release.
   `get-workbench.sh` set up the portable VS Code on the Mac. The Amiga kit builds GCC 6.5 from
-  amiga-gcc on macOS (vbcc has no macOS build) and still vbcc on Linux.
+  amiga-gcc on macOS (vbcc has no macOS build), and since `v1.3` (2026-12-28) on Linux too.
 - **New kit tags** for the macOS setups, each checked on Linux again (ready, shot OK): Amiga, ST
   and PC `v1.1`, QL and ZX Spectrum `v1.2`. Get kits and `get-kits.sh` take them by themselves.
 - **Kit setups on Windows (WSL2)** ran through for six kits (Atari ST, Amiga, Apple II, C64, CPC,
@@ -149,7 +150,7 @@ Nine kits, one per machine:
 | Atari ST | GCC 13 (m68k) | STinG |
 | Sinclair QL | C68, GNU as | FujiNet, emulator only (fujinet-ql, unofficial) |
 | IBM PC/AT | Open Watcom | FujiNet |
-| Commodore Amiga | vbcc, vasm | FujiNet (serial port) |
+| Commodore Amiga | GCC 6.5 (amiga-gcc), vbcc optional | FujiNet (serial port) |
 
 A new machine joins with a new kit: the extension itself does not change.
 

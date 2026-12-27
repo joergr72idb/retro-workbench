@@ -135,8 +135,8 @@ decide before the format is fixed:
    make variables.
 
 10. **Setup for macOS in all nine kits** (since 2026-12-26: Atari ST, PC, QL, ZX and Amiga followed
-    the first four). The Amiga kit builds a different compiler there: GCC 6.5 from amiga-gcc on
-    macOS, vbcc on Linux (vbcc has no macOS build). `setup.macos` may still be `null` in a new kit.
+    the first four). The Amiga kit builds GCC 6.5 from amiga-gcc on both systems since `v1.3`
+    (vbcc is optional on Linux and has no macOS build). `setup.macos` may still be `null` in a new kit.
 11. **ROMs:** only the PC kit cannot start without ROMs the user brings (IBM AT BIOS); the Atari
     XL and Atari ST kits fall back to free ROMs (AltirraOS, EmuTOS).
 12. **Network:** the QL kit has none yet (`network.hardware` is `none yet`): an extension must not

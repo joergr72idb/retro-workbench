@@ -27,7 +27,7 @@ behave the same way (a ninth, the Amiga, followed on 2026-12-17 with everything 
 | Atari ST | `development-kit-atari-st-and-sting` | GCC 13 (m68k) | STinG |
 | Sinclair QL | `development-kit-ql-and-fujinet` | C68 | FujiNet |
 | IBM PC/AT | `development-kit-pc-and-fujinet` | Open Watcom | FujiNet |
-| Commodore Amiga | `development-kit-amiga-and-fujinet` | vbcc, vasm | FujiNet (serial port) |
+| Commodore Amiga | `development-kit-amiga-and-fujinet` | GCC (or vbcc) | FujiNet (serial port) |
 
 What they have in common:
 

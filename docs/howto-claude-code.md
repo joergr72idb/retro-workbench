@@ -142,10 +142,10 @@ Good order for the other eight machines, from easy to hard:
 5. **Atari ST, Sinclair QL**: no fujinet-lib. A small shim gives them the same `network_*` calls
    (STinG on the ST, a QDOS network driver on the QL). Quest of the Four has both. Tell Claude
    where to find them.
-6. **Amiga** (the 9th kit, `development-kit-amiga-and-fujinet`): vbcc, and FujiNet on the serial
+6. **Amiga** (the 9th kit, `development-kit-amiga-and-fujinet`): GCC, and FujiNet on the serial
    port through the kit's `lib/fujinet`. It has the same `network_*` calls, so it is like the
-   Atari XL again. Only the city has to go into a header, because vbcc's `vc` loses the quotes of
-   a `-D` string.
+   Atari XL again. Only the city has to go into a header, because the optional vbcc's `vc` loses
+   the quotes of a `-D` string.
 
 ## 7. Let Claude look into the emulator (MCP)
 

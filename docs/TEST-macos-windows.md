@@ -26,7 +26,7 @@ where we get stuck.
   retro-getting-started fetches and checks it), or on a USB stick. Check a copy:
   `shasum -a 256 retro-workbench-0.1.2.vsix` (macOS) or `sha256sum ...` (WSL) must print
   `025f582267aa6d2f3730cfd7c442156eafe0fe08214706c3992fd9c016d19731`.
-- This sheet. The kits come from GitHub through **Get kits** (public, at their newest tag: `v1.4` for the ZX Spectrum, `v1.3` for the QL and Atari XL, `v1.2` for the Amiga, Atari ST
+- This sheet. The kits come from GitHub through **Get kits** (public, at their newest tag: `v1.4` for the ZX Spectrum, `v1.3` for the QL, Atari XL and Amiga, `v1.2` for the Atari ST
   and PC, `v1.1` for the others).
 - Time: a kit's setup builds its tools from source - 10 to 60 minutes per kit. Start the setups
   first, test the rest while they run.
@@ -35,7 +35,7 @@ where we get stuck.
 
 | Kit | macOS | Windows (WSL2) |
 |---|---|---|
-| all nine | yes (`setup-macos.sh`, tested 2026-12-26; the Amiga builds amiga-gcc instead of vbcc) | yes (Linux setup) |
+| all nine | yes (`setup-macos.sh`, tested 2026-12-26) | yes (Linux setup) |
 
 Suggestion: **C64** (FujiNet, web UI, the most features) and **CPC** (quick to build) on both;
 on Windows also the **ZX Spectrum**.
