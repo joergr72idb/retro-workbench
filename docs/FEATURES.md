@@ -13,8 +13,10 @@ works on its own, without the workbench.
   as the way in. **Release `v0.1.1`** is the newest; `get-workbench.sh` takes it with plain `curl`.
 - **Tested:** Linux and macOS (Apple Silicon) - the workbench and all nine kits. Windows (WSL2) in part:
   install, Get kits, the CPC setup; New project, Verify, Run and the web links still to do.
-- **Kits:** all nine tagged (Atari XL, C64, Apple II, CPC `v1.1`; Amiga, ST, PC `v1.2`; QL, ZX Spectrum
-  `v1.3`); every setup script and both get scripts refuse to run as root.
+- **Kits:** all nine tagged (C64, Apple II, CPC `v1.1`; Atari XL, Amiga, ST, PC `v1.2`; QL, ZX Spectrum
+  `v1.3`); every setup script and both get scripts refuse to run as root. Atari XL `v1.2`
+  (2026-12-27): its setup now asks for ffmpeg - on a fresh WSL it ended "ready" while `make check`
+  said "NOT ready".
 - **Found by people using it:** the WSL test (ZIP downloads, setups run with `sudo`, the trust dialog nobody
   explained) led to warnings in the guide, the root check and a first-start paragraph; writing course material on
   top of the workbench found a test gap in the newest-tag code and the `devkits/` link bug fixed in `v0.1.1`.
