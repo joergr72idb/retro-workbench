@@ -10,7 +10,7 @@ works on its own, without the workbench.
 ## Where it stands (2026-12-26, evening)
 
 - **Public** since 2026-12-26, with [retro-getting-started](https://github.com/joergr72idb/retro-getting-started)
-  as the way in. **Release `v0.1.1`** is the newest; `get-workbench.sh` takes it with plain `curl`.
+  as the way in. **Release `v0.1.2`** is the newest; `get-workbench.sh` takes it with plain `curl`.
 - **Tested:** Linux and macOS (Apple Silicon) - the workbench and all nine kits. Windows (WSL2) in part:
   install, Get kits, the CPC setup; New project, Verify, Run and the web links still to do.
 - **Kits:** all nine tagged (C64, Apple II, CPC `v1.1`; Atari XL, Amiga, ST, PC `v1.2`; QL, ZX Spectrum
@@ -69,6 +69,11 @@ works on its own, without the workbench.
 - **The guide's first start** (2026-12-26): step 7 now says what a first-time VS Code user meets - the
   "Do you trust the authors" question, the robot head in the column of icons on the left, what the
   Retro Workbench view shows and which button helps when no kit is listed. A WSL tester asked where to click.
+- **Release `v0.1.2`** (2026-12-27): kit folders with quotes, shell characters or spaces are refused.
+  A shell line pasted into the Kit Folders setting had made folders like `my-first-project"exec "/...`;
+  Get kits cloned into them and every setup failed (cc65 writes the path into its assembler files).
+  Such settings are left out with a warning, Get kits refuses them, Set up skips a kit in one.
+  116 unit tests. sha256 `025f5822...`.
 - **Release `v0.1.1`** (2026-12-26): kits linked into a project's `devkits/` (`ln -s`) are found
   too; before, only real folders counted, though `make` found the links. 115 unit tests, the
   integration test on the installed package 25/25. sha256 `2618566e...`.
