@@ -147,7 +147,7 @@ Nine kits, one per machine:
 | Amstrad/Schneider CPC | SDCC, RASM | M4 board |
 | ZX Spectrum | z88dk | Spectranet |
 | Atari ST | GCC 13 (m68k) | STinG |
-| Sinclair QL | C68 | none yet |
+| Sinclair QL | C68, GNU as | FujiNet, emulator only (fujinet-ql, unofficial) |
 | IBM PC/AT | Open Watcom | FujiNet |
 | Commodore Amiga | vbcc, vasm | FujiNet (serial port) |
 
