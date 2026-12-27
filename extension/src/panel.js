@@ -1,6 +1,7 @@
 // HTML of the shots panel: one card per machine with screenshot and text screen. No VS Code in
 // here: the caller passes imageUri() to turn a file path into a webview URI.
 'use strict';
+const { COLUMNS } = require('./memory');
 
 function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -18,6 +19,15 @@ function toolchain(desc) {
   return { emulator: typeof desc.emulator === 'string' ? desc.emulator : '', tools, credits };
 }
 
+/** The size overview above the cards (memory.overview's rows): one line per machine and area. */
+function overviewTable(rows) {
+  if (!rows || !rows.length) return '';
+  return `<table class="sizes"><caption>Size and memory after the last build</caption>
+<tr>${COLUMNS.map(([, title]) => `<th>${esc(title)}</th>`).join('')}</tr>
+${rows.map((r) => `<tr class="${esc(r.level)}" title="${esc(r.note)}">${COLUMNS.map(([k]) => `<td>${esc(r[k])}</td>`).join('')}</tr>`).join('\n')}
+</table>`;
+}
+
 /**
  * shots: [{ machine, name, state: 'ok'|'failed'|'running'|'mcp', when, png, txt, image, detail,
  *           good: { state: same|differs|none, text, png },
@@ -25,12 +35,13 @@ function toolchain(desc) {
  *           versions: [{ name, version }] (the kit's make versions), notes: [text] (its make check) }]
  *   png: a file path (shown through imageUri), image: a data: URI (MCP screenshots); good: the
  *   comparison with the machine's good shot (good.js), good.png the good screenshot's path.
+ * overview: memory.overview's rows, shown as a table above the cards (none: no table).
  * nonce: with one, ok cards get a "Keep as good" button and the page a script (that nonce only)
  * that posts { cmd: 'keepGood', machine } to the extension; without, the page has no script.
  * web: the kit's web links (web.js): with a nonce they post { cmd: 'openWeb', machine, web: i }
  * (the extension opens only the kit's own links, in the system's browser), without: plain text.
  */
-function html(shots, { cspSource = '', imageUri = (p) => p, title = 'Shots', nonce = '' } = {}) {
+function html(shots, { cspSource = '', imageUri = (p) => p, title = 'Shots', nonce = '', overview = [] } = {}) {
   const cards = shots.map((s) => {
     const img = s.image ? `<img src="${esc(s.image)}" alt="${esc(s.name)} screen">`
       : s.png ? `<img src="${esc(imageUri(s.png))}" alt="${esc(s.name)} screen">`
@@ -95,10 +106,17 @@ function html(shots, { cspSource = '', imageUri = (p) => p, title = 'Shots', non
   .web.down .where { opacity: .6; }
   .web .where { font-size: .9em; opacity: .8; }
   .note { font-size: .85em; margin-top: 6px; padding: 2px 6px; border-left: 3px solid var(--vscode-editorWarning-foreground, #c90); }
+  .sizes { border-collapse: collapse; margin-bottom: 12px; font-size: .85em; }
+  .sizes caption { text-align: left; font-weight: bold; padding-bottom: 4px; }
+  .sizes th, .sizes td { text-align: left; padding: 2px 12px 2px 6px; border-bottom: 1px solid var(--vscode-panel-border, #8884); }
+  .sizes .warning { color: var(--vscode-editorWarning-foreground, #c90); }
+  .sizes .error { color: var(--vscode-errorForeground, #c33); }
+  .sizes .none { opacity: .7; }
   .versions pre { font-size: 10px; }
   h2 button { float: right; font-size: .8em; padding: 1px 6px; color: var(--vscode-button-secondaryForeground); background: var(--vscode-button-secondaryBackground); border: none; border-radius: 2px; cursor: pointer; }
 </style></head>
 <body>
+${overviewTable(overview)}
 ${shots.length ? `<main>\n${cards}\n</main>` : '<p class="empty">No shots yet: use Shot on a machine, or "Build and shot all target machines".</p>'}
 ${nonce ? `<script nonce="${esc(nonce)}">
   const vscode = acquireVsCodeApi();

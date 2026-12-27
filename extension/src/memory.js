@@ -191,4 +191,39 @@ function check(mem, file) {
   });
 }
 
-module.exports = { WARN, READERS, num, validate, locate, check, mapsUnder, cc65Map, sdccMap, z88dkMap, watcomMap, tosHeader, hunkHeader, qdosXtcc };
+/**
+ * The size overview, one row per machine and area: builds = [{ machine, name, ok, size, warnings,
+ * errors, memory }] (size: the program file's bytes; memory: { results } | { missing } | { error } |
+ * undefined). Rows: { machine, name, program, area, used, free, percent, level, warnings, note }, all text
+ * but level = ok | warning | error | none (built, not checked).
+ */
+function overview(builds) {
+  const rows = [];
+  for (const b of builds) {
+    const base = { machine: b.machine, name: b.name, program: b.size === undefined ? '-' : fmtKB(b.size),
+      warnings: b.errors ? `${b.errors} errors, ${b.warnings || 0} warnings` : String(b.warnings || 0) };
+    const none = { area: '-', used: '-', free: '-', percent: '-' };
+    const m = b.memory;
+    if (m && m.results && m.results.length) {
+      for (const x of m.results) rows.push({ ...base, area: x.area, used: `${fmtKB(x.used)} of ${fmtKB(x.avail)}`,
+        free: x.used > x.avail ? `${fmtKB(x.used - x.avail)} too much` : fmtKB(x.avail - x.used),
+        percent: `${Math.round(x.ratio * 100)} %`, level: x.level, note: b.ok || x.level === 'error' ? x.text : `build failed; ${x.text}` });
+    } else if (!b.ok) rows.push({ ...base, ...none, level: 'error', note: 'build failed' });
+    else rows.push({ ...base, ...none, level: 'none', note: `not checked: ${(m && (m.missing || m.error)) || 'the kit names no memory limits'}` });
+  }
+  return rows;
+}
+
+const COLUMNS = [['name', 'Machine'], ['program', 'File'], ['area', 'Area'], ['used', 'Used'], ['free', 'Free'], ['percent', 'Full'], ['warnings', 'Warnings']];
+
+/** The overview as aligned text lines, for the output channel. */
+function overviewText(rows) {
+  const w = COLUMNS.map(([k, title]) => Math.max(title.length, ...rows.map((r) => r[k].length)));
+  const line = (cells) => cells.map((c, i) => c.padEnd(w[i])).join('  ');
+  return [line(COLUMNS.map((c) => c[1])), ...rows.map((r) => {
+    const mark = { error: '  <- ' + (r.area === '-' ? r.note : 'does not fit'), warning: '  <- nearly full', none: `  (${r.note})` }[r.level] || '';
+    return (line(COLUMNS.map(([k]) => r[k])) + mark).trimEnd();
+  })].map((l) => l.trimEnd());
+}
+
+module.exports = { overview, overviewText, COLUMNS, WARN, READERS, num, validate, locate, check, mapsUnder, cc65Map, sdccMap, z88dkMap, watcomMap, tosHeader, hunkHeader, qdosXtcc };

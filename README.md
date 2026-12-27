@@ -14,6 +14,23 @@ MCP servers); the workbench drives them. A new machine joins a project by import
 
 What it does today, and what not yet: [docs/FEATURES.md](docs/FEATURES.md).
 
+## What it checks for you
+
+**Verify** builds the program for every machine of the project, runs each one in its emulator and
+takes a screenshot. When you change shared code or port to another machine, it shows what broke:
+
+- **Did the screen change?** *Keep as good* keeps a machine's shot; every later one is compared with
+  it, the picture pixel by pixel and the text line by line. Commit the good shots and the whole team
+  compares with the same screens.
+- **Do all machines show the same text?** The text screens are compared with a reference machine's,
+  whether they are 32, 40 or 80 columns wide.
+- **Does it still fit?** After each build the program's size is checked against the machine's
+  memory: a warning above 90 %, a failed build above 100 %. One table shows size, free memory and
+  warnings for all machines (newer than release 0.1.2).
+- **What did the compiler say?** Errors and warnings of every machine are in the Problems view.
+
+How to use them: [extension/README.md](extension/README.md).
+
 ## Getting it
 
 - **The quick way:** `get-workbench.sh` from
@@ -27,7 +44,8 @@ What it does today, and what not yet: [docs/FEATURES.md](docs/FEATURES.md).
 Tested on Linux and macOS (Apple Silicon): the workbench and all nine kits. Windows (WSL2) is partly
 tested (2026-12-26): `get-workbench.sh` installs the workbench into the Windows VS Code, which opens
 it on the Ubuntu side (**WSL: Ubuntu**); Get kits clones the kits at their newest tags, and the
-setups run there (the CPC so far). Building, Verify and Run on WSL are next.
+setups of six kits ran through there (Atari ST, Amiga, Apple II, C64, CPC, ZX Spectrum). New project,
+Verify and Run in the workbench on WSL are next.
 
 ## More
 

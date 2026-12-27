@@ -135,6 +135,10 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
   (Verify takes no shot). The map is found through `"map"` in the project file, beside the program,
   or as the only `.map` below the machine's folder; without one the machine shows why it was not
   checked.
+- **Size overview** (2026-12-27): the shots panel starts with a table of all project machines built
+  since VS Code started: file size (the whole disk image where the project names one), memory used and free per area, how full it is, and the
+  number of compiler warnings. A machine that is nearly full, too big, failed or not checked is
+  marked. After **Verify** the same table is in the output "Retro Workbench".
 - For AI agents (the `...` menu above the view):
   - **Write the MCP config** adds a server per target machine to `.vscode/mcp.json` (VS Code) and
     `.mcp.json` (Claude Code): the kit's stdio server (`python3 <kit>/tools/xx_mcp.py`, an

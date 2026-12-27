@@ -33,6 +33,7 @@ const state = {
   mcp: new Map(),      // machine -> McpClient
   busy: new Map(),     // machine -> what runs now
   problems: new Map(), // machine -> compiler messages of its last build
+  built: new Map(),    // machine -> { ok, size, errors, warnings } of its last build (the size overview)
   memory: new Map(),   // machine -> { file, results } or { missing } or { error } after its last build
   disks: new Map(),    // machine -> { ok, image, when } or { ok: false, image, error } of its last disk image
   web: new Map(),      // 'machine:i' -> true while the web link's port answers (pollWeb)
@@ -305,6 +306,7 @@ async function build(machine, signal) {
   return busy(machine, 'building', async () => {
     state.problems.delete(machine);
     state.memory.delete(machine);
+    state.built.delete(machine);
     state.disks.delete(machine);
     publishProblems();
     const r = await run(cmd, cwd, { log: logRun(machine, cmd, cwd), signal });
@@ -332,6 +334,12 @@ async function build(machine, signal) {
       r.disk = d;
       if (!d.ok) { out.appendLine(`[${machine}] build failed: no disk image (${d.error})`); r.code = 1; r.diskFailed = true; }
     }
+    if (t) {
+      let size;
+      if (r.code === 0 || r.memory) try { size = fs.statSync(t.program).size; } catch { /* no program */ }
+      state.built.set(machine, { ok: r.code === 0, size, errors: r.errors, warnings: r.warnings });
+    }
+    updatePanel();
     return r;
   });
 }
@@ -390,6 +398,12 @@ function checkMemory(machine) {
   publishProblems();
   tree.changed();
   return rec;
+}
+
+/** The size overview's rows (memory.overview): the project's machines built since VS Code started. */
+function sizeOverview() {
+  return memory.overview(state.targets.filter((t) => state.built.has(t.machine)).map((t) => ({
+    machine: t.machine, name: kitOf(t.machine)?.desc.name || t.machine, ...state.built.get(t.machine), memory: state.memory.get(t.machine) })));
 }
 
 /** The line of a machine's entry in retroworkbench.json (0 if not found), for the Problems view. */
@@ -573,6 +587,8 @@ async function verify(machines, opts = {}) {
     }
   });
   if (state.project && state.project.compare && results.length > 1) await compareCommand();
+  const sizes = sizeOverview();
+  if (sizes.length) out.appendLine(`\nsize and memory after the last build:\n${memory.overviewText(sizes).map((l) => `  ${l}`).join('\n')}`);
   const bad = results.filter((r) => !r.ok);
   // shots that ran but no longer look like the machine's good shot
   for (const r of results) if (r.ok && state.shots.get(r.machine)?.good?.state === 'differs') r.changed = true;
@@ -930,6 +946,7 @@ function updatePanel() {
     cspSource: w.cspSource,
     nonce: crypto.randomBytes(16).toString('base64'),
     title: 'Retro Workbench: shots',
+    overview: sizeOverview(),
     imageUri: (p) => {
       let v = 0;
       try { v = fs.statSync(p).mtimeMs; } catch { /* gone */ }
@@ -1414,7 +1431,7 @@ function activate(context) {
     context.subscriptions.push(once);
   }
   // for the integration test and for other extensions
-  return { ready, refresh, state, webLinks, pollWeb, openWeb, newProject, addMachine, portCheck, keepGood, goodDir, getKits, setupKits, diagnostics: () => diagnostics, checkMemory, openInspector, inspectors, compareShots: compareCommand, makeDisk, diskRun, build, shot, shotAll, verify, generateMcp, syncAgents, mcpConnect, kitOf, targetOf, shotStore };
+  return { ready, refresh, state, webLinks, pollWeb, openWeb, newProject, addMachine, portCheck, keepGood, goodDir, getKits, setupKits, diagnostics: () => diagnostics, checkMemory, sizeOverview, openInspector, inspectors, compareShots: compareCommand, makeDisk, diskRun, build, shot, shotAll, verify, generateMcp, syncAgents, mcpConnect, kitOf, targetOf, shotStore };
 }
 
 // the walkthrough of package.json (contributes.walkthroughs), as VS Code's Help > Welcome shows it

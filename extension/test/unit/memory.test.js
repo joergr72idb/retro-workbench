@@ -142,3 +142,28 @@ test('validate: unknown reader, empty areas, bad ranges', () => {
   assert.strictEqual(M.num('$FF58'), 0xFF58);
   assert.strictEqual(M.num('65536'), 65536);
 });
+
+test('overview: a row per area, too big, not checked, failed; the text table and the panel', () => {
+  const { overview, overviewText } = require('../../src/memory');
+  const { html } = require('../../src/panel');
+  const area = (used, avail, level) => ({ area: 'RAM', used, avail, ratio: used / avail, level, text: 't', note: '' });
+  const rows = overview([
+    { machine: 'amiga', name: 'Amiga', ok: true, size: 20480, warnings: 2, errors: 0, memory: { results: [area(20480, 524288, 'ok')] } },
+    { machine: 'c64', name: 'C64 <b>', ok: false, size: 51200, warnings: 0, errors: 0, memory: { results: [area(51200, 40960, 'error')] } },
+    { machine: 'cpc', name: 'CPC', ok: true, size: 1024, memory: { missing: 'no linker map' } },
+    { machine: 'ql', name: 'QL', ok: false, errors: 3, warnings: 1 },
+  ]);
+  assert.deepStrictEqual(rows.map((r) => r.level), ['ok', 'error', 'none', 'error']);
+  assert.strictEqual(rows[0].free, '492.0 KB');
+  assert.strictEqual(rows[0].warnings, '2');
+  assert.strictEqual(rows[1].free, '10.0 KB too much');
+  assert.strictEqual(rows[3].warnings, '3 errors, 1 warnings');
+  const text = overviewText(rows);
+  assert.strictEqual(text.length, 5);
+  assert.match(text[2], /125 %.*does not fit$/);
+  assert.match(text[3], /not checked: no linker map/);
+  assert.match(text[4], /build failed$/);
+  const h = html([], { overview: rows });
+  assert.match(h, /<tr class="error"[^>]*><td>C64 &lt;b&gt;<\/td>/);
+  assert.doesNotMatch(html([]), /<table/);
+});

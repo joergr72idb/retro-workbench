@@ -260,6 +260,11 @@ async function run() {
         const r = await api.build('c64');
         assert.strictEqual(r.code, 1, 'the build counts as failed');
         assert.ok(r.memory, 'because of memory');
+        const rows = api.sizeOverview(), row = (m) => rows.find((x) => x.machine === m);
+        assert.strictEqual(row('c64').level, 'error', JSON.stringify(rows));
+        assert.match(row('c64').free, /too much$/);
+        assert.strictEqual(row('atari-st').level, 'ok', JSON.stringify(rows));
+        assert.notStrictEqual(row('atari-st').program, '-', 'the program file has a size');
         const ds = api.diagnostics().get(vscode.Uri.file(s.project.file)) || [];
         const d = ds.find((x) => x.source === 'c64 (memory)');
         assert.ok(d && d.severity === vscode.DiagnosticSeverity.Error, ds.map((x) => x.message).join('\n'));
