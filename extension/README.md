@@ -196,7 +196,7 @@ GitHub repository.
 
 ```sh
 python3 -I tools/package.py
-code --install-extension ../dist/retro-workbench-0.1.3.vsix
+code --install-extension ../dist/retro-workbench-0.1.4.vsix
 ```
 
 Raise `version` in `package.json` for a new release: VS Code installs a .vsix over an older
@@ -301,7 +301,7 @@ New project, step by step: where it goes, the machines, the result (the project 
 tools/test.sh      # unit tests: kits, project file, command filling, runner, MCP client, panel
 tools/itest.sh     # in a real VS Code: 4 machines built and shot, MCP against a running C64 emulator
 RWB_PROJECT=../../my-game tools/itest.sh   # a real project: every target built and shot
-RWB_VSIX=../dist/retro-workbench-0.1.3.vsix tools/itest.sh   # the same on the installed package
+RWB_VSIX=../dist/retro-workbench-0.1.4.vsix tools/itest.sh   # the same on the installed package
 tools/tour.sh ../docs/images/new   # the docs' screenshots, from real runs (see below)
 ```
 
@@ -329,9 +329,10 @@ project, three hidden emulators at a time (about a minute); its `core/main.c` ha
 
 ## Status
 
-Version 0.1.3 (2026-12-28). Everything above works on Linux with all nine kits; macOS (Apple Silicon)
+Version 0.1.4 (2026-12-28). Everything above works on Linux with all nine kits; macOS (Apple Silicon)
 was tested with earlier versions, Windows (WSL2) in part: install, Get kits and the kits' setups. The inspector
-shows functions, not single C lines: no line-by-line source view. What is new and what is still open:
+shows functions, not single C lines: no line-by-line source view. The upload to the
+M4 card was tried against a test server, not yet on a real CPC. What is new and what is still open:
 [docs/FEATURES.md](../docs/FEATURES.md).
 
 ## Licence

@@ -10,7 +10,7 @@ works on its own, without the workbench.
 ## Where it stands (2026-12-26, evening)
 
 - **Public** since 2026-12-26, with [retro-getting-started](https://github.com/joergr72idb/retro-getting-started)
-  as the way in. **Release `v0.1.3`** is the newest; `get-workbench.sh` takes it with plain `curl`.
+  as the way in. **Release `v0.1.4`** is the newest; `get-workbench.sh` takes it with plain `curl`.
 - **Tested:** Linux and macOS (Apple Silicon) - the workbench and all nine kits. Windows (WSL2) in part:
   install, Get kits and the setups of seven kits (on a Windows 11 Insider build); New project, Verify, Run and the web links still to do.
 - **Kits:** all nine tagged (C64, Apple II `v1.3`; Amiga, CPC, PC `v1.4`; Atari ST, Atari XL, QL, ZX Spectrum
@@ -29,7 +29,7 @@ works on its own, without the workbench.
   top of the workbench found a test gap in the newest-tag code and the `devkits/` link bug fixed in `v0.1.1`.
 - **Next:** the rest of the WSL test ([TEST-macos-windows.md](TEST-macos-windows.md)).
 
-## Newest: names on all nine machines, and the way to the real one (2026-12-28, newer than release 0.1.3)
+## Newest: names on all nine machines, and the way to the real one (2026-12-28, release 0.1.4)
 
 - **Names on the Amiga, Atari ST, QL and PC** in the inspector: these machines load a program anywhere in
   memory. The inspector finds it in the system's own list (GEMDOS's current process, QDOS's jobs, DOS's
@@ -123,6 +123,9 @@ works on its own, without the workbench.
 - **The guide's first start** (2026-12-26): step 7 now says what a first-time VS Code user meets - the
   "Do you trust the authors" question, the robot head in the column of icons on the left, what the
   Retro Workbench view shows and which button helps when no kit is listed. A WSL tester asked where to click.
+- **Release `v0.1.4`** (2026-12-28): names on all nine machines in the inspector, Send to the real machine,
+  Start program, Report a problem. 142 unit tests; the full VS Code test ran on the installed package
+  (Linux). The test sheet has the sha256.
 - **Release `v0.1.3`** (2026-12-28): the inspector's code view and watch list, new kit folders noticed,
   the machine layer's new calls in New project, the size overview for all machines, the project
   server (start, stop, log). 131 unit tests; the full VS Code test ran on the installed package
