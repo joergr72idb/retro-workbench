@@ -109,10 +109,10 @@ async function refresh() {
     if (r.code !== 0) out.appendLine(`[${k.desc.machine}] make check: not ready\n${r.output.trim()}`);
     const nt = versions.notes(r.output);
     if (nt.length) state.notes.set(k.desc.machine, nt); else state.notes.delete(k.desc.machine);
-    state.versions.delete(k.desc.machine);
-    if (r.code === 0 && k.desc.commands.versions) {
+    if (r.code !== 0 || !k.desc.commands.versions) state.versions.delete(k.desc.machine);     // else the old ones stay until the new are read
+    else {
       const v = await run(k.desc.commands.versions, k.dir);
-      if (v.code === 0) state.versions.set(k.desc.machine, versions.parse(v.output));
+      if (v.code === 0) state.versions.set(k.desc.machine, versions.parse(v.output)); else state.versions.delete(k.desc.machine);
     }
     tree.changed();
   }));
@@ -1393,18 +1393,23 @@ async function openInspector(machine) {
     const me = insp.waiting = {};
     while (insp.waiting === me) {
       let r;
-      try { r = await call('wait_for_stop', { timeout_ms: 500 }); } catch { return; }
+      try { r = await call('wait_for_stop', { timeout_ms: 500 }); } catch { if (insp.waiting === me) insp.waiting = null; return; }
       if (insp.waiting !== me) return;
-      if (!r.isError && debugtext.isStopped(r.text)) { insp.waiting = null; await showStop(caps, 'breakpoint: stopped'); return; }
-      if (r.isError && !/time|timeout/i.test(r.text)) return;       // e.g. no breakpoint set
+      if (!r.isError && debugtext.isStopped(r.text)) { insp.waiting = null; insp.stopped = true; await showStop(caps, 'breakpoint: stopped'); return; }
+      if (r.isError && !/time|timeout/i.test(r.text)) { insp.waiting = null; return; }       // e.g. no breakpoint set
       await new Promise((done) => setTimeout(done, 200));
     }
+  };
+  /** Is the machine stopped already? Its server knows; where it cannot say (no breakpoint yet), what happened here last. */
+  const isStoppedNow = async () => {
+    try { const r = await call('wait_for_stop', { timeout_ms: 50 }); if (!r.isError) return debugtext.isStopped(r.text); } catch { /* as below */ }
+    return !!insp.stopped;
   };
   insp.handle = async (m) => {
     const caps = inspector.capabilities(insp.tools);
     try {
       if (m.cmd === 'ready') { status(); post({ kind: 'watch', rows: insp.watch.map((w) => ({ expr: w.expr, address: '', hex: '', dec: '' })), names: programNames(machine, insp).why }); return; }
-      if (m.cmd === 'start') { await mcpStart(machine); await renderInspector(machine); return; }
+      if (m.cmd === 'start') { insp.stopped = false; await mcpStart(machine); await renderInspector(machine); return; }
       if (m.cmd === 'connect') { await renderInspector(machine); return; }
       if (m.cmd === 'screen' || m.cmd === 'screenshot') {
         const tool = m.cmd === 'screenshot' ? 'screenshot' : caps.screen;
@@ -1453,13 +1458,20 @@ async function openInspector(machine) {
       else if (m.cmd === 'pause') r = await call('pause');
       else if (m.cmd === 'continue') r = await call(caps.continue);
       else if (m.cmd === 'registers') { await showStop(caps, 'registers'); return; }
-      else if (m.cmd === 'bpadd') r = await call('breakpoint', { action: 'add', addr: await address(m.addr) });
+      else if (m.cmd === 'bpadd') {
+        // added while the machine runs: from now on look out for the stop, as after Continue
+        const look = caps.waitForStop && !insp.waiting && !await isStoppedNow();
+        r = await call('breakpoint', { action: 'add', addr: await address(m.addr) });
+        if (look && !r.isError && !insp.waiting) waitForStop(caps);
+      }
       else if (m.cmd === 'bplist') r = await call('breakpoint', { action: 'list' });
       else if (m.cmd === 'bpclear') r = await call('breakpoint', { action: 'clear' });
       else return;
       post({ kind: 'out', text: `${m.cmd}: ${r.text || (r.isError ? 'error' : 'ok')}`, error: r.isError });
+      if (!r.isError && ['pause', 'step', 'over', 'out'].includes(m.cmd)) insp.stopped = true;
       if (!r.isError && ['pause', 'step', 'over', 'out'].includes(m.cmd)) await showStop(caps, m.cmd === 'pause' ? 'paused' : 'stopped');
       if (!r.isError && m.cmd === 'continue') {
+        insp.stopped = false;
         post({ kind: 'where', text: 'running', source: null });
         if (caps.waitForStop && caps.breakpoint) waitForStop(caps);
       }

@@ -55,6 +55,8 @@ works on its own, without the workbench.
 - **Watch list:** variables by name or address, 1 to 16 bytes, hex and decimal; read again at every
   stop or every second, changed values in colour, kept per machine.
 - **Step over** and **Step out** where the kit has them. A breakpoint that is hit shows up by itself.
+  Since 2026-12-28 (after `v0.1.4`) also one that was added while the program runs, without
+  another Continue.
   Names work in the memory and breakpoint fields too (`main`, `score+1`).
 - **Fixed:** Continue (CPC, Amiga) and Registers (CPC) were greyed out although the servers have them.
 - **Kits for it:** C64 and Apple II `v1.3` and Atari XL `v1.5` write a label file in new projects, so

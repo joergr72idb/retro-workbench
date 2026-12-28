@@ -64,14 +64,26 @@ async function one(api, m) {
     if (named && caps.breakpoint && caps.breakpoint.add) {
       const bp = await ask({ cmd: 'bpadd', addr: 'tick' }, 'out');
       assert.ok(!bp.error, bp.text);
+      const found = () => insp.posted.find((x) => x.kind === 'where' && /^breakpoint/.test(x.text));
+      await sleep(1500);
+      assert.ok(!found() && !insp.waiting, 'added while stopped: that is no hit');
       await insp.handle({ cmd: 'continue' });
       let hit;
-      for (let i = 0; i < 40 && !hit; i++) { await sleep(250); hit = insp.posted.find((x) => x.kind === 'where' && /^breakpoint/.test(x.text)); }
+      for (let i = 0; i < 40 && !hit; i++) { await sleep(250); hit = found(); }
       assert.ok(hit && /in tick$/.test(hit.text), `breakpoint on tick: ${hit ? hit.text : JSON.stringify(insp.posted).slice(0, 400)}`);
       for (let i = 0; i < 20 && !(last('watch') && last('dis')); i++) await sleep(200);
       log.push(`${hit.text} [${hit.source}]`, ...(last('dis')?.rows || []).slice(0, 5).map((r) => `${r.label ? `${r.label}: ` : ''}${r.pc ? '>' : ' '} ${r.address} ${r.text}`));
       assert.match(hit.source || '', /^tick in main\.c$/);
       if (caps.out) { const o = await ask({ cmd: 'out' }, 'where'); log.push(`out: ${o.text}`); assert.match(o.text, /in main \+/); }
+      await insp.handle({ cmd: 'bpclear' });
+      // added while the program runs: the stop is noticed without another Continue
+      await insp.handle({ cmd: 'continue' });
+      await sleep(1500);
+      assert.ok(!(await ask({ cmd: 'bpadd', addr: 'tick' }, 'out')).error, 'breakpoint while running');
+      hit = null;
+      for (let i = 0; i < 40 && !hit; i++) { await sleep(250); hit = found(); }
+      assert.ok(hit && /in tick$/.test(hit.text), `added while running: ${hit ? hit.text : 'the stop was not noticed'}`);
+      log.push(`added while running: ${hit.text}`);
       await insp.handle({ cmd: 'bpclear' });
     }
     if (caps.continue) assert.ok(!(await ask({ cmd: 'continue' }, 'out')).error, 'continue');
