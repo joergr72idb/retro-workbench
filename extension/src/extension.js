@@ -17,6 +17,7 @@ const inspector = require('./inspector');
 const symbols = require('./symbols');
 const relocate = require('./relocate');
 const real = require('./real');
+const report = require('./report');
 const debugtext = require('./debugtext');
 const compare = require('./compare');
 const newproject = require('./newproject');
@@ -420,6 +421,74 @@ async function diskRun(machine, signal) {
   if (ok) out.appendLine(`[${machine}] disk image: ${image}`);
   tree.changed();
   return rec;
+}
+
+const reports = new Set();       // the report.md files of this session: saving one packs its zip again
+
+/**
+ * A problem report: a folder with report.md and the last pictures, and the zip of it: { dir, zip, text }.
+ * machine: null = the workbench as a whole. Personal things are taken out; nothing is sent.
+ */
+async function makeReport(machine, what) {
+  const kit = machine ? kitOf(machine) : null, now = new Date();
+  const two = (n) => String(n).padStart(2, '0');
+  const stamp = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}`;
+  const dir = path.join(shotStore(), 'reports', `retro-problem-${machine || 'workbench'}-${stamp}`);
+  fs.mkdirSync(dir, { recursive: true });
+  const rows = [['Retro Workbench', ctx.extension.packageJSON.version], ['VS Code', `${vscode.version}${vscode.env.remoteName ? ` (${vscode.env.remoteName})` : ''}`], ...report.computer()];
+  try { const f = fs.statfsSync(kit ? kit.dir : shotStore()); rows.push([kit ? 'Free disk space for the kit' : 'Free disk space', `${Math.round(f.bavail * f.bsize / 2 ** 30)} GB`]); } catch { /* not in this Node */ }
+  if (!vscode.workspace.isTrusted) rows.push(['Folder', 'not trusted (Restricted Mode): no kits are looked for']);
+  for (const b of state.found.broken) rows.push(['Kit that cannot be read', `${b.dir}: ${b.error || (b.problems || []).join(', ')}`]);
+  const list = (kit ? [kit] : state.found.kits).map((k) => ({ name: k.desc.name, machine: k.desc.machine, state: state.status.get(k.desc.machine) || 'not checked',
+    versions: versions.summary(state.versions.get(k.desc.machine) || [], 400), notes: state.notes.get(k.desc.machine) }));
+  let check = null;
+  if (kit) { const r = await run(kit.desc.commands.check, kit.dir); list[0].state = r.code === 0 ? 'ready' : 'not ready'; check = { title: `make check (exit ${r.code})`, text: report.tail(r.output, 80) }; }
+  const shots = [];
+  for (const m of kit ? [machine] : state.shots.keys()) {
+    const s = state.shots.get(m);
+    if (!s) continue;
+    let picture = null;
+    if (s.png && fs.existsSync(s.png)) { picture = `shot-${m}.png`; fs.copyFileSync(s.png, path.join(dir, picture)); }
+    shots.push({ name: s.name, detail: `${s.state}${s.when ? `, ${s.when}` : ''}${s.detail ? `, ${s.detail}` : ''}`, text: s.txt ? report.tail(s.txt, 60) : null, picture });
+  }
+  const file = state.project && path.join(state.project.root, project.FILE);
+  const text = report.clean(report.markdown({ what, when: now.toLocaleString(), rows, kits: list, check,
+    logs: kit ? report.logs(kit.dir) : [], shots, project: file && fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim() : null, output: report.tail(out.last(), 300) }));
+  fs.writeFileSync(path.join(dir, 'report.md'), text);
+  reports.add(path.join(dir, 'report.md'));
+  return { dir, zip: report.pack(dir), text };
+}
+
+/** Shows a file in the system's file manager; from WSL in the Windows Explorer. */
+async function showInFolder(file) {
+  if (vscode.env.remoteName === 'wsl') {
+    await run(`explorer.exe /select,"$(wslpath -w '${file.replace(/'/g, "'\\''")}')"`, path.dirname(file));       // its exit code means nothing
+  } else if (vscode.env.remoteName) { await vscode.env.clipboard.writeText(file); vscode.window.showInformationMessage(`The path is in the clipboard: ${file}`); }
+  else await vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(file));
+}
+
+/** Report a problem: which machine, what happened, then the report to look over. */
+async function reportProblem(arg) {
+  let machine = machineArg(arg);
+  if (!machine && state.found.kits.length) {
+    const p = await vscode.window.showQuickPick([{ label: 'The workbench, or several machines', machine: null },
+      ...state.found.kits.map((k) => ({ label: k.desc.name, description: state.status.get(k.desc.machine), machine: k.desc.machine }))], { placeHolder: 'What is the problem with?' });
+    if (!p) return null;
+    machine = p.machine;
+  }
+  if (machine && !kitOf(machine)) machine = null;
+  const what = await vscode.window.showInputBox({ prompt: 'What happened? One sentence is enough, you can write more in the report', placeHolder: 'I clicked Run and ...', ignoreFocusOut: true });
+  if (what === undefined) return null;
+  const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'Writing the problem report ...' }, () => makeReport(machine, what.trim()));
+  await vscode.window.showTextDocument(vscode.Uri.file(path.join(r.dir, 'report.md')));
+  out.appendLine(`problem report: ${r.zip}`);
+  vscode.window.showInformationMessage(`${path.basename(r.zip)} is ready, nothing was sent. Look the report over; when you change and save it, the zip follows.`, 'Show the zip', 'Copy the text', 'Open GitHub issues')
+    .then(async (a) => {
+      if (a === 'Show the zip') await showInFolder(r.zip);
+      if (a === 'Copy the text') await vscode.env.clipboard.writeText(fs.readFileSync(path.join(r.dir, 'report.md'), 'utf8'));
+      if (a === 'Open GitHub issues') await vscode.env.openExternal(vscode.Uri.parse('https://github.com/joergr72idb/retro-workbench/issues'));
+    });
+  return r;
 }
 
 /** Where the real machine's programs go (the user's own settings: addresses and folders do not belong in a project). */
@@ -1589,7 +1658,7 @@ let ensureStarted = () => Promise.resolve();
 function activate(context) {
   extensionDir = context.extensionPath;
   ctx = context;
-  out = vscode.window.createOutputChannel('Retro Workbench');
+  out = report.recorder(vscode.window.createOutputChannel('Retro Workbench'));
   tree = new Tree();
   const reg = (id, fn) => context.subscriptions.push(vscode.commands.registerCommand(id, fn));
   diagnostics = vscode.languages.createDiagnosticCollection('retro-workbench');
@@ -1702,6 +1771,8 @@ function activate(context) {
   reg('retroWorkbench.inspect', onMachine(openInspector, 'Inspect which machine?'));
   reg('retroWorkbench.compare', compareCommand);
   reg('retroWorkbench.makeDisk', onMachine(makeDisk, 'Disk image of which machine?'));
+  reg('retroWorkbench.report', guard(reportProblem));
+  context.subscriptions.push(vscode.workspace.onDidSaveTextDocument((d) => { if (reports.has(d.uri.fsPath)) report.pack(path.dirname(d.uri.fsPath)); }));
   reg('retroWorkbench.sendReal', onMachine((m) => sendReal(m), 'Send to which real machine?'));
   reg('retroWorkbench.mcpDisconnect', onMachine(async (m) => { state.mcp.get(m)?.stop(); state.mcp.delete(m); tree.changed(); }));
   reg('retroWorkbench.openKit', onMachine(async (m) => {
@@ -1741,7 +1812,7 @@ function activate(context) {
     context.subscriptions.push(once);
   }
   // for the integration test and for other extensions
-  return { ready, refresh, state, webLinks, pollWeb, pollKits, openWeb, newProject, addMachine, portCheck, keepGood, goodDir, getKits, setupKits, diagnostics: () => diagnostics, checkMemory, sizeOverview, startServer, stopServer, openInspector, inspectors, compareShots: compareCommand, makeDisk, diskRun, sendReal, build, shot, shotAll, verify, generateMcp, syncAgents, mcpConnect, kitOf, targetOf, shotStore };
+  return { ready, refresh, state, webLinks, pollWeb, pollKits, openWeb, newProject, addMachine, portCheck, keepGood, goodDir, getKits, setupKits, diagnostics: () => diagnostics, checkMemory, sizeOverview, startServer, stopServer, openInspector, inspectors, compareShots: compareCommand, makeDisk, diskRun, sendReal, makeReport, build, shot, shotAll, verify, generateMcp, syncAgents, mcpConnect, kitOf, targetOf, shotStore };
 }
 
 // the walkthrough of package.json (contributes.walkthroughs), as VS Code's Help > Welcome shows it

@@ -136,6 +136,7 @@ Note for each step: OK / problem (exact message) / how long it took.
 
 - The **Retro Workbench** output (View > Output, pick "Retro Workbench") has every command and its
   output: copy the part around the error.
+- With a workbench newer than 0.1.3: **Report a problem** (the view's `...` menu) puts all of this into one zip.
 - A setup step's log: `build/logs/<part>.log` in the kit's folder.
 - `make check` and `make versions` in the kit's folder say what is there and what is missing.
 - A screenshot of the window helps, too.

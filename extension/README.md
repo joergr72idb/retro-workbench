@@ -85,6 +85,12 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
   none: it needs `-ms` in its `qcc` line), not on the Amiga, CPC and QL.
   The PC kit has no disassembler. What a kit's server lacks is greyed out
   with the reason; the panel reads it from the server's tool list (2026-12-22).
+- **Report a problem** (a machine's menu, the view's `...` menu, or the view itself when no kit is found): asks
+  what happened and writes one zip with everything somebody needs to help: the versions of the workbench, VS
+  Code, the system and the kits, `make check`, the end of the kit's newest logs, the last shot, the project
+  file and the last output. Home folder, login, computer and WLAN name, mail and network addresses and
+  passwords are taken out. The report opens for you to look over (save a change and the zip follows);
+  **nothing is sent**, you decide who gets it. The zips are in `.retroworkbench/reports/`.
 - **Send to the real machine** (menu of a machine in the project): builds, then sends the program where
   you said the first time. **A folder** gets a disk image from the kit's `make disk`: the folder your
   TNFS server shares (a FujiNet mounts it from there) or an SD card. **The CPC's M4 card** gets the

@@ -37,6 +37,8 @@ works on its own, without the workbench.
   only then uses the names. An older build in the emulator is noticed and said.
 - **Send to the real machine:** builds and copies a disk image into a folder (a TNFS server's share, an SD
   card), or uploads to the CPC's M4 card and starts the program there.
+- **Report a problem:** one zip with versions, `make check`, the kit's logs, the last shot and the last output, without
+  personal names, folders and addresses. It opens for a look; nothing is sent.
 - **Start program** in the inspector on the QL and CPC, which wait at their prompt after `make mcp`.
 - **Watch** knows `int`: 4 bytes on the 68000 machines, 2 on the others.
 - **Kits** (ST, QL `v1.5`; PC, CPC `v1.4`): new ST projects write a label file, new QL projects qld's map, new PC projects' maps have static

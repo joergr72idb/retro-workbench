@@ -501,6 +501,23 @@ async function run() {
         fs.rmSync(box, { recursive: true, force: true });
       }
     });
+    await step('problem report: the C64\'s and the whole workbench\'s, no personal data, saving packs the zip again', async () => {
+      const os = require('os'), user = os.userInfo().username, r = await api.makeReport('c64', 'It is a test.');
+      const inZip = async (z) => (await require('../../src/runner').run(`python3 -I -c 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); z.testzip(); print(*z.namelist()); print(z.read(z.namelist()[0]).decode())' '${z}'`, '/')).output;
+      const all = await api.makeReport(null, '');
+      try {
+        for (const part of ['It is a test.', '- Retro Workbench: ', '- VS Code: ', '(c64): ready - kit ', '## make check (exit 0)', 'the kit is ready', '## Last shot', 'shot-c64.png', '## Project file', '"Integration test"', '## Last output', '[c64] ']) assert.ok(r.text.includes(part), `missing: ${part}`);
+        for (const x of [r, all]) assert.ok(!x.text.includes(os.homedir()) && !new RegExp(`(?<![\\w-])${user}(?![\\w-])`, 'i').test(x.text), 'the login name is in it');
+        assert.match(await inZip(r.zip), /report\.md \S+shot-c64\.png/);
+        assert.ok((all.text.match(/^- \*\*/gm) || []).length === s.found.kits.length, 'not all kits');
+        const doc = await vscode.workspace.openTextDocument(path.join(r.dir, 'report.md')), e = new vscode.WorkspaceEdit();
+        e.insert(doc.uri, new vscode.Position(0, 0), 'MORE WORDS\n');
+        await vscode.workspace.applyEdit(e);
+        await doc.save();
+        assert.match(await inZip(r.zip), /MORE WORDS/);
+        return `${path.basename(r.zip)}, ${Math.round(fs.statSync(r.zip).size / 1024)} KB\n${r.text.split('\n').filter((l) => /^- /.test(l)).join('\n')}`;
+      } finally { fs.copyFileSync(path.join(r.dir, 'report.md'), path.join(path.dirname(process.env.RESULT_FILE), 'report.md')); fs.rmSync(path.dirname(r.dir), { recursive: true, force: true }); }
+    });
     await step('kit folders: a kit that appears outside the workbench is found without Refresh, and gone again', async () => {
       const st = api.state, at = path.join(st.project.root, '.vscode', 'settings.json'), before = fs.readFileSync(at, 'utf8');
       const box = fs.mkdtempSync(path.join(require('os').tmpdir(), 'rwb-kits-'));

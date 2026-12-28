@@ -39,7 +39,7 @@
       {
         "view": "retroWorkbench.machines",
         "when": "isWorkspaceTrusted",
-        "contents": "No kit found. Kits are folders with a retrokit.json: next to this folder, in its devkits/ folder, or in the folders of the setting Retro Workbench: Kit Folders.\n[Get kits](command:retroWorkbench.getKits)\n[Open settings](command:workbench.action.openSettings?%22retroWorkbench%22)\n[Refresh](command:retroWorkbench.refresh)"
+        "contents": "No kit found. Kits are folders with a retrokit.json: next to this folder, in its devkits/ folder, or in the folders of the setting Retro Workbench: Kit Folders.\n[Get kits](command:retroWorkbench.getKits)\n[Open settings](command:workbench.action.openSettings?%22retroWorkbench%22)\n[Refresh](command:retroWorkbench.refresh)\n[Report a problem](command:retroWorkbench.report)"
       }
     ],
     "commands": [
@@ -62,6 +62,7 @@
       { "command": "retroWorkbench.syncAgents", "title": "Sync AGENTS.md and CLAUDE.md with the target machines", "category": "Retro Workbench", "icon": "$(sparkle)" },
       { "command": "retroWorkbench.openWeb", "title": "Open a web page of the machine (e.g. the FujiNet web UI) in your browser", "category": "Retro Workbench", "icon": "$(link-external)" },
       { "command": "retroWorkbench.copyVersions", "title": "Copy the kit's versions (for a bug report)", "category": "Retro Workbench", "icon": "$(versions)" },
+      { "command": "retroWorkbench.report", "title": "Report a problem", "category": "Retro Workbench", "icon": "$(report)" },
       { "command": "retroWorkbench.serverStart", "title": "Start the project's server", "category": "Retro Workbench", "icon": "$(play)" },
       { "command": "retroWorkbench.serverStop", "title": "Stop the project's server", "category": "Retro Workbench", "icon": "$(debug-stop)" },
       { "command": "retroWorkbench.serverLog", "title": "Show the server's log", "category": "Retro Workbench", "icon": "$(output)" },
@@ -122,7 +123,8 @@
         { "command": "retroWorkbench.getKits", "when": "view == retroWorkbench.machines", "group": "kits@1" },
         { "command": "retroWorkbench.setupKit", "when": "view == retroWorkbench.machines", "group": "kits@2" },
         { "command": "retroWorkbench.generateMcp", "when": "view == retroWorkbench.machines", "group": "agents@1" },
-        { "command": "retroWorkbench.syncAgents", "when": "view == retroWorkbench.machines", "group": "agents@2" }
+        { "command": "retroWorkbench.syncAgents", "when": "view == retroWorkbench.machines", "group": "agents@2" },
+        { "command": "retroWorkbench.report", "when": "view == retroWorkbench.machines", "group": "help@1" }
       ],
       "view/item/context": [
         { "command": "retroWorkbench.serverStart", "when": "view == retroWorkbench.machines && viewItem == server-stopped", "group": "inline" },
@@ -130,6 +132,7 @@
         { "command": "retroWorkbench.serverLog", "when": "view == retroWorkbench.machines && viewItem =~ /^server-/", "group": "1_server@1" },
         { "command": "retroWorkbench.openWeb", "when": "view == retroWorkbench.machines && viewItem =~ /^web-/", "group": "inline@0" },
         { "command": "retroWorkbench.copyVersions", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "3_kit@2" },
+        { "command": "retroWorkbench.report", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "4_help@1" },
         { "command": "retroWorkbench.openWeb", "when": "view == retroWorkbench.machines && viewItem =~ /^web-/", "group": "1_web@0" },
         { "command": "retroWorkbench.build", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "inline@1" },
         { "command": "retroWorkbench.run", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "inline@2" },
