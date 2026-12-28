@@ -95,7 +95,7 @@ works on its own, without the workbench.
   its own and needs Kickstart 2.0; both the Amiga's and the QL's text is faster. Existing projects stay as they are
   until you copy the kit's `retro_platform.h`, `platform.c`, `platform.h` and `Makefile` changes.
 - **Tested** in all nine emulators with [show.c](../platform/test/show.c) and [layer.c](../platform/test/layer.c). On real
-  hardware so far only the example game on a SECAM Atari: steady picture, good sound,
+  hardware so far only the example game: on a C64 it works well; on a SECAM Atari steady picture, good sound,
   joystick and keys work well.
 
 ## New since the first list (88d6b92, earlier on 2026-12-22)
