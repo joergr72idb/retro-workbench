@@ -1,8 +1,18 @@
 # The machine layer: draft 1
 
+**What is in use (2026-12-28):** the kits' `make new` gives every new project a part of this draft,
+the file [../template/core/retro_platform.h](../template/core/retro_platform.h), with a tested
+`platform.c` for all nine machines: `rp_init`, `rp_exit`, `rp_clear`, `rp_print`, `rp_key`,
+`rp_wait_key` (since 2026-12-22) and `rp_text`, `rp_clock` + `RP_HZ`, `rp_stick`, `rp_fire` (since
+2026-12-28). Where that file and the draft differ, that file counts.
+[test/layer.c](test/layer.c) checks the new calls; its screen is the same on every machine.
+Still only in the draft: attributes and colours, own characters, sound, the wire text calls, `rp_putc`,
+`rp_cursor`.
+
 [`retro_platform.h`](retro_platform.h) is the interface between a project's portable C core
 (`core/`) and each machine's layer (`platforms/<machine>/platform.c`). It is decision 4 in
-[CONCEPT.md](../CONCEPT.md): drafted by Claude on 2026-12-17, for review. Nothing uses it yet.
+[CONCEPT.md](../CONCEPT.md): drafted by Claude on 2026-12-17, for review. Written before any
+program used it.
 
 ## Where it comes from
 

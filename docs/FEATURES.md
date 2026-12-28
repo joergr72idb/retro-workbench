@@ -13,8 +13,8 @@ works on its own, without the workbench.
   as the way in. **Release `v0.1.2`** is the newest; `get-workbench.sh` takes it with plain `curl`.
 - **Tested:** Linux and macOS (Apple Silicon) - the workbench and all nine kits. Windows (WSL2) in part:
   install, Get kits and the setups of seven kits (on a Windows 11 Insider build); New project, Verify, Run and the web links still to do.
-- **Kits:** all nine tagged (C64, Apple II `v1.1`; CPC, ST, PC `v1.2`; Amiga, Atari XL, QL `v1.3`;
-  ZX Spectrum `v1.4`); every setup script and both get scripts refuse to run as root. Atari XL `v1.2`
+- **Kits:** all nine tagged (C64, Apple II `v1.2`; CPC, ST, PC `v1.3`; Amiga, Atari XL, QL `v1.4`;
+  ZX Spectrum `v1.5`: the machine layer's new calls, below); every setup script and both get scripts refuse to run as root. Atari XL `v1.2`
   (2026-12-27): its setup now asks for ffmpeg - on a fresh WSL it ended "ready" while `make check`
   said "NOT ready". ZX Spectrum `v1.4` (2026-12-27): a new project's make failed on macOS (`zcc` not found: make 3.81
   ignores the exported PATH); the template calls zcc by its full path.
@@ -23,10 +23,23 @@ works on its own, without the workbench.
   a FujiNet-PC runs with and skips one without NetSIO. Amiga `v1.3` (2026-12-28): GCC is the default
   compiler on Linux too, and a new project no longer reads endless keys when built with GCC. CPC `v1.2`
   (2026-12-28): the emulator's SD card folder follows when the kit is moved, renamed or copied.
+  `v1.3`: a project named like one of the kit's samples (`HELLO`) starts its own program.
 - **Found by people using it:** the WSL test (ZIP downloads, setups run with `sudo`, the trust dialog nobody
   explained) led to warnings in the guide, the root check and a first-start paragraph; writing course material on
   top of the workbench found a test gap in the newest-tag code and the `devkits/` link bug fixed in `v0.1.1`.
 - **Next:** the rest of the WSL test ([TEST-macos-windows.md](TEST-macos-windows.md)).
+
+## Newest: the machine layer grew (2026-12-28)
+
+- **Four new calls for `core/`**, the same on all nine machines: `rp_text` (text at a fixed place,
+  nothing scrolls), `rp_clock` with `RP_HZ` (a clock), `rp_stick` and `rp_fire` (joystick). New
+  projects have them; an existing project gets them by copying the kit's `retro_platform.h`,
+  `platform.c` and `platform.h`.
+- **Tested** in all nine emulators with [layer.c](../platform/test/layer.c): text in the four corners,
+  five joystick moves, five seconds measured (5.0 to 5.2 s). On the Atari ST the joystick packets were
+  given to the system's joystick vector by the test, as Hatari cannot be sent any. The PC's
+  game port and the ZX Spectrum's Kempston port are untested (their stand-in keys work). Not yet
+  on real machines.
 
 ## New since the first list (88d6b92, earlier on 2026-12-22)
 
@@ -323,8 +336,8 @@ A new machine joins with a new kit: the extension itself does not change.
 - The workbench on Windows (WSL2) is only partly tested: install, Get kits and the setups of seven kits work;
   New project, Verify, Run and the web links are next ([TEST-macos-windows.md](TEST-macos-windows.md)). Intel Macs are not
   tested either (only Apple Silicon).
-- The full machine layer (`platform/`): only a start subset (`rp_init`, `rp_print`, `rp_key`, ...)
-  is in the kits.
+- The full machine layer (`platform/`): text, keys, fixed text, clock and joystick are in the kits;
+  colours, own characters and sound are not.
 - The inspector is slim on purpose: no source view, no watch list, no disassembly.
 - No marketplace release: the `.vsix` comes from the GitHub releases (or `get-workbench.sh`).
 - A full fresh setup of a kit with the pinned versions was not run (hours per kit); the pins

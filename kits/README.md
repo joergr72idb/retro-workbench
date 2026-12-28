@@ -209,6 +209,11 @@ The kits keep their own copy so that each one works alone.
 | ZX Spectrum | `platforms/zx-spectrum` | `NAME.tap` | text through the ROM's RST 16 (z88dk's `fputc_cons_rom_rst`: 32 columns, readable in `shot.txt`; z88dk's own console uses a 64-column font); EDIT = ESC (BREAK arrives as a space) |
 | Amiga | `platforms/amiga` | `build/NAME` | the shell window, raw keys (cursor keys as CSI sequences) |
 
+Joystick (`rp_stick`, `rp_fire`): C64 port 2, CPC joystick 0, Atari XL port 1, Apple II paddles 0/1 +
+button 0, Atari ST joystick port, Amiga port 2, QL CTL1 (wired to the cursor keys and SPACE), PC game
+port or the cursor keys and SPACE held, ZX Spectrum Kempston or the keys 5 6 7 8 and 0. On the last
+three those keys are also typed.
+
 Checked on all nine: a fresh project built, shot with keys (hello, a star per key, BYE), its disk
 image written; the key codes with a test core (cursor keys, delete, escape, a, A, return: the same
 codes everywhere; the CPC's cursor keys from the 6128 OS ROM's key table, since the emulator's arrow
