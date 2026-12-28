@@ -14,6 +14,8 @@ const agents = require('./agents');
 const problems = require('./problems');
 const memory = require('./memory');
 const inspector = require('./inspector');
+const symbols = require('./symbols');
+const debugtext = require('./debugtext');
 const compare = require('./compare');
 const newproject = require('./newproject');
 const ports = require('./ports');
@@ -89,6 +91,7 @@ async function refresh() {
     return;
   }
   state.found = kits.findKits(searchDirs());
+  kitsSeen = kitsNow();
   const root = projectRoot();
   state.project = root ? project.readProject(root) : null;
   await syncServer();
@@ -893,11 +896,33 @@ async function pollWeb() {
   } finally { webPolling = false; }
 }
 
+/** What the search folders hold right now, as one text: the kit folders that are complete. */
+function kitsNow() {
+  const f = kits.findKits(searchDirs());
+  // git keeps index.lock while it writes a clone's files: such a kit counts when it is done
+  return [...f.kits, ...f.shadowed, ...f.broken].map((k) => k.dir).filter((d) => !fs.existsSync(path.join(d, '.git', 'index.lock'))).sort().join('\n');
+}
+
+let kitsSeen = null, kitsBefore = null, kitsTimer = null;
+/** Kits cloned or deleted outside the workbench: seen twice the same (a clone is finished), then a refresh. */
+async function pollKits() {
+  if (!vscode.workspace.isTrusted || kitsSeen === null) return false;
+  const now = kitsNow();
+  const settled = now === kitsBefore;
+  kitsBefore = now;
+  if (now === kitsSeen || !settled) return false;
+  out.appendLine('kit folders changed: looking again');
+  await refresh();
+  return true;
+}
+
 /** Polls while the machines view or the shots panel can be seen (and once at once). */
 function watchWeb() {
   const visible = (treeView && treeView.visible) || !!shotPanel;
   if (visible && !webTimer) { pollWeb(); webTimer = setInterval(pollWeb, 3000); }
   if (!visible && webTimer) { clearInterval(webTimer); webTimer = null; }
+  if (visible && !kitsTimer) kitsTimer = setInterval(() => pollKits().catch((e) => out.appendLine(`kit folders: ${e.message}`)), 5000);
+  if (!visible && kitsTimer) { clearInterval(kitsTimer); kitsTimer = null; }
 }
 
 /**
@@ -1106,6 +1131,22 @@ async function renderInspector(machine) {
   });
 }
 
+/** The names of the machine's program, read again after a build: { names, file } (names null: none known). */
+function programNames(machine, insp) {
+  const t = targetOf(machine), mem = kitOf(machine).desc.memory;
+  if (!t) return { names: null, why: 'names work for programs of the project' };
+  let map = null;
+  if (mem && memory.READERS[mem.read] && memory.READERS[mem.read].map) map = memory.locate(mem, { program: t.program, dir: t.dir, map: t.map }).file || null;
+  const file = symbols.locate(t.program, map);
+  if (!file) return { names: null, why: 'no names: this machine has no map with fixed addresses, use $ addresses' };
+  const mtime = fs.statSync(file).mtimeMs;
+  if (!insp.names || insp.names.file !== file || insp.names.mtime !== mtime) {
+    const names = symbols.parse(fs.readFileSync(file, 'latin1'));
+    insp.names = { file, mtime, names, why: names ? `${names.size} names from ${path.basename(file)}` : `no names: ${path.basename(file)} has no fixed addresses, use $ addresses` };
+  }
+  return insp.names;
+}
+
 async function openInspector(machine) {
   let insp = inspectors.get(machine);
   if (insp) { insp.panel.reveal(); return insp; }
@@ -1114,7 +1155,8 @@ async function openInspector(machine) {
     { viewColumn: vscode.ViewColumn.Beside, preserveFocus: false }, { enableScripts: true, retainContextWhenHidden: true });
   insp = { panel, tools: [], posted: [] };   // posted: the last messages to the page (for tests)
   inspectors.set(machine, insp);
-  panel.onDidDispose(() => inspectors.delete(machine));
+  insp.watch = ctx.workspaceState.get(`watch:${machine}`, []).map((w) => ({ expr: w.expr, size: w.size }));
+  panel.onDidDispose(() => { insp.waiting = null; inspectors.delete(machine); });
   const post = (m) => { insp.posted.push(m); if (insp.posted.length > 50) insp.posted.shift(); return panel.webview.postMessage(m); };
   const status = () => post({ kind: 'status', text: state.mcp.has(machine)
     ? `MCP connected${insp.tools.length ? `, ${insp.tools.length} tools` : ' - no tools yet: is the emulator running? (Start emulator)'}`
@@ -1123,10 +1165,73 @@ async function openInspector(machine) {
     const c = await mcpConnect(machine);
     return contentOf(await c.callTool(name, args, 30000));
   };
+  const bigEndian = /^68/.test(kit.desc.cpu || '');
+  /** Reads the watched values; one that changed since the last time is marked. */
+  const showWatch = async () => {
+    const { names, why } = programNames(machine, insp);
+    const rows = [];
+    let failed = false;
+    for (const w of insp.watch) {
+      const at = symbols.resolve(names, w.expr);
+      const row = { expr: w.expr, address: at.text === w.expr ? '' : at.text, hex: '', dec: '' };
+      try {
+        const r = await call('read_memory', { addr: at.text, length: w.size });
+        const b = r.isError ? null : debugtext.bytes(r.text, w.size);
+        if (b) Object.assign(row, debugtext.value(b, bigEndian));
+        else row.error = names && at.text === w.expr && /^[A-Za-z_]\w*$/.test(w.expr) ? `not in ${path.basename(insp.names.file)} (a static variable?)` : r.text.split('\n')[0].slice(0, 100) || 'no answer';
+        row.changed = !!b && w.last !== undefined && w.last !== row.hex;
+        if (b) w.last = row.hex;
+      } catch (e) { row.error = e.message; failed = true; }
+      rows.push(row);
+      if (failed) break;                      // no emulator: not one timeout per line
+    }
+    post({ kind: 'watch', rows, names: why, failed });
+  };
+  /** Disassembles at an address, or around the program counter: from its function's start, so that the lines before it are right. */
+  const showCode = async (addr, pc) => {
+    const { names } = programNames(machine, insp);
+    const near = addr === undefined && pc !== null ? symbols.nearest(names, pc) : null;
+    const from = addr !== undefined ? addr : near && near.offset && near.offset < 48 ? symbols.hex(pc - near.offset) : null;
+    const ask = async (args) => { const r = await call('disassemble', args); return { r, rows: r.isError ? [] : debugtext.disassembly(r.text) }; };
+    let got = await ask(from ? { addr: from, count: addr !== undefined ? 20 : 64 } : { count: 20 });
+    if (addr === undefined && from && !got.rows.some((x) => x.addr === pc)) got = await ask({ count: 20 });   // data in between
+    const rows = debugtext.listing(got.rows, pc, names, 6, addr !== undefined ? 20 : 14).map((x) => ({ ...x, address: symbols.hex(x.addr) }));
+    post(rows.length ? { kind: 'dis', rows } : { kind: 'dis', error: true, text: got.r.text || 'nothing disassembled' });
+  };
+  /** After every stop: registers, the code around the program counter, the function, the watched values. */
+  const showStop = async (caps, why) => {
+    if (!caps.registers) return;
+    const r = await call(caps.registers);
+    post({ kind: 'regs', text: r.isError ? r.text : debugtext.registers(r.text), error: r.isError });
+    const pc = r.isError ? null : debugtext.pcOf(r.text);
+    const near = pc === null ? null : symbols.nearest(programNames(machine, insp).names, pc);
+    insp.source = null;
+    const t = targetOf(machine);
+    if (near && near.c && t && state.project) {
+      const f = symbols.findFunction([path.join(state.project.root, 'core'), t.dir], near.plain);
+      if (f) insp.source = { ...f, name: near.plain };
+    }
+    post({ kind: 'where', text: pc === null ? '' : `${why} at ${symbols.hex(pc)}${near ? `, in ${near.plain}${near.offset ? ` + ${near.offset}` : ''}` : programNames(machine, insp).names ? ', outside the program (ROM or system)' : ''}`,
+      source: insp.source ? `${insp.source.name} in ${path.basename(insp.source.file)}` : null });
+    if (caps.disassemble) await showCode(undefined, pc);
+    if (insp.watch.length) await showWatch();
+  };
+  /** While the machine runs on: asks in short turns whether a breakpoint stopped it (Pause gets in between). */
+  const waitForStop = async (caps) => {
+    const me = insp.waiting = {};
+    while (insp.waiting === me) {
+      let r;
+      try { r = await call('wait_for_stop', { timeout_ms: 500 }); } catch { return; }
+      if (insp.waiting !== me) return;
+      if (!r.isError && debugtext.isStopped(r.text)) { insp.waiting = null; await showStop(caps, 'breakpoint: stopped'); return; }
+      if (r.isError && !/time|timeout/i.test(r.text)) return;       // e.g. no breakpoint set
+      await new Promise((done) => setTimeout(done, 200));
+    }
+  };
   insp.handle = async (m) => {
     const caps = inspector.capabilities(insp.tools);
     try {
-      if (m.cmd === 'ready') { status(); return; }
+      if (m.cmd === 'ready') { status(); post({ kind: 'watch', rows: insp.watch.map((w) => ({ expr: w.expr, address: '', hex: '', dec: '' })), names: programNames(machine, insp).why }); return; }
       if (m.cmd === 'start') { await mcpStart(machine); await renderInspector(machine); return; }
       if (m.cmd === 'connect') { await renderInspector(machine); return; }
       if (m.cmd === 'screen' || m.cmd === 'screenshot') {
@@ -1137,25 +1242,52 @@ async function openInspector(machine) {
           image: img ? `data:${img.mimeType};base64,${img.data}` : undefined });
         return;
       }
+      if (m.cmd === 'watch') { await showWatch(); return; }
+      if (m.cmd === 'watchadd' || m.cmd === 'watchdel') {
+        if (m.cmd === 'watchadd') insp.watch.push({ expr: m.expr, size: m.size }); else insp.watch.splice(m.index, 1);
+        await ctx.workspaceState.update(`watch:${machine}`, insp.watch.map((w) => ({ expr: w.expr, size: w.size })));
+        await showWatch();
+        return;
+      }
+      const address = (typed) => symbols.resolve(programNames(machine, insp).names, typed).text;
+      if (m.cmd === 'disasm') { await showCode(address(m.addr), null); return; }
+      if (m.cmd === 'disasmpc') { const g = await call(caps.registers); await showCode(undefined, g.isError ? null : debugtext.pcOf(g.text)); return; }
+      if (m.cmd === 'source') {
+        if (!insp.source) return;
+        const doc = await vscode.workspace.openTextDocument(insp.source.file);
+        const at = new vscode.Position(insp.source.line, 0);
+        await vscode.window.showTextDocument(doc, { viewColumn: insp.panel.viewColumn === vscode.ViewColumn.One ? vscode.ViewColumn.Two : vscode.ViewColumn.One,     // beside the inspector, not over it
+          selection: new vscode.Range(at, at) });
+        return;
+      }
+      if (['pause', 'continue', 'step', 'over', 'out'].includes(m.cmd)) insp.waiting = null;
       let r;
       if (m.cmd === 'key') r = await call('press_key', { key: m.key });
       else if (m.cmd === 'type') r = await call('type_text', { text: m.text });
       else if (m.cmd === 'joy') r = await call('joystick', m.args);
       else if (m.cmd === 'memory') {
-        r = await call('read_memory', { addr: m.addr, length: m.length });
+        r = await call('read_memory', { addr: address(m.addr), length: m.length });
         post({ kind: 'memory', text: r.text, error: r.isError });
         return;
       }
       else if (m.cmd === 'step') r = await call('step', { count: 1 });
-      else if (['pause', 'continue', 'registers'].includes(m.cmd)) r = await call(m.cmd);
-      else if (m.cmd === 'bpadd') r = await call('breakpoint', { action: 'add', addr: m.addr });
+      else if (m.cmd === 'over' || m.cmd === 'out') r = await call(caps[m.cmd].name, caps[m.cmd].args);
+      else if (m.cmd === 'pause') r = await call('pause');
+      else if (m.cmd === 'continue') r = await call(caps.continue);
+      else if (m.cmd === 'registers') { await showStop(caps, 'registers'); return; }
+      else if (m.cmd === 'bpadd') r = await call('breakpoint', { action: 'add', addr: address(m.addr) });
       else if (m.cmd === 'bplist') r = await call('breakpoint', { action: 'list' });
       else if (m.cmd === 'bpclear') r = await call('breakpoint', { action: 'clear' });
       else return;
       post({ kind: 'out', text: `${m.cmd}: ${r.text || (r.isError ? 'error' : 'ok')}`, error: r.isError });
+      if (!r.isError && ['pause', 'step', 'over', 'out'].includes(m.cmd)) await showStop(caps, m.cmd === 'pause' ? 'paused' : 'stopped');
+      if (!r.isError && m.cmd === 'continue') {
+        post({ kind: 'where', text: 'running', source: null });
+        if (caps.waitForStop && caps.breakpoint) waitForStop(caps);
+      }
       out.appendLine(`[${machine} inspector] ${m.cmd}${r.isError ? ' (error)' : ''}: ${r.text.split('\n')[0]}`);
     } catch (e) {
-      const kind = m.cmd === 'screen' || m.cmd === 'screenshot' ? 'screen' : m.cmd === 'memory' ? 'memory' : 'out';
+      const kind = m.cmd === 'screen' || m.cmd === 'screenshot' ? 'screen' : m.cmd === 'memory' ? 'memory' : m.cmd.startsWith('disasm') ? 'dis' : 'out';
       post({ kind, text: `${m.cmd}: ${e.message}`, error: true });
     }
     status();
@@ -1353,7 +1485,7 @@ function activate(context) {
   const reg = (id, fn) => context.subscriptions.push(vscode.commands.registerCommand(id, fn));
   diagnostics = vscode.languages.createDiagnosticCollection('retro-workbench');
   treeView = vscode.window.createTreeView('retroWorkbench.machines', { treeDataProvider: tree, showCollapseAll: true, canSelectMany: true });
-  context.subscriptions.push(out, diagnostics, treeView, treeView.onDidChangeVisibility(() => watchWeb()), { dispose: () => { if (webTimer) clearInterval(webTimer); webTimer = null; } });
+  context.subscriptions.push(out, diagnostics, treeView, treeView.onDidChangeVisibility(() => watchWeb()), { dispose: () => { clearInterval(webTimer); clearInterval(kitsTimer); webTimer = kitsTimer = null; } });
 
   reg('retroWorkbench.refresh', guard(refresh));
   reg('retroWorkbench.build', onMachine(async (m) => {
@@ -1499,7 +1631,7 @@ function activate(context) {
     context.subscriptions.push(once);
   }
   // for the integration test and for other extensions
-  return { ready, refresh, state, webLinks, pollWeb, openWeb, newProject, addMachine, portCheck, keepGood, goodDir, getKits, setupKits, diagnostics: () => diagnostics, checkMemory, sizeOverview, startServer, stopServer, openInspector, inspectors, compareShots: compareCommand, makeDisk, diskRun, build, shot, shotAll, verify, generateMcp, syncAgents, mcpConnect, kitOf, targetOf, shotStore };
+  return { ready, refresh, state, webLinks, pollWeb, pollKits, openWeb, newProject, addMachine, portCheck, keepGood, goodDir, getKits, setupKits, diagnostics: () => diagnostics, checkMemory, sizeOverview, startServer, stopServer, openInspector, inspectors, compareShots: compareCommand, makeDisk, diskRun, build, shot, shotAll, verify, generateMcp, syncAgents, mcpConnect, kitOf, targetOf, shotStore };
 }
 
 // the walkthrough of package.json (contributes.walkthroughs), as VS Code's Help > Welcome shows it

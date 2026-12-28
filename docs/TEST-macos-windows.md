@@ -26,8 +26,8 @@ where we get stuck.
   retro-getting-started fetches and checks it), or on a USB stick. Check a copy:
   `shasum -a 256 retro-workbench-0.1.2.vsix` (macOS) or `sha256sum ...` (WSL) must print
   `025f582267aa6d2f3730cfd7c442156eafe0fe08214706c3992fd9c016d19731`.
-- This sheet. The kits come from GitHub through **Get kits** (public, at their newest tag: `v1.5` for the ZX Spectrum, `v1.4` for the QL, Atari XL and Amiga, `v1.3` for the CPC, Atari ST
-  and PC, `v1.2` for the others).
+- This sheet. The kits come from GitHub through **Get kits** (public, at their newest tag: `v1.5` for the ZX Spectrum and Atari XL, `v1.4` for the QL, Amiga and Atari ST, `v1.3` for the C64,
+  Apple II, CPC and PC).
 - Time: a kit's setup builds its tools from source - 10 to 60 minutes per kit. Start the setups
   first, test the rest while they run.
 
@@ -120,9 +120,9 @@ Note for each step: OK / problem (exact message) / how long it took.
 
 | # | Step | Expected |
 |---|---|---|
-| 1 | **Get kits** (view's `...` menu or the empty view): tick C64 and CPC (Windows: also ZX Spectrum), choose "next to the folder" | cloned into `~/retro/`, the message names the tag for each (C64 and CPC `v1.1`, the ZX Spectrum `v1.3`), and no git warning |
+| 1 | **Get kits** (view's `...` menu or the empty view): tick C64 and CPC (Windows: also ZX Spectrum), choose "next to the folder" | cloned into `~/retro/`, the message names the tag for each (C64 and CPC `v1.3`, the ZX Spectrum `v1.5`), and no git warning |
 | 2 | **Set up now** | a terminal runs the setup scripts one after another; a missing package is printed as an install line - run it yourself, then Set up again |
-| 3 | After the setup: the Machines view | the kits **ready**, each with a computer icon in its maker's colour; under a machine a **versions** line (`kit: v1.1`, ZX Spectrum `v1.3`, ...) |
+| 3 | After the setup: the Machines view | the kits **ready**, each with a computer icon in its maker's colour; under a machine a **versions** line (`kit: v1.3`, ZX Spectrum `v1.5`, ...) |
 | 4 | **New project** (in this folder), tick the ready kits | `core/main.c` opens, the machines appear under the project |
 | 5 | **Verify all** (button above the view) | the shots panel: one hello screen per machine |
 | 6 | **Keep all last shots as good**, then **Verify all** again | every card: "same picture; same text" |

@@ -1,5 +1,5 @@
 // The slim MCP inspector: one panel per machine, talking to the kit's MCP server (stdio) - text
-// screen, keys and joystick, hex dump, breakpoints, pause/continue/step, registers.
+// screen, keys and joystick, hex dump, breakpoints, pause/continue/step, registers, disassembly, a watch list.
 // No VS Code in here: what a kit's server offers (from tools/list) and the panel's HTML.
 'use strict';
 const { esc } = require('./panel');
@@ -9,6 +9,13 @@ function capabilities(tools) {
   const by = new Map((tools || []).map((t) => [t.name, t]));
   const has = (n) => (by.has(n) ? by.get(n) : null);
   const bp = has('breakpoint');
+  // the kits' own servers say registers and continue, the CPC's emulator and the Amiga use other names
+  const first = (...names) => names.find((n) => by.has(n)) || false;
+  const step = has('step'), sp = step ? (step.inputSchema || {}).properties || {} : {};
+  const modes = (sp.mode || {}).enum || [];
+  const how = (mode, own) => (has(own) ? { name: own, args: {} }
+    : modes.includes(mode) ? { name: 'step', args: { mode } }
+    : mode === 'over' && sp.over ? { name: 'step', args: { over: true } } : null);
   const actions = bp ? (((bp.inputSchema || {}).properties || {}).action || {}).enum || ['add', 'remove', 'clear', 'list'] : [];
   return {
     screen: has('screen_text') ? 'screen_text' : has('screenshot') ? 'screenshot' : null,
@@ -17,19 +24,23 @@ function capabilities(tools) {
     key: has('press_key'),
     joystick: has('joystick'),
     memory: !!has('read_memory'),
-    registers: !!has('registers'),
+    registers: first('registers', 'get_registers'),
+    disassemble: !!has('disassemble'),
+    waitForStop: !!has('wait_for_stop'),
     breakpoint: bp ? { add: actions.includes('add'), list: actions.includes('list'), clear: actions.includes('clear') } : null,
     pause: !!has('pause'),
-    continue: !!has('continue'),
-    step: !!has('step'),
+    continue: first('continue', 'resume'),
+    step: !!step,
+    over: how('over', 'step_over'),
+    out: how('out', 'step_out'),
   };
 }
 
 // the names a kit's press_key takes for the panel's key buttons, first match in its description
 const KEY_NAMES = {
-  return: ['return', 'RETURN', 'enter', 'ENTER'],
-  space: ['space', 'SPACE'],
-  esc: ['esc', 'ESC', 'runstop'],
+  return: ['return', 'RETURN', 'enter', 'ENTER', 'Enter'],
+  space: ['space', 'SPACE', 'Space'],
+  esc: ['esc', 'ESC', 'runstop', 'Escape'],
 };
 
 /** The kit's name for a key button (return, space, esc) from press_key's description, or null. */
@@ -87,6 +98,10 @@ function html({ name, machine, caps, keyTool, joyTool, nonce, cspSource }) {
   pre { font-family: var(--vscode-editor-font-family, monospace); font-size: 12px; line-height: 1.2; background: #0003; padding: 6px; overflow: auto; margin: 4px 0 0; white-space: pre; }
   #screen { min-height: 8em; } #screenimg { max-width: 100%; image-rendering: pixelated; display: none; }
   #status { font-size: .85em; opacity: .85; } .err { color: var(--vscode-errorForeground, #e55); }
+  select { background: var(--vscode-dropdown-background); color: var(--vscode-dropdown-foreground); border: 1px solid var(--vscode-dropdown-border, #8884); }
+  #where { margin: 4px 0; } #names { font-size: .85em; opacity: .75; margin-top: 4px; }
+  .label { color: var(--vscode-symbolIcon-functionForeground, #b180d7); font-weight: bold; } .pc { background: var(--vscode-editor-stackFrameHighlightBackground, #ffff0033); }
+  table { border-collapse: collapse; font-family: var(--vscode-editor-font-family, monospace); font-size: 12px; } td { padding: 2px 10px 2px 0; } .changed { color: var(--vscode-charts-orange, #d18616); font-weight: bold; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 10px; }
 </style></head>
 <body>
@@ -98,10 +113,32 @@ function html({ name, machine, caps, keyTool, joyTool, nonce, cspSource }) {
     <button data-cmd="pause"${off(caps.pause, none('pause'))}>Pause</button>
     <button data-cmd="continue"${off(caps.continue, none('continue'))}>Continue</button>
     <button data-cmd="step"${off(caps.step, none('step'))}>Step</button>
+    <button data-cmd="over"${off(caps.over, none('step over'))} title="a called subroutine runs as one step">Step over</button>
+    <button data-cmd="out"${off(caps.out, none('step out'))} title="run to the end of this subroutine">Step out</button>
     <button data-cmd="registers"${off(caps.registers, none('registers'))}>Registers</button>
   </div>
+  <div id="where"></div>
+  <pre id="regs" hidden></pre>
 </section>
 <div class="grid">
+<section>
+  <h3>Program</h3>
+  <div class="row"><input id="daddr" size="16" placeholder="address or name"${caps.disassemble ? '' : ' disabled'}>
+    <button data-cmd="disasm"${off(caps.disassemble, none('disassemble'))}>Show</button>
+    <button data-cmd="disasmpc"${off(caps.disassemble, none('disassemble'))}>At the program counter</button>
+    <button data-cmd="source" id="source" hidden>Open the source</button></div>
+  <pre id="dis"></pre>
+</section>
+<section>
+  <h3>Watch</h3>
+  <div class="row"><input id="waddr" size="16" placeholder="name or address"${caps.memory ? '' : ' disabled'}>
+    <select id="wsize"${caps.memory ? '' : ' disabled'}><option value="1">1 byte</option><option value="2" selected>2 bytes</option><option value="4">4 bytes</option><option value="8">8 bytes</option><option value="16">16 bytes</option></select>
+    <button data-cmd="watchadd"${off(caps.memory, none('read_memory'))}>Add</button>
+    <button data-cmd="watch"${off(caps.memory, none('read_memory'))}>Refresh</button>
+    <label><input type="checkbox" id="wauto"${caps.memory ? '' : ' disabled'}> every second</label></div>
+  <table id="watch"></table>
+  <div id="names"></div>
+</section>
 <section>
   <h3>Screen${caps.screen === 'screenshot' ? ' (screenshot: no text screen tool)' : ''}</h3>
   <div class="row">
@@ -122,14 +159,14 @@ function html({ name, machine, caps, keyTool, joyTool, nonce, cspSource }) {
 </section>
 <section>
   <h3>Memory</h3>
-  <div class="row"><input id="addr" size="10" placeholder="$2000"${caps.memory ? '' : ' disabled'}>
+  <div class="row"><input id="addr" size="12" placeholder="$2000 or a name"${caps.memory ? '' : ' disabled'}>
     <input id="len" size="5" value="128"${caps.memory ? '' : ' disabled'}>
     <button data-cmd="memory"${off(caps.memory, none('read_memory'))}>Hex dump</button></div>
   <pre id="memory"></pre>
 </section>
 <section>
   <h3>Breakpoints</h3>
-  <div class="row"><input id="bpaddr" size="10" placeholder="address or label"${bp && bp.add ? '' : ' disabled'}>
+  <div class="row"><input id="bpaddr" size="10" placeholder="address or name"${bp && bp.add ? '' : ' disabled'}>
     <button data-cmd="bpadd"${off(bp && bp.add, none('breakpoint'))}>Add</button>
     <button data-cmd="bplist"${off(bp && bp.list, none('breakpoint list'))}>List</button>
     <button data-cmd="bpclear"${off(bp && bp.clear, none('breakpoint clear'))}>Clear</button></div>
@@ -149,12 +186,20 @@ function html({ name, machine, caps, keyTool, joyTool, nonce, cspSource }) {
     if (m.cmd === 'joy') m.args = JSON.parse(b.dataset.args);
     if (m.cmd === 'type') { m.text = $('text').value; if (!m.text) return; }
     if (m.cmd === 'memory') { m.addr = $('addr').value.trim(); m.length = parseInt($('len').value, 10) || 128; if (!m.addr) return; }
+    if (m.cmd === 'disasm') { m.addr = $('daddr').value.trim(); if (!m.addr) return; }
+    if (m.cmd === 'watchadd') { m.expr = $('waddr').value.trim(); m.size = parseInt($('wsize').value, 10); if (!m.expr) return; $('waddr').value = ''; }
+    if (m.cmd === 'watchdel') m.index = parseInt(b.dataset.index, 10);
     if (m.cmd === 'bpadd') { m.addr = $('bpaddr').value.trim(); if (!m.addr) return; }
     vscode.postMessage(m);
   });
   $('text').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.querySelector('[data-cmd=type]').click(); });
   $('key').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.querySelector('[data-cmd=keyfield]').click(); });
   $('addr').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.querySelector('[data-cmd=memory]').click(); });
+  $('daddr').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.querySelector('[data-cmd=disasm]').click(); });
+  $('waddr').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.querySelector('[data-cmd=watchadd]').click(); });
+  let wbusy = false;
+  setInterval(() => { if ($('wauto').checked && !wbusy) { wbusy = true; vscode.postMessage({ cmd: 'watch', auto: true }); } }, 1000);
+  const el = (tag, text, cls) => { const x = document.createElement(tag); if (text !== undefined) x.textContent = text; if (cls) x.className = cls; return x; };
   setInterval(() => { if ($('auto').checked && !busy) { busy = true; vscode.postMessage({ cmd: 'screen', auto: true }); } }, 1000);
   window.addEventListener('message', (e) => {
     const m = e.data;
@@ -167,6 +212,25 @@ function html({ name, machine, caps, keyTool, joyTool, nonce, cspSource }) {
       if (m.error) $('auto').checked = false;
     }
     if (m.kind === 'memory') { $('memory').textContent = m.text; $('memory').className = m.error ? 'err' : ''; }
+    if (m.kind === 'where') { $('where').textContent = m.text; $('source').hidden = !m.source; if (m.source) $('source').textContent = 'Open ' + m.source; }
+    if (m.kind === 'regs') { $('regs').hidden = false; $('regs').textContent = m.text; $('regs').className = m.error ? 'err' : ''; }
+    if (m.kind === 'dis') {
+      $('dis').className = m.error ? 'err' : ''; $('dis').textContent = m.error ? m.text : '';
+      for (const r of m.rows || []) {
+        if (r.label) $('dis').append(el('div', r.label + ':', 'label'));
+        $('dis').append(el('div', (r.pc ? '> ' : '  ') + r.address + '  ' + r.text, r.pc ? 'pc' : ''));
+      }
+    }
+    if (m.kind === 'watch') {
+      wbusy = false; $('watch').textContent = '';
+      m.rows.forEach((r, i) => {
+        const tr = el('tr'); const del = el('button', 'x'); del.dataset.cmd = 'watchdel'; del.dataset.index = i; del.title = 'remove';
+        tr.append(el('td', r.expr), el('td', r.address), r.error ? el('td', r.error, 'err') : el('td', r.hex, r.changed ? 'changed' : ''), el('td', r.dec, r.changed ? 'changed' : ''));
+        const td = el('td'); td.append(del); tr.append(td); $('watch').append(tr);
+      });
+      $('names').textContent = m.names;
+      if (m.failed) $('wauto').checked = false;
+    }
     if (m.kind === 'out') { $('out').textContent = m.text; $('out').className = m.error ? 'err' : ''; }
   });
   vscode.postMessage({ cmd: 'ready' });

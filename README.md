@@ -27,6 +27,8 @@ takes a screenshot. When you change shared code or port to another machine, it s
 - **Does it still fit?** After each build the program's size is checked against the machine's
   memory: a warning above 90 %, a failed build above 100 %. One table shows size, free memory and
   warnings for all machines (newer than release 0.1.2).
+- **What is the program doing?** The inspector stops it in the emulator and shows the code with your
+  own names, the variables you watch, and the C function it stands in (newer than release 0.1.2).
 - **What did the compiler say?** Errors and warnings of every machine are in the Problems view.
 
 How to use them: [extension/README.md](extension/README.md).

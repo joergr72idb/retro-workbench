@@ -28,15 +28,19 @@ async function run() {
   if (api && process.env.RWB_SCREENSHOT_MODE) {
     // for tools/itest.sh RWB_SCREENSHOT=file: the view, the project file and the shots panel, then
     // the script captures the window and lets us go
+    const stop = process.env.RWB_INSPECT ? await require('./inspect').forScreenshot(api, step) : async () => {};
     await step('screenshot', async () => {
+      if (!process.env.RWB_INSPECT) {
       await vscode.commands.executeCommand('workbench.view.extension.retroWorkbench');
       await vscode.commands.executeCommand('retroWorkbench.showShots');
+      }
       await new Promise((r) => setTimeout(r, 4000));      // let the panel load its images
       fs.writeFileSync(process.env.RWB_READY_FILE, 'ready\n');
       for (let i = 0; i < 120 && !fs.existsSync(process.env.RWB_DONE_FILE); i++) await new Promise((r) => setTimeout(r, 500));
       assert.ok(fs.existsSync(process.env.RWB_DONE_FILE), 'no capture within 60 s');
       return `${api.state.shots.size} shots in the panel`;
     });
+    await stop();
   } else if (api && process.env.RWB_PROJECT_MODE) {
     const s = api.state;
     await step('project read, every target has a ready kit', async () => {
@@ -46,7 +50,8 @@ async function run() {
       assert.ok(s.targets.every((x) => x.kit && s.status.get(x.machine) === 'ready'), t.join(' '));
       return `${s.project.name}: ${t.join(' ')}\nkits from: ${[...new Set(s.targets.map((x) => require('path').dirname(x.kit.dir)))].join(', ')}`;
     });
-    await step('build and shot all', async () => {
+    if (process.env.RWB_INSPECT) await require('./inspect')(api, step, process.env.RWB_INSPECT);
+    else await step('build and shot all', async () => {
       const r = await api.shotAll();
       const store = path.join(api.shotStore(), 'shots');
       const lines = r.map((x) => {
@@ -410,7 +415,7 @@ async function run() {
         const mem = await ask({ cmd: 'memory', addr: '$0400', length: 32 }, 'memory');
         assert.ok(!mem.error && /0400/i.test(mem.text), mem.text);
         lines.push(`memory: ${mem.text.split('\n')[0].slice(0, 70)}`);
-        const regs = await ask({ cmd: 'registers' }, 'out');
+        const regs = await ask({ cmd: 'registers' }, 'regs');
         assert.ok(!regs.error && /PC/i.test(regs.text), regs.text);
         lines.push(regs.text.split('\n')[0].slice(0, 90));
         assert.ok(!(await ask({ cmd: 'pause' }, 'out')).error, 'pause');
@@ -476,6 +481,31 @@ async function run() {
         await cfg.update('kitFolders', before.workspaceValue, vscode.ConfigurationTarget.Workspace);
         await cfg.update('kitFolders', before.globalValue, vscode.ConfigurationTarget.Global);
         fs.rmSync(dir, { recursive: true, force: true });
+        await api.refresh();
+      }
+    });
+    await step('kit folders: a kit that appears outside the workbench is found without Refresh, and gone again', async () => {
+      const st = api.state, at = path.join(st.project.root, '.vscode', 'settings.json'), before = fs.readFileSync(at, 'utf8');
+      const box = fs.mkdtempSync(path.join(require('os').tmpdir(), 'rwb-kits-'));
+      const real = api.kitOf('zx-spectrum').dir, link = path.join(box, path.basename(real));
+      const until = async (ok) => { for (let i = 0; i < 80 && !ok(); i++) await new Promise((r) => setTimeout(r, 250)); return ok(); };
+      try {
+        fs.writeFileSync(at, JSON.stringify({ 'retroWorkbench.kitFolders': [box], 'retroWorkbench.searchNearProject': false }));
+        assert.ok(await until(() => !st.found.kits.length), 'the empty folder still has kits');
+        assert.ok(!(await api.pollKits()) && !(await api.pollKits()), 'a refresh without a change');
+        fs.symlinkSync(real, link);
+        assert.ok(!(await api.pollKits()), 'refreshed at the first sight: a clone may not be finished');
+        assert.ok(await api.pollKits(), 'no refresh at the second sight');
+        assert.deepStrictEqual(st.found.kits.map((k) => k.desc.machine), ['zx-spectrum']);
+        fs.unlinkSync(link);
+        await api.pollKits();
+        assert.ok(await api.pollKits(), 'no refresh after the kit went');
+        assert.strictEqual(st.found.kits.length, 0);
+        return 'found after two looks, 5 s apart in daily use';
+      } finally {
+        fs.writeFileSync(at, before);
+        fs.rmSync(box, { recursive: true, force: true });
+        await until(() => st.found.kits.length > 1);
         await api.refresh();
       }
     });

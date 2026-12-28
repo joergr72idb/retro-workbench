@@ -70,8 +70,17 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
   Connect, then: the text screen (Refresh, or every second; machines without a text screen tool,
   like the QL, show a screenshot), Type text, Press a key (the field takes the kit's key names, its
   tooltip lists them; Return/Space/Esc buttons use the kit's own names), joystick ↑↓←→ and Fire
-  where the kit has a joystick, a hex dump (address, length), Pause / Continue / Step / Registers,
-  and breakpoints (Add an address or label, List, Clear). What a kit's server lacks is greyed out
+  where the kit has a joystick, a hex dump (address, length), Pause / Continue / Step / Step over /
+  Step out / Registers, and breakpoints (Add an address or name, List, Clear). After every stop - a
+  breakpoint too - it shows the registers, the disassembled code around the program counter, the
+  function it stands in and the watched values; **Open** beside it jumps to that function in the
+  C source. **Watch** keeps a list of variables per machine (name or address, 1 to 16 bytes, hex and
+  decimal in the machine's byte order), refreshed at every stop or every second, changes in colour.
+  Names (`score`, `score+1`, `main`) come from the program's label file or map; they work on
+  the C64, Atari XL, Apple II (projects made since 2026-12-28 write a label file with every C
+  name; older ones know the names used in more than one file), CPC and ZX Spectrum (no static
+  variables). The other machines load programs at changing addresses: use `$` addresses there.
+  The PC kit has no disassembler. What a kit's server lacks is greyed out
   with the reason; the panel reads it from the server's tool list (2026-12-22).
 - **Verify** (per machine, or on several machines selected with Ctrl/Shift in the view): build,
   delete the old shot files, shot, and refresh the panel, one machine after another (kits share
@@ -154,10 +163,11 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
 
 Without a project file, Build/Shot/Run ask for the program file once per machine.
 
-![The inspector on a C64: the program's text screen, keys, a hex dump of screen memory, registers](../docs/images/workbench-inspector.png)
+![The inspector on a C64, stopped at a breakpoint: registers, code with names, watched variables, the C source beside it](../docs/images/workbench-inspector.png)
 
-*The inspector on the C64 with the program New project made: its text screen after two keys
-(`**`), the hex dump of screen memory, the registers.*
+*The inspector on the C64, stopped at a breakpoint on the function `tick`: registers, the code with the
+program's own names, two watched variables, and the function in the C source, opened from the
+inspector (`RWB_INSPECT=1 RWB_SCREENSHOT=file.png RWB_PROJECT=folder tools/itest.sh`).*
 
 ## Install as a package
 
@@ -298,12 +308,16 @@ integration test runs VS Code with its own settings and extension folders (yours
 needs the kits next to this repository (C64, Atari XL, Atari ST and QL set up, CPC for the
 MCP-without-emulator step) and a desktop session; it opens a VS Code window for about a minute.
 
+`RWB_INSPECT=1 RWB_PROJECT=folder tools/itest.sh WORK_DIR` runs the inspector on every machine of a
+project, three hidden emulators at a time (about a minute); its `core/main.c` has to be
+`test/integration/inspect_core.c`.
+
 ## Status
 
 MVP step 2 of [CONCEPT.md](../CONCEPT.md), first slice (2026-12-17): kits, check, build, run, shot,
 shots panel, MCP tools; step 3 (Quest of the Four, Retro Game Battle) done. Tested on Linux. Since then: the `.vsix` package, New project, disk images,
-the inspector, text compare. Not yet: the "add machine" step from a kit template, macOS/WSL2 runs. The inspector (2026-12-22) is slim on purpose: no source view,
-no watch list, no disassembly.
+the inspector, text compare. Not yet: the "add machine" step from a kit template, macOS/WSL2 runs. The inspector shows
+functions, not single C lines: no line-by-line source view.
 
 ## Licence
 

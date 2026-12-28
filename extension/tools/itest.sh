@@ -3,10 +3,12 @@
 # own VS Code is used or changed). Needs the kits next to this repository and a desktop session.
 #   tools/itest.sh [WORK_DIR]
 #   RWB_PROJECT=../../my-game tools/itest.sh [WORK_DIR]   a real project: build and shot all its targets
+#   RWB_INSPECT=1 RWB_PROJECT=... tools/itest.sh   the inspector on all its machines (or RWB_INSPECT=c64,cpc);
+#                      its core/main.c must be test/integration/inspect_core.c
 #   RWB_VSIX=../dist/retro-workbench-0.1.2.vsix tools/itest.sh   the same tests on the installed package
 set -e
 case "$1" in
-    -h|--help) sed -n '2,5p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,8p' "$0"; exit 0 ;;
     -*) echo "itest: unknown option $1 (the only argument is a work folder)" >&2; exit 2 ;;
 esac
 EXT=$(cd "$(dirname "$0")/.." && pwd)
@@ -74,7 +76,7 @@ JSON
         touch "$W/done" ) &
 fi
 RWB_SCREENSHOT_MODE=${RWB_SCREENSHOT:+1} RWB_READY_FILE="$W/ready" RWB_DONE_FILE="$W/done" \
-RWB_INSTALLED=${RWB_VSIX:+$W/extensions} RWB_PROJECT_MODE=${RWB_PROJECT:+1} RESULT_FILE="$W/result.json" "$CODE" $SHOTARGS --wait --new-window --disable-workspace-trust --skip-welcome --skip-release-notes \
+RWB_INSPECT=$RWB_INSPECT RWB_INSTALLED=${RWB_VSIX:+$W/extensions} RWB_PROJECT_MODE=${RWB_PROJECT:+1} RESULT_FILE="$W/result.json" "$CODE" $SHOTARGS --wait --new-window --disable-workspace-trust --skip-welcome --skip-release-notes \
   --user-data-dir "$W/user" --extensions-dir "$W/extensions" \
   --extensionDevelopmentPath="$DEV" --extensionTestsPath="$EXT/test/integration/index.js" "$PROJECT" \
   > "$W/vscode.log" 2>&1 || true
@@ -85,5 +87,5 @@ r = json.load(open(sys.argv[1]))
 for s in r:
     print("PASS" if s["ok"] else "FAIL", str(s["ms"]).rjust(6), "ms", s["name"])
     text = s.get("detail") or s.get("error") or ""
-    for line in str(text).splitlines()[:12]: print("        ", line)
+    for line in str(text).splitlines()[:24]: print("        ", line)
 sys.exit(0 if all(s["ok"] for s in r) else 1)' "$W/result.json"

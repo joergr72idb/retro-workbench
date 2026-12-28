@@ -13,8 +13,8 @@ works on its own, without the workbench.
   as the way in. **Release `v0.1.2`** is the newest; `get-workbench.sh` takes it with plain `curl`.
 - **Tested:** Linux and macOS (Apple Silicon) - the workbench and all nine kits. Windows (WSL2) in part:
   install, Get kits and the setups of seven kits (on a Windows 11 Insider build); New project, Verify, Run and the web links still to do.
-- **Kits:** all nine tagged (C64, Apple II `v1.2`; CPC, ST, PC `v1.3`; Amiga, Atari XL, QL `v1.4`;
-  ZX Spectrum `v1.5`: the machine layer's new calls, below); every setup script and both get scripts refuse to run as root. Atari XL `v1.2`
+- **Kits:** all nine tagged (C64, Apple II, CPC, PC `v1.3`; Amiga, Atari ST, QL `v1.4`; Atari XL, ZX Spectrum
+  `v1.5`: the machine layer's new calls and the label files for the inspector, below); every setup script and both get scripts refuse to run as root. Atari XL `v1.2`
   (2026-12-27): its setup now asks for ffmpeg - on a fresh WSL it ended "ready" while `make check`
   said "NOT ready". ZX Spectrum `v1.4` (2026-12-27): a new project's make failed on macOS (`zcc` not found: make 3.81
   ignores the exported PATH); the template calls zcc by its full path.
@@ -29,7 +29,24 @@ works on its own, without the workbench.
   top of the workbench found a test gap in the newest-tag code and the `devkits/` link bug fixed in `v0.1.1`.
 - **Next:** the rest of the WSL test ([TEST-macos-windows.md](TEST-macos-windows.md)).
 
-## Newest: the machine layer grew (2026-12-28)
+## Newest: the inspector shows your program (2026-12-28, newer than release 0.1.2)
+
+- **Code view:** after every stop (Pause, Step, a breakpoint) the registers and the disassembled code
+  around the program counter, with the program's own names (`ADC $0E43 ; score`), and the function it
+  stands in; one click opens that function in the C source beside the inspector.
+- **Watch list:** variables by name or address, 1 to 16 bytes, hex and decimal; read again at every
+  stop or every second, changed values in colour, kept per machine.
+- **Step over** and **Step out** where the kit has them. A breakpoint that is hit shows up by itself.
+  Names work in the memory and breakpoint fields too (`main`, `score+1`).
+- **Fixed:** Continue (CPC, Amiga) and Registers (CPC) were greyed out although the servers have them.
+- **Kits for it:** C64 and Apple II `v1.3` and Atari XL `v1.5` write a label file in new projects, so
+  every C name is known. Atari XL: Step out on a breakpoint left only the first subroutine call.
+  Atari ST `v1.4`: the program counter was missing in the registers.
+- **New kit folders appear by themselves**, 5 to 10 seconds after a clone is finished; deleted ones go.
+- Tested on Linux in all nine emulators (`RWB_INSPECT=1`, [extension/README.md](../extension/README.md)); macOS and WSL2
+  not yet. Limits: [Not yet](#not-yet).
+
+## The machine layer grew (2026-12-28)
 
 - **Four new calls for `core/`**, the same on all nine machines: `rp_text` (text at a fixed place,
   nothing scrolls), `rp_clock` with `RP_HZ` (a clock), `rp_stick` and `rp_fire` (joystick). New
@@ -132,7 +149,7 @@ works on its own, without the workbench.
   extension) it installs the workbench on the Ubuntu side and opens a **WSL: Ubuntu** window with
   the workbench. Get kits cloned C64 and CPC at `v1.1` and the ZX Spectrum at `v1.3`; the CPC
   setup finished in the workbench's terminal. Noticed: kits cloned again from outside showed up
-  only after **Refresh** - the view could watch for new kit folders itself.
+  only after **Refresh** - since 2026-12-28 the view notices new and deleted kit folders itself.
 - **ZX Spectrum `shot.txt`** now reads z88dk's 64-column console font too, so the hello sample's
   text screen is no longer `#####` (since `v1.2`).
 - The C64 kit's `hello.c` clears the screen first, so its shot no longer depends on VICE's boot
@@ -283,10 +300,12 @@ A new machine joins with a new kit: the extension itself does not change.
 - **Call an MCP tool:** pick a tool, give its arguments; text in the output, screenshots in the
   panel.
 - **Inspector** per machine: the text screen (refreshed every second), type text, press keys,
-  joystick, hex dump, pause / continue / step / registers, breakpoints. What a kit's server cannot
-  do is greyed out with the reason.
+  joystick, hex dump, pause / continue / step / step over / step out, registers, breakpoints. After
+  every stop: the disassembled code around the program counter with the program's own names, the
+  function it stands in (one click opens it in the C source) and a **watch list** of variables,
+  changed values in colour. What a kit's server cannot do is greyed out with the reason.
 
-![The inspector on a C64: text screen, keys, hex dump, registers](images/workbench-inspector.png)
+![The inspector on a C64, stopped at a breakpoint: registers, code with names, watched variables, the C source beside it](images/workbench-inspector.png)
 
 ## AI agents
 
@@ -338,7 +357,10 @@ A new machine joins with a new kit: the extension itself does not change.
   tested either (only Apple Silicon).
 - The full machine layer (`platform/`): text, keys, fixed text, clock and joystick are in the kits;
   colours, own characters and sound are not.
-- The inspector is slim on purpose: no source view, no watch list, no disassembly.
+- The inspector finds the C function, not the single C line. Names of variables and functions work on
+  the C64, Atari XL, Apple II, CPC and ZX Spectrum; the Amiga, ST, QL and PC load programs at
+  changing addresses, so only `$` addresses there. The CPC and ZX Spectrum maps leave out static
+  variables. No disassembly on the PC.
 - No marketplace release: the `.vsix` comes from the GitHub releases (or `get-workbench.sh`).
 - A full fresh setup of a kit with the pinned versions was not run (hours per kit); the pins
   were checked against the tools built here instead.
