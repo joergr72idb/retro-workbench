@@ -199,15 +199,15 @@ The kits keep their own copy so that each one works alone.
 
 | Kit | Machine folder | Program | Notes |
 |---|---|---|---|
-| C64 | `platforms/c64` | `NAME.prg` | upper/lower case set (cc65's PETSCII literals), scrolls by hand |
+| C64 | `platforms/c64` | `NAME.prg` | upper/lower case set (cc65's PETSCII literals; letter keys too), scrolls by hand; screen at `$CC00`, characters under the KERNAL |
 | CPC | `platforms/cpc` | `NAME.BIN` (capitals, 8 characters) | `rp_exit` waits for a key (a `RUN` binary restarts the CPC when it returns); stick moves dropped, fire = X/Z |
 | Atari XL | `platforms/atari-xl` | `NAME.xex` | scrolls by hand (cc65 wraps to the top); `rp_exit` waits for a key (no DOS) |
 | Apple II | `platforms/apple2` | `NAME.po` (ProDOS boot disk, from `build/NAME.SYSTEM` by the kit's `make disk`) | scrolls by hand; `rp_exit` waits for a key (ProDOS clears the screen); the `.po` holds ProDOS: never commit it |
 | PC | `platforms/pc` | `NAME.img` (1.2 MB, `AUTORUN.BAT` starts `NAME.EXE`) | DOS text, BIOS keys; 80 columns |
 | Atari ST | `platforms/atari-st` | `build/NAME.TOS` (capitals, 8 characters) | TOS console (VT52), BIOS keys; `rp_exit` waits for a key (the desktop draws over the screen) |
-| QL | `platforms/ql` | `build/ql/NAME` | a C68 console window, 80 x 25 |
+| QL | `platforms/ql` | `build/ql/NAME` | a C68 console window, 60 x 25 |
 | ZX Spectrum | `platforms/zx-spectrum` | `NAME.tap` | text through the ROM's RST 16 (z88dk's `fputc_cons_rom_rst`: 32 columns, readable in `shot.txt`; z88dk's own console uses a 64-column font); EDIT = ESC (BREAK arrives as a space) |
-| Amiga | `platforms/amiga` | `build/NAME` | the shell window, raw keys (cursor keys as CSI sequences) |
+| Amiga | `platforms/amiga` | `build/NAME` | a screen of its own, 80 x 25 (Kickstart 2.0); `rp_exit` waits for a key (the screen goes away) |
 
 Joystick (`rp_stick`, `rp_fire`): C64 port 2, CPC joystick 0, Atari XL port 1, Apple II paddles 0/1 +
 button 0, Atari ST joystick port, Amiga port 2, QL CTL1 (wired to the cursor keys and SPACE), PC game

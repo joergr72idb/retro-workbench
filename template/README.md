@@ -8,6 +8,10 @@
   draft ([platform/](../platform/README.md)) with the same `rp_` names, and the rules for C that
   builds on every kit's compiler.
 
+`update-core.sh` is run by `make new` in a project that exists already: a `retro_platform.h` that an older kit
+wrote and nobody changed becomes the new one. **When `retro_platform.h` changes, add the released
+version's `cksum` there first** (the unit test reminds you).
+
 This folder is the master copy. The kits carry their own copy in `template/core/`, so that each one
 works without the workbench. After a change here:
 

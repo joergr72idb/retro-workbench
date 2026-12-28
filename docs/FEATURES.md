@@ -83,6 +83,21 @@ works on its own, without the workbench.
   game port and the ZX Spectrum's Kempston port are untested (their stand-in keys work). Not yet
   on real machines.
 
+## Colours, own characters and sound (2026-12-28)
+
+- **Three more calls for `core/`**: `rp_colour` (six colours for `rp_text`), `rp_shape` (a character looks
+  like your 8 x 8 picture) and `rp_tone` (a note or noise). Each machine shows the nearest it has; the limits are
+  in `retro_platform.h`, e.g. no own characters on the Apple II and the PC, sound in short bursts on the
+  Apple II and the ZX Spectrum. They come from the example game
+  [Solder Bugs](https://github.com/joergr72idb/solder-bugs), which runs on all nine.
+- **Letter keys:** `rp_key` gives letters as C writes them, `k == 'A'`. On the C64 that was never true before.
+- **Changed for new projects:** black screens; the QL has 60 columns (was 80); the Amiga opens a screen of
+  its own and needs Kickstart 2.0; both the Amiga's and the QL's text is faster. Existing projects stay as they are
+  until you copy the kit's `retro_platform.h`, `platform.c`, `platform.h` and `Makefile` changes.
+- **Tested** in all nine emulators with [show.c](../platform/test/show.c) and [layer.c](../platform/test/layer.c). On real
+  hardware so far only the example game on a SECAM Atari: steady picture, good sound,
+  joystick and keys work well.
+
 ## New since the first list (88d6b92, earlier on 2026-12-22)
 
 - **Get kits** and **Set up**: from nothing to ready kits inside VS Code.
@@ -390,8 +405,7 @@ A new machine joins with a new kit: the extension itself does not change.
 - The workbench on Windows (WSL2) is only partly tested: install, Get kits and the setups of seven kits work;
   New project, Verify, Run and the web links are next ([TEST-macos-windows.md](TEST-macos-windows.md)). Intel Macs are not
   tested either (only Apple Silicon).
-- The full machine layer (`platform/`): text, keys, fixed text, clock and joystick are in the kits;
-  colours, own characters and sound are not.
+- The full machine layer (`platform/`): the wire text calls, `rp_putc` and `rp_cursor` are only in the draft.
 - The inspector finds the C function, not the single C line. Static variables have no names on the Amiga,
   CPC and QL. No disassembly on the PC.
 - No marketplace release: the `.vsix` comes from the GitHub releases (or `get-workbench.sh`).

@@ -1,5 +1,6 @@
 #!/bin/sh
-# Copies the shared start of a new project (template/core/: main.c, retro_platform.h) into every
+# Copies the shared start of a new project (template/core/: main.c, retro_platform.h; and
+# template/update-core.sh, which make new runs) into every
 # development kit next to this repository that has make new (commands.new in its retrokit.json).
 # The kits carry their own copy so that each one works alone; the unit test checks they are equal.
 #   tools/sync-template.sh          copy, then show which kits changed (git status per kit)
@@ -12,5 +13,6 @@ for k in "$FAMILY"/development-kit-*/; do
     [ -n "$core" ] || continue
     mkdir -p "$k/$core"
     cp "$HERE"/template/core/* "$k/$core/"
+    cp "$HERE/template/update-core.sh" "$k/$core/../"
     printf '%-45s %s\n' "$(basename "$k")" "$(git -C "$k" status --short -- "$core" | wc -l | tr -d ' ') changed file(s) in $core"
 done

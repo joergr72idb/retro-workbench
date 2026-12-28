@@ -132,7 +132,30 @@ test('a kit with make new carries the same template core as the workbench (tools
     for (const f of files)
       assert.ok(fs.readFileSync(path.join(core, f)).equals(fs.readFileSync(path.join(master, f))), `${n}: ${desc.template.core}/${f} differs - tools/sync-template.sh`);
     assert.ok(fs.existsSync(path.join(family, n, desc.template.machine, 'Makefile')), `${n}: no ${desc.template.machine}/Makefile`);
+    assert.ok(fs.readFileSync(path.join(core, '..', 'update-core.sh')).equals(fs.readFileSync(path.join(master, '..', 'update-core.sh'))), `${n}: template/update-core.sh differs - tools/sync-template.sh`);
   }
+});
+
+test('update-core.sh: an unchanged older retro_platform.h is replaced, a changed one kept with a note', () => {
+  const { execFileSync, spawnSync } = require('child_process');
+  const repo = path.resolve(__dirname, '../../..');
+  const git = (...a) => execFileSync('git', ['-C', repo, ...a], { stdio: ['ignore', 'pipe', 'ignore'] });
+  const now = fs.readFileSync(path.join(repo, 'template/core/retro_platform.h'));
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'rwb-core-'));
+  const file = path.join(dir, 'retro_platform.h');
+  const run = () => spawnSync('sh', [path.join(repo, 'template/update-core.sh'), dir], { encoding: 'utf8' });
+  let commits = [];
+  try { commits = git('log', '--format=%h', '--', 'template/core/retro_platform.h').toString().split('\n').filter(Boolean); } catch (e) { /* no git here */ }
+  for (const c of commits) {             // every version that was ever released
+    const old = git('show', `${c}:template/core/retro_platform.h`);
+    fs.writeFileSync(file, old);
+    assert.strictEqual(run().status, 0);
+    assert.ok(fs.readFileSync(file).equals(now), `the version of ${c} is not known: add its cksum to template/update-core.sh`);
+  }
+  fs.writeFileSync(file, '/* mine */\n');
+  assert.match(run().stderr, /changed by hand: kept/);
+  assert.strictEqual(fs.readFileSync(file, 'utf8'), '/* mine */\n');
+  fs.rmSync(dir, { recursive: true });
 });
 
 test('commands.new needs {dir} and the template paths', () => {
