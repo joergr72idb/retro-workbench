@@ -181,7 +181,7 @@ GitHub repository.
 
 ```sh
 python3 -I tools/package.py
-code --install-extension ../dist/retro-workbench-0.1.2.vsix
+code --install-extension ../dist/retro-workbench-0.1.3.vsix
 ```
 
 Raise `version` in `package.json` for a new release: VS Code installs a .vsix over an older
@@ -286,7 +286,7 @@ New project, step by step: where it goes, the machines, the result (the project 
 tools/test.sh      # unit tests: kits, project file, command filling, runner, MCP client, panel
 tools/itest.sh     # in a real VS Code: 4 machines built and shot, MCP against a running C64 emulator
 RWB_PROJECT=../../my-game tools/itest.sh   # a real project: every target built and shot
-RWB_VSIX=../dist/retro-workbench-0.1.2.vsix tools/itest.sh   # the same on the installed package
+RWB_VSIX=../dist/retro-workbench-0.1.3.vsix tools/itest.sh   # the same on the installed package
 tools/tour.sh ../docs/images/new   # the docs' screenshots, from real runs (see below)
 ```
 
@@ -314,10 +314,10 @@ project, three hidden emulators at a time (about a minute); its `core/main.c` ha
 
 ## Status
 
-MVP step 2 of [CONCEPT.md](../CONCEPT.md), first slice (2026-12-17): kits, check, build, run, shot,
-shots panel, MCP tools; step 3 (Quest of the Four, Retro Game Battle) done. Tested on Linux. Since then: the `.vsix` package, New project, disk images,
-the inspector, text compare. Not yet: the "add machine" step from a kit template, macOS/WSL2 runs. The inspector shows
-functions, not single C lines: no line-by-line source view.
+Version 0.1.3 (2026-12-28). Everything above works on Linux with all nine kits; macOS (Apple Silicon)
+was tested with earlier versions, Windows (WSL2) in part: install, Get kits and the kits' setups. The inspector
+shows functions, not single C lines: no line-by-line source view. What is new and what is still open:
+[docs/FEATURES.md](../docs/FEATURES.md).
 
 ## Licence
 
