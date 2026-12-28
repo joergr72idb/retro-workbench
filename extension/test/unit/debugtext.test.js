@@ -72,7 +72,7 @@ test('names from label files and maps, without the compilers\' own labels', () =
   assert.deepStrictEqual([...S.parse(MAPS.cc65)], [['BSOUT', 0xFFD2], ['CURS_X', 0xD3], ['_main', 0x840]]);
   assert.deepStrictEqual([...S.parse(MAPS.sdcc)], [['_main', 0x4022], ['_rp_print', 0x410F]]);
   assert.deepStrictEqual([...S.parse(MAPS.z88dk)], [['_main', 0x8138]]);
-  assert.strictEqual(S.parse('Open Watcom Linker\n0000:0010*    main_\n'), null);
+  assert.strictEqual(S.parse('no map at all\n'), null);
 });
 
 test('typed addresses: names of the program, name + offset, everything else as typed', () => {

@@ -74,14 +74,23 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
   Step out / Registers, and breakpoints (Add an address or name, List, Clear). After every stop - a
   breakpoint too - it shows the registers, the disassembled code around the program counter, the
   function it stands in and the watched values; **Open** beside it jumps to that function in the
-  C source. **Watch** keeps a list of variables per machine (name or address, 1 to 16 bytes, hex and
+  C source. **Start program** (QL, CPC) types the start command; the other machines start it by
+  themselves. **Watch** keeps a list of variables per machine (name or address, `int` or 1 to 16 bytes, hex and
   decimal in the machine's byte order), refreshed at every stop or every second, changes in colour.
   Names (`score`, `score+1`, `main`) come from the program's label file or map; they work on
-  the C64, Atari XL, Apple II (projects made since 2026-12-28 write a label file with every C
-  name; older ones know the names used in more than one file), CPC and ZX Spectrum (no static
-  variables). The other machines load programs at changing addresses: use `$` addresses there.
+  all nine machines. The Amiga, Atari ST, QL and PC load a program anywhere in memory: the
+  inspector looks it up in the system's own process list, compares the code with the program file and
+  counts from there. Static variables are known on the ZX Spectrum, and on the C64, Atari XL, Apple II, ST and PC (projects
+  made since 2026-12-28; older ones know the names used in more than one file, an older QL project
+  none: it needs `-ms` in its `qcc` line), not on the Amiga, CPC and QL.
   The PC kit has no disassembler. What a kit's server lacks is greyed out
   with the reason; the panel reads it from the server's tool list (2026-12-22).
+- **Send to the real machine** (menu of a machine in the project): builds, then sends the program where
+  you said the first time. **A folder** gets a disk image from the kit's `make disk`: the folder your
+  TNFS server shares (a FujiNet mounts it from there) or an SD card. **The CPC's M4 card** gets the
+  program over the network and starts it. The places are in your own VS Code settings (**Retro
+  Workbench: Real Machines**), never in the project, e.g. `{ "c64": "/srv/tnfs/c64",
+  "cpc": "m4://192.168.1.50" }`. It asks before it replaces a file it did not send itself.
 - **Verify** (per machine, or on several machines selected with Ctrl/Shift in the view): build,
   delete the old shot files, shot, and refresh the panel, one machine after another (kits share
   ports). A shot that writes nothing shows no old picture. **Verify all target machines** (the

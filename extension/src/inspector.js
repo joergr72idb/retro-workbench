@@ -69,7 +69,14 @@ function joystickArgs(joyTool, direction, fire) {
 }
 
 /** The panel's page: everything static, the script asks the extension and shows the answers. */
-function html({ name, machine, caps, keyTool, joyTool, nonce, cspSource }) {
+/** What starts the program at the machine's prompt (retrokit.json mcp.type), or null: it starts by itself. */
+function startText(type, program) {
+  if (typeof type !== 'string' || !program) return null;
+  const file = program.split(/[\\/]/).pop();
+  return type.replace(/\{file\}/g, () => file).replace(/\{NAME\}/g, () => file.replace(/\.[^.]*$/, '').toUpperCase());
+}
+
+function html({ name, machine, caps, typed, keyTool, joyTool, nonce, cspSource }) {
   const off = (ok, why) => (ok ? '' : ` disabled title="${esc(why)}"`);
   const none = (tool) => `this kit's MCP server has no ${tool}`;
   const keyBtn = (which, label) => {
@@ -109,7 +116,8 @@ function html({ name, machine, caps, keyTool, joyTool, nonce, cspSource }) {
   <h2>${esc(name)} <span id="status">not connected</span></h2>
   <div class="row">
     <button class="primary" data-cmd="start" title="make mcp in a terminal (the emulator with its controller), then connect">Start emulator</button>
-    <button data-cmd="connect" title="connect to an emulator that is already running">Connect</button>
+    <button data-cmd="connect" title="connect to an emulator that is already running">Connect</button>${typed ? `
+    <button data-cmd="runprogram"${off(caps.type, none('type_text'))} title="types ${esc(typed)}">Start program</button>` : ''}
     <button data-cmd="pause"${off(caps.pause, none('pause'))}>Pause</button>
     <button data-cmd="continue"${off(caps.continue, none('continue'))}>Continue</button>
     <button data-cmd="step"${off(caps.step, none('step'))}>Step</button>
@@ -132,7 +140,7 @@ function html({ name, machine, caps, keyTool, joyTool, nonce, cspSource }) {
 <section>
   <h3>Watch</h3>
   <div class="row"><input id="waddr" size="16" placeholder="name or address"${caps.memory ? '' : ' disabled'}>
-    <select id="wsize"${caps.memory ? '' : ' disabled'}><option value="1">1 byte</option><option value="2" selected>2 bytes</option><option value="4">4 bytes</option><option value="8">8 bytes</option><option value="16">16 bytes</option></select>
+    <select id="wsize"${caps.memory ? '' : ' disabled'}><option value="int" title="4 bytes on the 68000 machines, 2 on the others" selected>int</option><option value="1">1 byte</option><option value="2">2 bytes</option><option value="4">4 bytes</option><option value="8">8 bytes</option><option value="16">16 bytes</option></select>
     <button data-cmd="watchadd"${off(caps.memory, none('read_memory'))}>Add</button>
     <button data-cmd="watch"${off(caps.memory, none('read_memory'))}>Refresh</button>
     <label><input type="checkbox" id="wauto"${caps.memory ? '' : ' disabled'}> every second</label></div>
@@ -187,7 +195,7 @@ function html({ name, machine, caps, keyTool, joyTool, nonce, cspSource }) {
     if (m.cmd === 'type') { m.text = $('text').value; if (!m.text) return; }
     if (m.cmd === 'memory') { m.addr = $('addr').value.trim(); m.length = parseInt($('len').value, 10) || 128; if (!m.addr) return; }
     if (m.cmd === 'disasm') { m.addr = $('daddr').value.trim(); if (!m.addr) return; }
-    if (m.cmd === 'watchadd') { m.expr = $('waddr').value.trim(); m.size = parseInt($('wsize').value, 10); if (!m.expr) return; $('waddr').value = ''; }
+    if (m.cmd === 'watchadd') { m.expr = $('waddr').value.trim(); m.size = $('wsize').value === 'int' ? 'int' : parseInt($('wsize').value, 10); if (!m.expr) return; $('waddr').value = ''; }
     if (m.cmd === 'watchdel') m.index = parseInt(b.dataset.index, 10);
     if (m.cmd === 'bpadd') { m.addr = $('bpaddr').value.trim(); if (!m.addr) return; }
     vscode.postMessage(m);
@@ -238,4 +246,4 @@ function html({ name, machine, caps, keyTool, joyTool, nonce, cspSource }) {
 </body></html>`;
 }
 
-module.exports = { capabilities, keyName, joystickArgs, html, KEY_NAMES };
+module.exports = { startText, capabilities, keyName, joystickArgs, html, KEY_NAMES };

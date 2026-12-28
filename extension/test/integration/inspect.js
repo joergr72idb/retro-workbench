@@ -26,20 +26,23 @@ async function one(api, m) {
       assert.ok(r, `${x.cmd}: no ${kind}: ${JSON.stringify(insp.posted).slice(0, 300)}`);
       return r;
     };
-    for (let i = 0; i < 60; i++) {            // the emulator, then the program (Amiga, PC and QL boot first)
+    const starts = !!(kit.desc.mcp || {}).type;           // QL and CPC wait at their prompt
+    let up = false;
+    for (let i = 0; i < 90 && !up; i++) {       // the emulator, then the program (Amiga, PC and QL boot first)
       if (!insp.tools.length) await insp.handle({ cmd: 'connect' });
       const scr = await ask({ cmd: 'screen' }, 'screen').catch(() => null);
-      if (scr && !scr.error && (/INSPECT ME/i.test(scr.text || '') || (scr.image && i > (m === 'cpc' ? 6 : 18)))) break;
+      if (scr && !scr.error) {
+        up = /INSPECT ME/i.test(scr.text || '') || (!scr.text && /program is at/.test((await ask({ cmd: 'watch' }, 'watch')).names));
+        if (!up && starts && i % 10 === 8) await insp.handle({ cmd: 'runprogram' });
+        if (m === 'cpc' && i > 14) up = true;      // fixed addresses and no text screen: nothing says that it runs
+      }
       await sleep(1000);
     }
-    if (m === 'cpc') {                        // make mcp only puts the program on the card
-      const typed = await ask({ cmd: 'type', text: `RUN"${require('path').basename(t.program)}"\n` }, 'out');
-      assert.ok(!typed.error, typed.text);
-      await sleep(4000);
-    }
+    assert.ok(up, `the program did not start: ${JSON.stringify(insp.posted).slice(0, 300)}`);
     const caps = capabilities(insp.tools);
-    let w = await ask({ cmd: 'watchadd', expr: 'score', size: 2 }, 'watch');
-    const named = !w.rows[0].error;
+    let w = await ask({ cmd: 'watchadd', expr: 'score', size: 'int' }, 'watch');
+    const named = true;                       // on every machine
+    assert.ok(!w.rows[0].error, `${w.rows[0].error}: ${w.names}`);
     log.push(w.names);
     if (named) {
       w = await ask({ cmd: 'watchadd', expr: 'lives', size: 1 }, 'watch');
@@ -110,7 +113,7 @@ module.exports.forScreenshot = async (api, step) => {
       if (insp.posted.some((x) => /INSPECT ME/i.test(x.text || ''))) break;
       await sleep(1000);
     }
-    await insp.handle({ cmd: 'watchadd', expr: 'score', size: 2 });
+    await insp.handle({ cmd: 'watchadd', expr: 'score', size: 'int' });
     await insp.handle({ cmd: 'watchadd', expr: 'lives', size: 1 });
     await insp.handle({ cmd: 'pause' });
     await insp.handle({ cmd: 'bpadd', addr: 'tick' });

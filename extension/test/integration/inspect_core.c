@@ -5,6 +5,10 @@
 unsigned int score = 0;
 static unsigned char lives = 3;
 
+#ifdef __GNUC__                 /* else GCC builds it into main: no call, no stop */
+void tick(unsigned char step) __attribute__((noinline));
+#endif
+
 void tick(unsigned char step)
 {
     score += step;

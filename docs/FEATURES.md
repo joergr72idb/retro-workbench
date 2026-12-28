@@ -13,7 +13,7 @@ works on its own, without the workbench.
   as the way in. **Release `v0.1.3`** is the newest; `get-workbench.sh` takes it with plain `curl`.
 - **Tested:** Linux and macOS (Apple Silicon) - the workbench and all nine kits. Windows (WSL2) in part:
   install, Get kits and the setups of seven kits (on a Windows 11 Insider build); New project, Verify, Run and the web links still to do.
-- **Kits:** all nine tagged (C64, Apple II, CPC, PC `v1.3`; Amiga, Atari ST, QL `v1.4`; Atari XL, ZX Spectrum
+- **Kits:** all nine tagged (C64, Apple II `v1.3`; Amiga, CPC, PC `v1.4`; Atari ST, Atari XL, QL, ZX Spectrum
   `v1.5`: the machine layer's new calls and the label files for the inspector, below); every setup script and both get scripts refuse to run as root. Atari XL `v1.2`
   (2026-12-27): its setup now asks for ffmpeg - on a fresh WSL it ended "ready" while `make check`
   said "NOT ready". ZX Spectrum `v1.4` (2026-12-27): a new project's make failed on macOS (`zcc` not found: make 3.81
@@ -29,7 +29,23 @@ works on its own, without the workbench.
   top of the workbench found a test gap in the newest-tag code and the `devkits/` link bug fixed in `v0.1.1`.
 - **Next:** the rest of the WSL test ([TEST-macos-windows.md](TEST-macos-windows.md)).
 
-## Newest: the inspector shows your program (2026-12-28, release 0.1.3)
+## Newest: names on all nine machines, and the way to the real one (2026-12-28, newer than release 0.1.3)
+
+- **Names on the Amiga, Atari ST, QL and PC** in the inspector: these machines load a program anywhere in
+  memory. The inspector finds it in the system's own list (GEMDOS's current process, QDOS's jobs, DOS's
+  memory blocks, AmigaDOS's segment lists), compares two pieces of its code with the program file, and
+  only then uses the names. An older build in the emulator is noticed and said.
+- **Send to the real machine:** builds and copies a disk image into a folder (a TNFS server's share, an SD
+  card), or uploads to the CPC's M4 card and starts the program there.
+- **Start program** in the inspector on the QL and CPC, which wait at their prompt after `make mcp`.
+- **Watch** knows `int`: 4 bytes on the 68000 machines, 2 on the others.
+- **Kits** (ST, QL `v1.5`; PC, CPC `v1.4`): new ST projects write a label file, new QL projects qld's map, new PC projects' maps have static
+  names; the programs are unchanged. ST: a debugger answer on the running machine takes 0.04 s instead
+  of 10 (Hatari dropped the end mark). PC: `find_program` finds a running program again.
+- Tested on Linux in all nine emulators. The M4 upload follows the M4 author's
+  [cpcxfer](https://github.com/M4Duke/cpcxfer) and ran against a test server, not yet on a real card.
+
+## The inspector shows your program (2026-12-28, release 0.1.3)
 
 - **Code view:** after every stop (Pause, Step, a breakpoint) the registers and the disassembled code
   around the program counter, with the program's own names (`ADC $0E43 ; score`), and the function it
@@ -361,10 +377,8 @@ A new machine joins with a new kit: the extension itself does not change.
   tested either (only Apple Silicon).
 - The full machine layer (`platform/`): text, keys, fixed text, clock and joystick are in the kits;
   colours, own characters and sound are not.
-- The inspector finds the C function, not the single C line. Names of variables and functions work on
-  the C64, Atari XL, Apple II, CPC and ZX Spectrum; the Amiga, ST, QL and PC load programs at
-  changing addresses, so only `$` addresses there. The CPC and ZX Spectrum maps leave out static
-  variables. No disassembly on the PC.
+- The inspector finds the C function, not the single C line. Static variables have no names on the Amiga,
+  CPC and QL. No disassembly on the PC.
 - No marketplace release: the `.vsix` comes from the GitHub releases (or `get-workbench.sh`).
 - A full fresh setup of a kit with the pinned versions was not run (hours per kit); the pins
   were checked against the tools built here instead.

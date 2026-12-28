@@ -484,6 +484,23 @@ async function run() {
         await api.refresh();
       }
     });
+    await step('send to the real machine: the C64 program as a disk image in a folder, the setting is the user\'s own', async () => {
+      const box = fs.mkdtempSync(path.join(require('os').tmpdir(), 'rwb-real-')), conf = () => vscode.workspace.getConfiguration('retroWorkbench');
+      try {
+        await conf().update('realMachines', { c64: box }, vscode.ConfigurationTarget.Global);
+        const r = await api.sendReal('c64', { sure: true });
+        assert.ok(r.ok, r.error);
+        assert.deepStrictEqual(fs.readdirSync(box), ['c64.d64']);
+        assert.strictEqual(fs.statSync(r.at).size, 174848);
+        await conf().update('realMachines', { c64: path.join(box, 'gone') }, vscode.ConfigurationTarget.Global);
+        const no = await api.sendReal('c64', { sure: true });
+        assert.ok(!no.ok && /not there/.test(no.error), JSON.stringify(no));
+        return `${path.basename(r.at)}; a missing folder: ${no.error.replace(box, '...')}`;
+      } finally {
+        await conf().update('realMachines', undefined, vscode.ConfigurationTarget.Global);
+        fs.rmSync(box, { recursive: true, force: true });
+      }
+    });
     await step('kit folders: a kit that appears outside the workbench is found without Refresh, and gone again', async () => {
       const st = api.state, at = path.join(st.project.root, '.vscode', 'settings.json'), before = fs.readFileSync(at, 'utf8');
       const box = fs.mkdtempSync(path.join(require('os').tmpdir(), 'rwb-kits-'));

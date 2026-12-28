@@ -57,6 +57,7 @@
       { "command": "retroWorkbench.compare", "title": "Compare text screens with the reference machine", "category": "Retro Workbench", "icon": "$(diff)" },
       { "command": "retroWorkbench.verify", "title": "Verify (build + shot)", "category": "Retro Workbench", "icon": "$(verified)" },
       { "command": "retroWorkbench.makeDisk", "title": "Make disk image", "category": "Retro Workbench", "icon": "$(save)" },
+      { "command": "retroWorkbench.sendReal", "title": "Send to the real machine", "category": "Retro Workbench", "icon": "$(rocket)" },
       { "command": "retroWorkbench.generateMcp", "title": "Write the MCP config for AI agents (.vscode/mcp.json, .mcp.json)", "category": "Retro Workbench", "icon": "$(plug)" },
       { "command": "retroWorkbench.syncAgents", "title": "Sync AGENTS.md and CLAUDE.md with the target machines", "category": "Retro Workbench", "icon": "$(sparkle)" },
       { "command": "retroWorkbench.openWeb", "title": "Open a web page of the machine (e.g. the FujiNet web UI) in your browser", "category": "Retro Workbench", "icon": "$(link-external)" },
@@ -139,6 +140,7 @@
         { "command": "retroWorkbench.run", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "1_run@2" },
         { "command": "retroWorkbench.shot", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "1_run@3" },
         { "command": "retroWorkbench.makeDisk", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "1_run@4" },
+        { "command": "retroWorkbench.sendReal", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "1_run@7" },
         { "command": "retroWorkbench.stop", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "1_run@4" },
         { "command": "retroWorkbench.mcpStart", "when": "view == retroWorkbench.machines && viewItem =~ /^machine.*-mcp/", "group": "2_mcp@1" },
         { "command": "retroWorkbench.inspect", "when": "view == retroWorkbench.machines && viewItem =~ /^machine.*-mcp/", "group": "2_mcp@0" },
@@ -179,6 +181,10 @@
         "retroWorkbench.shotMs": {
           "type": "integer", "default": 8000, "minimum": 1,
           "description": "How long a shot runs, in milliseconds, when the project file says nothing."
+        },
+        "retroWorkbench.realMachines": {
+          "type": "object", "default": {}, "scope": "machine", "additionalProperties": { "type": "string" },
+          "markdownDescription": "Where **Send to the real machine** puts a program, per machine: a full folder path (the folder your TNFS server shares, an SD card) or, for the CPC, the M4 card's address, e.g. `{ \"c64\": \"/srv/tnfs/c64\", \"cpc\": \"m4://192.168.1.50\" }`. The first Send asks for it."
         }
       }
     }

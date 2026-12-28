@@ -66,7 +66,7 @@ function disassembly(text) {
 /** A line's text with the program's name for the address it uses: "JSR $08A5" -> "... ; rp_print". */
 function named(text, names) {
   if (!names) return text;
-  for (const m of text.matchAll(/(?:[$&(,]|\b(?:CALL|JP|JR|DJNZ)\s+(?:\w+,)?|,)([0-9A-Fa-f]{4})\b/g)) {
+  for (const m of text.matchAll(/(?:[$&(,]|\b(?:CALL|JP|JR|DJNZ)\s+(?:\w+,)?|,)([0-9A-Fa-f]{4,8})\b/g)) {
     const n = exact(names, parseInt(m[1], 16));
     if (n && !new RegExp(`\\b_?${n}\\b`).test(text)) return `${text.trimEnd()}   ; ${n}`;
   }

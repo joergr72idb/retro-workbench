@@ -15,6 +15,8 @@ const problems = require('./problems');
 const memory = require('./memory');
 const inspector = require('./inspector');
 const symbols = require('./symbols');
+const relocate = require('./relocate');
+const real = require('./real');
 const debugtext = require('./debugtext');
 const compare = require('./compare');
 const newproject = require('./newproject');
@@ -418,6 +420,83 @@ async function diskRun(machine, signal) {
   if (ok) out.appendLine(`[${machine}] disk image: ${image}`);
   tree.changed();
   return rec;
+}
+
+/** Where the real machine's programs go (the user's own settings: addresses and folders do not belong in a project). */
+function realTarget(machine) {
+  const all = vscode.workspace.getConfiguration('retroWorkbench').get('realMachines') || {};
+  return all[machine] ? real.parse(all[machine]) : null;
+}
+
+/** Asks where the real machine's programs go and keeps it; the target, or null (nothing chosen). */
+async function askRealTarget(machine) {
+  const kit = kitOf(machine), m4 = (kit.desc.network || {}).hardware === 'm4';
+  let value = null;
+  const way = !m4 ? 'folder' : (await vscode.window.showQuickPick([
+    { label: 'The M4 card, over the network', detail: 'uploads the program and starts it on the CPC', way: 'm4' },
+    { label: 'A folder', detail: 'gets a disk image: an SD card, a TNFS server\'s folder', way: 'folder' }],
+  { placeHolder: `How does a program get to your ${kit.desc.name}?` }) || {}).way;
+  if (way === 'm4') {
+    value = await vscode.window.showInputBox({ prompt: 'The M4\'s address in your network, with a folder on its SD card if you like (it has to exist)', value: 'm4://192.168.', ignoreFocusOut: true,
+      validateInput: (v) => (/^m4:/i.test(v.trim()) ? real.parse(v).error : 'starts with m4://') || null });
+  } else if (way === 'folder') {
+    const d = await vscode.window.showOpenDialog({ canSelectFolders: true, canSelectFiles: false, openLabel: 'Send programs here',
+      title: `Where do programs for the real ${kit.desc.name} go? (the folder your TNFS server shares, an SD card, a stick)` });
+    value = d && d[0] ? d[0].fsPath : null;
+  }
+  if (!value) return null;
+  const conf = vscode.workspace.getConfiguration('retroWorkbench');
+  await conf.update('realMachines', { ...(conf.get('realMachines') || {}), [machine]: value.trim() }, vscode.ConfigurationTarget.Global);
+  return real.parse(value);
+}
+
+/** Builds, then sends the program to the real machine: { ok, at, error }. opts.sure: no question about replacing (tests). */
+async function sendReal(machine, opts = {}) {
+  const kit = kitOf(machine), t = targetOf(machine);
+  if (!t) { vscode.window.showInformationMessage(`${kit.desc.name}: only for machines in the project file.`); return { ok: false, error: 'not in the project' }; }
+  const target = realTarget(machine) || await askRealTarget(machine);
+  if (!target) return { ok: false, error: 'no target' };
+  const fail = (error) => {
+    out.appendLine(`[${machine}] to the real machine: ${error}`);
+    vscode.window.showErrorMessage(`${kit.desc.name}: not sent. ${error}`, 'Change where it goes')
+      .then((a) => a && vscode.commands.executeCommand('workbench.action.openSettings', 'retroWorkbench.realMachines'));
+    return { ok: false, error };
+  };
+  if (target.error) return fail(target.error);
+  const b = await build(machine);
+  if (b.code !== 0) return fail('the build failed.');
+  let file = t.program;
+  if (target.kind === 'folder' && kit.desc.commands.disk) {
+    // the image is made in our own storage: the project may not want one ("disk" in the project file)
+    const ext = (kit.desc.disk || {}).extension || path.extname(t.program), dir = path.join(shotStore(), 'real', machine);
+    fs.mkdirSync(dir, { recursive: true });
+    file = path.join(dir, path.basename(t.program, path.extname(t.program)) + ext);
+    const cmd = kits.fill(kit.desc.commands.disk, { file: t.program, image: file });
+    const r = await run(cmd, kit.dir, { log: logRun(machine, cmd, kit.dir) });
+    if (r.code !== 0 || !fs.existsSync(file)) return fail(`make disk: exit ${r.code}, see the output "Retro Workbench".`);
+  }
+  // someone else's file of the same name is not replaced without asking
+  const key = `sent:${machine}`, place = `${JSON.stringify(target)} ${path.basename(file)}`;
+  const strange = target.kind === 'm4' || fs.existsSync(path.join(target.dir, path.basename(file)));
+  if (!opts.sure && strange && ctx.workspaceState.get(key) !== place) {
+    const where = target.kind === 'm4' ? `the M4's SD card (${target.host}/${target.dir})` : target.dir;
+    const go = await vscode.window.showWarningMessage(`Send ${path.basename(file)} to ${where}? A file of that name there is replaced.`, { modal: true }, 'Send');
+    if (go !== 'Send') return { ok: false, error: 'not wanted' };
+  }
+  try {
+    let at;
+    if (target.kind === 'm4') {
+      at = await real.upload(target, file);
+      await real.start(target, at);
+      vscode.window.showInformationMessage(`${kit.desc.name}: ${at} is on the M4's SD card and was told to start.`);
+    } else {
+      at = real.copy(target, file);
+      vscode.window.showInformationMessage(`${kit.desc.name}: ${path.basename(at)} is in ${target.dir}. With a FujiNet: mount it from there.`);
+    }
+    await ctx.workspaceState.update(key, place);
+    out.appendLine(`[${machine}] to the real machine: ${at}`);
+    return { ok: true, at };
+  } catch (e) { return fail(e.message); }
 }
 
 async function makeDisk(machine) {
@@ -1126,25 +1205,45 @@ async function renderInspector(machine) {
   const by = (n) => insp.tools.find((t) => t.name === n) || null;
   insp.panel.webview.html = inspector.html({
     name: kitOf(machine).desc.name, machine, caps: inspector.capabilities(insp.tools),
+    typed: inspector.startText((kitOf(machine).desc.mcp || {}).type, (targetOf(machine) || {}).program),
     keyTool: by('press_key'), joyTool: by('joystick'),
     nonce: crypto.randomBytes(16).toString('base64'), cspSource: insp.panel.webview.cspSource,
   });
 }
 
-/** The names of the machine's program, read again after a build: { names, file } (names null: none known). */
+/** The names of the machine's program, read again after a build: { names, why, file } (names null: none known, or not placed yet). */
 function programNames(machine, insp) {
-  const t = targetOf(machine), mem = kitOf(machine).desc.memory;
+  const t = targetOf(machine), mem = kitOf(machine).desc.memory || {};
   if (!t) return { names: null, why: 'names work for programs of the project' };
   let map = null;
-  if (mem && memory.READERS[mem.read] && memory.READERS[mem.read].map) map = memory.locate(mem, { program: t.program, dir: t.dir, map: t.map }).file || null;
-  const file = symbols.locate(t.program, map);
-  if (!file) return { names: null, why: 'no names: this machine has no map with fixed addresses, use $ addresses' };
-  const mtime = fs.statSync(file).mtimeMs;
-  if (!insp.names || insp.names.file !== file || insp.names.mtime !== mtime) {
-    const names = symbols.parse(fs.readFileSync(file, 'latin1'));
-    insp.names = { file, mtime, names, why: names ? `${names.size} names from ${path.basename(file)}` : `no names: ${path.basename(file)} has no fixed addresses, use $ addresses` };
+  if (memory.READERS[mem.read] && memory.READERS[mem.read].map) map = memory.locate(mem, { program: t.program, dir: t.dir, map: t.map }).file || null;
+  const own = mem.read === 'hunk-header';                             // the Amiga's names are in the program itself
+  const file = own ? (fs.existsSync(t.program) ? t.program : null) : symbols.locate(t.program, map);
+  if (!file) return { names: null, why: own ? 'no names yet: build the program' : 'no names: no map beside the program (build it; an older QL project needs -ms in its qcc line), use $ addresses' };
+  const stamp = [file, t.program].map((f) => (fs.existsSync(f) ? fs.statSync(f).mtimeMs : 0)).join();
+  if (!insp.names || insp.names.file !== file || insp.names.stamp !== stamp) {
+    const from = path.basename(file);
+    const names = own ? (symbols.hunks(fs.readFileSync(file)) || {}).names : symbols.parse(fs.readFileSync(file, 'latin1'));
+    let image = null;
+    if (names && relocate.moves(mem.read)) try { image = relocate.image(mem.read, t.program, file, names); } catch { /* no program yet */ }
+    insp.names = { file, stamp, count: names ? names.size : 0, names: names && !relocate.moves(mem.read) ? names : null, image,
+      why: !names ? `no names in ${from}, use $ addresses` : relocate.moves(mem.read) ? `${names.size} names from ${from}, usable when the program runs` : `${names.size} names from ${from}` };
   }
   return insp.names;
+}
+
+/** programNames, and on the machines that load programs anywhere: the names at their place in the memory now. */
+async function placedNames(machine, insp, call, auto) {
+  const n = programNames(machine, insp);
+  if (!n.image) return n;
+  const from = path.basename(n.file);
+  if (auto && !n.bases && Date.now() - (n.tried || 0) < 5000) return n;        // every second would be too much searching
+  n.tried = Date.now();
+  let bases = null;
+  try { bases = await relocate.find(call, n.image, n.bases, insp.sign); } catch (e) { out.appendLine(`[${machine} inspector] looking for the program: ${e.message}`); }
+  if (!bases) return Object.assign(n, { bases, names: null, why: `${n.count} names from ${from}, but this build is not in the machine's memory: start it, then Refresh` });
+  if (!n.bases || String(n.bases) !== String(bases)) n.names = relocate.place(n.image.names, bases);
+  return Object.assign(n, { bases, why: `${n.count} names from ${from}, the program is at ${symbols.hex(bases[0], insp.sign)}` });
 }
 
 async function openInspector(machine) {
@@ -1166,22 +1265,25 @@ async function openInspector(machine) {
     return contentOf(await c.callTool(name, args, 30000));
   };
   const bigEndian = /^68/.test(kit.desc.cpu || '');
+  insp.sign = /^80\d*86/.test(kit.desc.cpu || '') ? '0x' : '$';              // how the kit's server reads a hex address
+  const placed = (auto) => placedNames(machine, insp, call, auto);
   /** Reads the watched values; one that changed since the last time is marked. */
-  const showWatch = async () => {
-    const { names, why } = programNames(machine, insp);
+  const showWatch = async (auto) => {
+    const { names, why } = await placed(auto);
     const rows = [];
     let failed = false;
     for (const w of insp.watch) {
-      const at = symbols.resolve(names, w.expr);
+      const at = symbols.resolve(names, w.expr, insp.sign);
       const row = { expr: w.expr, address: at.text === w.expr ? '' : at.text, hex: '', dec: '' };
       try {
+        if (!names && at.addr === undefined && /^[A-Za-z_]\w*(\s*\+.*)?$/.test(w.expr) && !/^[0-9A-Fa-f]+h$/.test(w.expr)) throw Object.assign(new Error('no names now, see below'), { name: 'NoNames' });
         const r = await call('read_memory', { addr: at.text, length: w.size });
         const b = r.isError ? null : debugtext.bytes(r.text, w.size);
         if (b) Object.assign(row, debugtext.value(b, bigEndian));
         else row.error = names && at.text === w.expr && /^[A-Za-z_]\w*$/.test(w.expr) ? `not in ${path.basename(insp.names.file)} (a static variable?)` : r.text.split('\n')[0].slice(0, 100) || 'no answer';
         row.changed = !!b && w.last !== undefined && w.last !== row.hex;
         if (b) w.last = row.hex;
-      } catch (e) { row.error = e.message; failed = true; }
+      } catch (e) { row.error = e.message; failed = e.name !== 'NoNames'; }
       rows.push(row);
       if (failed) break;                      // no emulator: not one timeout per line
     }
@@ -1189,9 +1291,9 @@ async function openInspector(machine) {
   };
   /** Disassembles at an address, or around the program counter: from its function's start, so that the lines before it are right. */
   const showCode = async (addr, pc) => {
-    const { names } = programNames(machine, insp);
+    const { names } = await placed();
     const near = addr === undefined && pc !== null ? symbols.nearest(names, pc) : null;
-    const from = addr !== undefined ? addr : near && near.offset && near.offset < 48 ? symbols.hex(pc - near.offset) : null;
+    const from = addr !== undefined ? addr : near && near.offset && near.offset < 48 ? symbols.hex(pc - near.offset, insp.sign) : null;
     const ask = async (args) => { const r = await call('disassemble', args); return { r, rows: r.isError ? [] : debugtext.disassembly(r.text) }; };
     let got = await ask(from ? { addr: from, count: addr !== undefined ? 20 : 64 } : { count: 20 });
     if (addr === undefined && from && !got.rows.some((x) => x.addr === pc)) got = await ask({ count: 20 });   // data in between
@@ -1204,14 +1306,15 @@ async function openInspector(machine) {
     const r = await call(caps.registers);
     post({ kind: 'regs', text: r.isError ? r.text : debugtext.registers(r.text), error: r.isError });
     const pc = r.isError ? null : debugtext.pcOf(r.text);
-    const near = pc === null ? null : symbols.nearest(programNames(machine, insp).names, pc);
+    const { names } = await placed();
+    const near = pc === null ? null : symbols.nearest(names, pc);
     insp.source = null;
     const t = targetOf(machine);
     if (near && near.c && t && state.project) {
-      const f = symbols.findFunction([path.join(state.project.root, 'core'), t.dir], near.plain);
+      const f = symbols.findFunction([path.join(state.project.root, 'core'), t.dir], near.plain, names.fold);
       if (f) insp.source = { ...f, name: near.plain };
     }
-    post({ kind: 'where', text: pc === null ? '' : `${why} at ${symbols.hex(pc)}${near ? `, in ${near.plain}${near.offset ? ` + ${near.offset}` : ''}` : programNames(machine, insp).names ? ', outside the program (ROM or system)' : ''}`,
+    post({ kind: 'where', text: pc === null ? '' : `${why} at ${symbols.hex(pc)}${near ? `, in ${near.plain}${near.offset ? ` + ${near.offset}` : ''}` : names ? ', outside the program (ROM or system)' : ''}`,
       source: insp.source ? `${insp.source.name} in ${path.basename(insp.source.file)}` : null });
     if (caps.disassemble) await showCode(undefined, pc);
     if (insp.watch.length) await showWatch();
@@ -1242,15 +1345,15 @@ async function openInspector(machine) {
           image: img ? `data:${img.mimeType};base64,${img.data}` : undefined });
         return;
       }
-      if (m.cmd === 'watch') { await showWatch(); return; }
+      if (m.cmd === 'watch') { await showWatch(m.auto); return; }
       if (m.cmd === 'watchadd' || m.cmd === 'watchdel') {
-        if (m.cmd === 'watchadd') insp.watch.push({ expr: m.expr, size: m.size }); else insp.watch.splice(m.index, 1);
+        if (m.cmd === 'watchadd') insp.watch.push({ expr: m.expr, size: m.size === 'int' ? (bigEndian ? 4 : 2) : m.size }); else insp.watch.splice(m.index, 1);
         await ctx.workspaceState.update(`watch:${machine}`, insp.watch.map((w) => ({ expr: w.expr, size: w.size })));
         await showWatch();
         return;
       }
-      const address = (typed) => symbols.resolve(programNames(machine, insp).names, typed).text;
-      if (m.cmd === 'disasm') { await showCode(address(m.addr), null); return; }
+      const address = async (typed) => symbols.resolve((await placed()).names, typed, insp.sign).text;
+      if (m.cmd === 'disasm') { await showCode(await address(m.addr), null); return; }
       if (m.cmd === 'disasmpc') { const g = await call(caps.registers); await showCode(undefined, g.isError ? null : debugtext.pcOf(g.text)); return; }
       if (m.cmd === 'source') {
         if (!insp.source) return;
@@ -1263,10 +1366,16 @@ async function openInspector(machine) {
       if (['pause', 'continue', 'step', 'over', 'out'].includes(m.cmd)) insp.waiting = null;
       let r;
       if (m.cmd === 'key') r = await call('press_key', { key: m.key });
+      else if (m.cmd === 'runprogram') {
+        const text = inspector.startText((kit.desc.mcp || {}).type, (targetOf(machine) || {}).program);
+        const enter = inspector.keyName(insp.tools.find((t) => t.name === 'press_key'), 'return');
+        r = await call('type_text', { text: enter ? text : `${text}\n` });
+        if (!r.isError && enter) r = await call('press_key', { key: enter });
+      }
       else if (m.cmd === 'type') r = await call('type_text', { text: m.text });
       else if (m.cmd === 'joy') r = await call('joystick', m.args);
       else if (m.cmd === 'memory') {
-        r = await call('read_memory', { addr: address(m.addr), length: m.length });
+        r = await call('read_memory', { addr: await address(m.addr), length: m.length });
         post({ kind: 'memory', text: r.text, error: r.isError });
         return;
       }
@@ -1275,7 +1384,7 @@ async function openInspector(machine) {
       else if (m.cmd === 'pause') r = await call('pause');
       else if (m.cmd === 'continue') r = await call(caps.continue);
       else if (m.cmd === 'registers') { await showStop(caps, 'registers'); return; }
-      else if (m.cmd === 'bpadd') r = await call('breakpoint', { action: 'add', addr: address(m.addr) });
+      else if (m.cmd === 'bpadd') r = await call('breakpoint', { action: 'add', addr: await address(m.addr) });
       else if (m.cmd === 'bplist') r = await call('breakpoint', { action: 'list' });
       else if (m.cmd === 'bpclear') r = await call('breakpoint', { action: 'clear' });
       else return;
@@ -1593,6 +1702,7 @@ function activate(context) {
   reg('retroWorkbench.inspect', onMachine(openInspector, 'Inspect which machine?'));
   reg('retroWorkbench.compare', compareCommand);
   reg('retroWorkbench.makeDisk', onMachine(makeDisk, 'Disk image of which machine?'));
+  reg('retroWorkbench.sendReal', onMachine((m) => sendReal(m), 'Send to which real machine?'));
   reg('retroWorkbench.mcpDisconnect', onMachine(async (m) => { state.mcp.get(m)?.stop(); state.mcp.delete(m); tree.changed(); }));
   reg('retroWorkbench.openKit', onMachine(async (m) => {
     const readme = path.join(kitOf(m).dir, 'README.md');
@@ -1631,7 +1741,7 @@ function activate(context) {
     context.subscriptions.push(once);
   }
   // for the integration test and for other extensions
-  return { ready, refresh, state, webLinks, pollWeb, pollKits, openWeb, newProject, addMachine, portCheck, keepGood, goodDir, getKits, setupKits, diagnostics: () => diagnostics, checkMemory, sizeOverview, startServer, stopServer, openInspector, inspectors, compareShots: compareCommand, makeDisk, diskRun, build, shot, shotAll, verify, generateMcp, syncAgents, mcpConnect, kitOf, targetOf, shotStore };
+  return { ready, refresh, state, webLinks, pollWeb, pollKits, openWeb, newProject, addMachine, portCheck, keepGood, goodDir, getKits, setupKits, diagnostics: () => diagnostics, checkMemory, sizeOverview, startServer, stopServer, openInspector, inspectors, compareShots: compareCommand, makeDisk, diskRun, sendReal, build, shot, shotAll, verify, generateMcp, syncAgents, mcpConnect, kitOf, targetOf, shotStore };
 }
 
 // the walkthrough of package.json (contributes.walkthroughs), as VS Code's Help > Welcome shows it
