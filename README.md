@@ -93,8 +93,8 @@ The workbench is a thin layer; the work it shows is other people's:
 
 ## Example
 
-![Quest of the Four in VS Code: eight machines built, shot and in the game](examples/vscode-quest-of-the-four.png)
+![Quest of the Four in VS Code: nine machines built, shot and in the game](examples/vscode-quest-of-the-four.png)
 
-*Quest of the Four in VS Code: eight machines (Atari XL, C64, Apple II, CPC, Atari ST, PC, QL, ZX
-Spectrum) built and shot from one project file, all eight in the game against a local server
-(2026-12-17; the Amiga client, the ninth, followed on 2026-12-19). More in [examples/](examples/README.md).*
+*Quest of the Four in VS Code: nine machines (Atari XL, C64, Apple II, CPC, Atari ST, PC, QL, ZX
+Spectrum, Amiga) built and shot from one project file, all nine in the game against a local server
+(2026-12-27). More in [examples/](examples/README.md).*

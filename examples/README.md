@@ -1,20 +1,19 @@
 # Examples: the extension in VS Code
 
-Two real projects, opened in VS Code with the Retro Workbench extension (MVP, 2026-12-17). Left:
+Two real projects, opened in VS Code with the Retro Workbench extension (2026-12-28). Left:
 the **Machines** view - the project's target machines, each with its kit's `make check` result.
 Right: the **shots panel** - every machine's last `make shot`, drawn at 4:3, with its text screen
 folded underneath.
 
-## Quest of the Four - eight machines
+## Quest of the Four - nine machines
 
-![Quest of the Four in VS Code: eight machines in the shots panel](vscode-quest-of-the-four.png)
+![Quest of the Four in VS Code: nine machines in the shots panel](vscode-quest-of-the-four.png)
 
 [Quest of the Four](https://github.com/joergr72idb/quest-of-the-four) is a four-player game with
-one shared C core and a client per machine. Its `retroworkbench.json` lists eight clients: Atari XL,
-C64, Apple II, CPC, Atari ST, PC (DOS), QL and ZX Spectrum. **Build and shot all target machines**
-built each client with its kit and ran it headless against a local Quest server - all eight
-joined the game. The Atari ST and QL clients use their own `make shot` (a serial bridge, a
-network driver), the other six the kit's.
+one shared C core and a client per machine. Its `retroworkbench.json` lists nine clients: Atari XL,
+C64, Apple II, CPC, Atari ST, PC (DOS), QL, ZX Spectrum and Amiga. **Build and shot all target machines**
+built each client with its kit and ran it headless against a local Quest server - all nine
+joined the game. The Atari ST, QL and Amiga clients use their own `make shot`, the other six the kit's.
 
 ## Retro Game Battle - four machines
 

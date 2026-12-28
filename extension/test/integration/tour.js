@@ -1,5 +1,6 @@
 // Runs inside VS Code (tools/tour.sh): opens the screens for the docs' screenshots one by one and
 // lets the script capture each. RWB_TOUR = explore (lists commands), restricted or main.
+// TOUR_STEPS = a regular expression: only the steps whose name matches (with TOUR_ONLY in tour.sh).
 'use strict';
 const vscode = require('vscode');
 const assert = require('assert');
@@ -20,6 +21,7 @@ async function snap(name, crop = '') {
 async function run() {
   const results = [];
   const step = async (name, fn) => {
+    if (process.env.TOUR_STEPS && name !== 'activate' && !new RegExp(process.env.TOUR_STEPS).test(name)) return;
     const t0 = Date.now();
     try { const detail = await fn(); results.push({ name, ok: true, ms: Date.now() - t0, detail }); }
     catch (e) { results.push({ name, ok: false, ms: Date.now() - t0, error: e.stack || String(e) }); }
@@ -76,7 +78,10 @@ async function run() {
         await cmd('quickInput.toggleCheckbox');
         await sleep(200);
       }
-      await sleep(500);
+      await sleep(1000);
+      // the window may keep the first pick list's frame: moving the selection away and back draws again
+      for (const c of ['previous', 'next', 'previous', 'next']) { await cmd(`quickInput.${c}`); await sleep(700); }
+      await sleep(1500);
       await snap('new-project-machines', '1600x320+0+0');
       await cmd('quickInput.accept');
       const r = await made;

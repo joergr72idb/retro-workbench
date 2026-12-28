@@ -9,9 +9,9 @@ the extension reads each kit's `retrokit.json` and calls them. See [../CONCEPT.m
 
 Plain JavaScript, no dependencies, no build step.
 
-![Quest of the Four: eight machines in the shots panel](../examples/vscode-quest-of-the-four.png)
+![Quest of the Four: nine machines in the shots panel](../examples/vscode-quest-of-the-four.png)
 
-*Quest of the Four: all eight clients built, shot and in the game against a local server - the
+*Quest of the Four: all nine clients built, shot and in the game against a local server - the
 Machines view on the left, the shots panel on the right.*
 
 ![Retro Game Battle: four machines at the game menu](../examples/vscode-retro-game-battle.png)
