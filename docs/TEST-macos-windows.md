@@ -26,7 +26,7 @@ where we get stuck.
   retro-getting-started fetches and checks it), or on a USB stick. Check a copy:
   `shasum -a 256 retro-workbench-0.1.2.vsix` (macOS) or `sha256sum ...` (WSL) must print
   `025f582267aa6d2f3730cfd7c442156eafe0fe08214706c3992fd9c016d19731`.
-- This sheet. The kits come from GitHub through **Get kits** (public, at their newest tag: `v1.4` for the ZX Spectrum, `v1.3` for the QL, Atari XL and Amiga, `v1.2` for the Atari ST
+- This sheet. The kits come from GitHub through **Get kits** (public, at their newest tag: `v1.4` for the ZX Spectrum, `v1.3` for the QL, Atari XL and Amiga, `v1.2` for the CPC, Atari ST
   and PC, `v1.1` for the others).
 - Time: a kit's setup builds its tools from source - 10 to 60 minutes per kit. Start the setups
   first, test the rest while they run.
@@ -93,16 +93,12 @@ The script from retro-getting-started is what newcomers will use: it fetches VS 
 portable copy of its own) and the workbench release, and starts it. Its Linux and macOS parts are
 tested; the WSL part (Q6, Q7) is not. Run it in a **test folder** first, so the steps above stay a separate test.
 
-**Get the script** (while the repositories are private, through the GitHub CLI):
+**Get the script:**
 
 ```sh
-brew install gh                         # macOS; in Ubuntu (WSL): sudo apt install gh
-gh auth login
-gh repo clone joergr72idb/retro-getting-started
-sh retro-getting-started/get-workbench.sh ~/retro-test
+curl -O https://raw.githubusercontent.com/joergr72idb/retro-getting-started/main/get-workbench.sh
+sh get-workbench.sh ~/retro-test
 ```
-
-(Once the repositories are public: `curl -O https://raw.githubusercontent.com/joergr72idb/retro-getting-started/main/get-workbench.sh`, no `gh` needed.)
 
 | # | Step | Expected |
 |---|---|---|
