@@ -7,6 +7,8 @@
 - `retro_platform.h` - the calls the program may use: the start subset of the machine layer
   draft ([platform/](../platform/README.md)) with the same `rp_` names, and the rules for C that
   builds on every kit's compiler.
+- `rp_net.h`, `rp_net.c`, `rp_net.mk` - the network, for a program that includes `rp_net.h`; without it nothing is
+  added. Test: `platform/test/net.c` as `core/main.c`, with `platform/test/net_server.py` running.
 
 `update-core.sh` is run by `make new` in a project that exists already: a `retro_platform.h` that an older kit
 wrote and nobody changed becomes the new one. **When `retro_platform.h` changes, add the released

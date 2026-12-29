@@ -10,11 +10,10 @@ works on its own, without the workbench.
 ## Where it stands (2026-12-26, evening)
 
 - **Public** since 2026-12-26, with [retro-getting-started](https://github.com/joergr72idb/retro-getting-started)
-  as the way in. **Release `v0.1.5`** is the newest; `get-workbench.sh` takes it with plain `curl`.
+  as the way in. **Release `v0.1.6`** is the newest; `get-workbench.sh` takes it with plain `curl`.
 - **Tested:** Linux and macOS (Apple Silicon) - the workbench and all nine kits. Windows (WSL2) in part:
   install, Get kits and the setups of seven kits (on a Windows 11 Insider build); New project, Verify, Run and the web links still to do.
-- **Kits:** all nine tagged (C64, Apple II `v1.3`; Amiga, CPC, PC `v1.4`; Atari ST, Atari XL, QL, ZX Spectrum
-  `v1.5`: the machine layer's new calls and the label files for the inspector, below); every setup script and both get scripts refuse to run as root. Atari XL `v1.2`
+- **Kits:** all nine tagged (the newest tag of each is what Get kits clones); every setup script and both get scripts refuse to run as root. Atari XL `v1.2`
   (2026-12-27): its setup now asks for ffmpeg - on a fresh WSL it ended "ready" while `make check`
   said "NOT ready". ZX Spectrum `v1.4` (2026-12-27): a new project's make failed on macOS (`zcc` not found: make 3.81
   ignores the exported PATH); the template calls zcc by its full path.
@@ -29,7 +28,16 @@ works on its own, without the workbench.
   top of the workbench found a test gap in the newest-tag code and the `devkits/` link bug fixed in `v0.1.1`.
 - **Next:** the rest of the WSL test ([TEST-macos-windows.md](TEST-macos-windows.md)).
 
-## Newest: two fixes (2026-12-28, release 0.1.5)
+## Newest: the network in new projects (2026-12-29, release 0.1.6)
+
+- A program made with New project (or a kit's `make new`) can use the network with one line, `#include "rp_net.h"`, and
+  the same calls on all nine machines: `rp_net_get` fetches a text from a web server, `rp_net_open`, `rp_net_send`,
+  `rp_net_read` and `rp_net_close` are a TCP connection for your own protocol. Without that line programs are as small as before.
+- Tested in all nine emulators with one program (`platform/test/net.c`): a text, a missing page, a cut-off answer, no
+  server, 600 bytes, an echo. Not on real machines yet - Solder Bugs' online list, built on the same libraries, runs on a real C64 and Atari XL.
+- The CPC, Atari ST, ZX Spectrum and QL need one more download (the kits' READMEs; `make` says what is missing).
+
+## Two fixes (2026-12-28, release 0.1.5)
 
 - **Inspector:** a breakpoint added while the program runs is noticed when it is hit. Until 0.1.4 the machine
   stopped, but the inspector showed it only after Continue. Tried on all eight machines whose kits have breakpoints.
@@ -145,6 +153,8 @@ works on its own, without the workbench.
 - **The guide's first start** (2026-12-26): step 7 now says what a first-time VS Code user meets - the
   "Do you trust the authors" question, the robot head in the column of icons on the left, what the
   Retro Workbench view shows and which button helps when no kit is listed. A WSL tester asked where to click.
+- **Release `v0.1.6`** (2026-12-29): with the nine kits' new tags, new projects have the network (`rp_net.h`). 143 unit
+  tests; the full VS Code test ran on the installed package (Linux). The test sheet has the sha256.
 - **Release `v0.1.5`** (2026-12-28): the inspector notices a breakpoint added while the program runs; reports keep the
   kits' versions. 142 unit tests; the full VS Code test and the inspector test in all nine emulators ran on the
   installed package (Linux). The test sheet has the sha256.
@@ -403,8 +413,8 @@ A new machine joins with a new kit: the extension itself does not change.
 ## Not yet
 
 - The workbench on Windows (WSL2) is only partly tested: install, Get kits and the setups of seven kits work;
-  New project, Verify, Run and the web links are next ([TEST-macos-windows.md](TEST-macos-windows.md)). Intel Macs are not
-  tested either (only Apple Silicon).
+  New project, Verify, Run and the web links are next ([TEST-macos-windows.md](TEST-macos-windows.md)).
+- Macs: Apple Silicon only; Intel Macs are not supported.
 - The full machine layer (`platform/`): the wire text calls, `rp_putc` and `rp_cursor` are only in the draft.
 - The inspector finds the C function, not the single C line. Static variables have no names on the Amiga,
   CPC and QL. No disassembly on the PC.

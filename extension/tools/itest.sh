@@ -5,7 +5,7 @@
 #   RWB_PROJECT=../../my-game tools/itest.sh [WORK_DIR]   a real project: build and shot all its targets
 #   RWB_INSPECT=1 RWB_PROJECT=... tools/itest.sh   the inspector on all its machines (or RWB_INSPECT=c64,cpc);
 #                      its core/main.c must be test/integration/inspect_core.c
-#   RWB_VSIX=../dist/retro-workbench-0.1.5.vsix tools/itest.sh   the same tests on the installed package
+#   RWB_VSIX=../dist/retro-workbench-0.1.6.vsix tools/itest.sh   the same tests on the installed package
 set -e
 case "$1" in
     -h|--help) sed -n '2,8p' "$0"; exit 0 ;;
