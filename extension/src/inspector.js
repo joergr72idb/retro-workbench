@@ -117,7 +117,7 @@ function html({ name, machine, caps, typed, keyTool, joyTool, investigate, nonce
   .src { color: var(--vscode-descriptionForeground, #999); margin-top: 2px; } #cline { background: var(--vscode-editor-stackFrameHighlightBackground, #ffff0033); }
   .label { color: var(--vscode-symbolIcon-functionForeground, #b180d7); font-weight: bold; } .pc { background: var(--vscode-editor-stackFrameHighlightBackground, #ffff0033); }
   table { border-collapse: collapse; font-family: var(--vscode-editor-font-family, monospace); font-size: 12px; } td { padding: 2px 10px 2px 0; } .changed { color: var(--vscode-charts-orange, #d18616); font-weight: bold; }
-  .wide { grid-column: 1 / -1; } .gap { display: inline-block; width: 5em; } .gap button, #chips button { padding: 0 5px; font-size: 11px; } .two { width: 10.5em; } #chips summary { cursor: pointer; margin: 8px 0 2px; font-weight: 600; } #chips .writer { opacity: .75; white-space: nowrap; } .swatch { display: inline-block; width: 1em; height: 1em; margin-right: 5px; vertical-align: -2px; border: 1px solid #888; } #chips td { vertical-align: top; padding-right: 8px; } #chips td:nth-child(3) { white-space: nowrap; } #chips { columns: 330px; column-gap: 16px; } #chips.broad { columns: 540px; } #chips:not(.broad) > details { break-inside: avoid-column; } #chips button { white-space: nowrap; visibility: hidden; } #chips tr:hover button, #chips button:focus { visibility: visible; } #chips tr:hover { background: #8882; } .half { display: inline-block; width: 5.2em; }
+  .wide { grid-column: 1 / -1; } .gap { display: inline-block; width: 5em; } .gap button, #chips button { padding: 0 5px; font-size: 11px; } .two { width: 10.5em; } #chips summary { cursor: pointer; margin: 8px 0 2px; font-weight: 600; } #chips .writer { opacity: .75; white-space: nowrap; } .swatch { display: inline-block; width: 1em; height: 1em; margin-right: 5px; vertical-align: -2px; border: 1px solid #888; } #chips td { vertical-align: top; padding-right: 8px; } #chips td:nth-child(-n+3) { white-space: nowrap; } #chips { columns: 330px; column-gap: 16px; } #chips.broad { columns: 540px; } #chips:not(.broad) > details { break-inside: avoid-column; } #chips button { white-space: nowrap; visibility: hidden; } #chips tr:hover button, #chips button:focus { visibility: visible; } #chips tr:hover { background: #8882; } .half { display: inline-block; width: 5.2em; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 10px; }
 </style></head>
 <body>
@@ -342,10 +342,10 @@ function html({ name, machine, caps, typed, keyTool, joyTool, investigate, nonce
         for (const r of c.registers) {
           const tr = el('tr'), n = el('td', r.name), td = el('td');
           n.title = r.title ? r.title : r.read ? 'read from the chip' : r.shadow ? 'the system copies ' + r.shadow + ' into it: change that one' : 'written by the program';
-          if (m.who && !r.read) td.append(small('Who writes?', 'hitwho', { addr: r.address }, 'stops the machine at the next instruction that writes there'));
+          if (m.who && !r.read) td.append(small('Who writes?', 'hitwho', { addr: r.last ? r.address + '-' + r.last : r.address }, 'stops the machine at the next instruction that writes there'));
           const value = el('td', r.value, r.changed ? 'changed' : '');
           if (r.colour) { const c = el('span', '', 'swatch'); c.style.background = r.colour; value.prepend(c); }
-          tr.append(n, el('td', r.address), value, el('td', r.means + (r.shadow ? ' (' + r.shadow + ')' : '')));
+          tr.append(n, el('td', r.last ? r.address + '-' + r.last.slice(1) : r.address), value, el('td', r.means + (r.shadow ? ' (' + r.shadow + ')' : '')));
           if (r.writer) { const w = el('td', r.writer.text, 'writer'); w.title = r.writer.title; tr.append(w); }
           tr.append(td); t.append(tr);
         }

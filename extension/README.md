@@ -114,7 +114,10 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
   sprites, blitter, Paula and the two CIAs, and beside every value who wrote it last: a function of your program, an address in the system, or
   the copper, and in which line of the picture (`AUD0PER $DFF0A6 $069E: 2094 samples a second (PAL): 262 Hz if it is one wave; rp_tone, line 144`).
   **Who writes?** stops after the next write, also by the copper. A click on a chip's name folds it.
-  **Registers can be changed** (Atari XL from `v1.12` on, Amiga from `v1.11` on, Apple II, QL) while the machine stands still: pick one under the registers, type `$10`, `16`, or for the program
+  On the **C64** (kit from `v1.10` on, nothing to build, 2026-12-30): VIC-II, the sprites that are on, the SID with pitch, wave and envelope of each voice, the
+  processor port and the CIAs (`FREQ1 $D400-D401 $22CE: 523 Hz (PAL)`). The SID can only be written; the raster interrupt's line, the CIAs' interrupt masks and
+  the timers' start values cannot be read back either, only the emulator knows them.
+  **Registers can be changed** (Atari XL from `v1.12` on, Amiga from `v1.11` on, C64 from `v1.10` on, Apple II, QL) while the machine stands still: pick one under the registers, type `$10`, `16`, or for the program
   counter also a name or `main.c:24`, **Set**. **Go here** beside an instruction sets the program counter to it: what is in between is
   left out once, where **Disarm** leaves it out for good. Go here does not repair the stack: stay inside the same function.
   The Investigator's program needs no source and no build: `"machines": { "atari-xl": { "program": "GAME.xex" } }` in a project file is enough; a disk image
@@ -233,7 +236,7 @@ GitHub repository.
 
 ```sh
 python3 -I tools/package.py
-code --install-extension ../dist/retro-workbench-0.1.14.vsix
+code --install-extension ../dist/retro-workbench-0.1.15.vsix
 ```
 
 Raise `version` in `package.json` for a new release: VS Code installs a .vsix over an older
@@ -358,9 +361,9 @@ New project, step by step: where it goes, the machines, the result (the project 
 ```sh
 tools/test.sh      # unit tests: kits, project file, command filling, runner, MCP client, panel
 tools/itest.sh     # in a real VS Code: 4 machines built and shot, MCP against a running C64 emulator
-RWB_INSPECT=chips tools/itest.sh   # the Chips panel and changed registers (also: chips_amiga, investigate, freeze)
+RWB_INSPECT=chips tools/itest.sh   # the Chips panel and changed registers (also: chips_amiga, chips_c64, investigate, freeze)
 RWB_PROJECT=../../my-game tools/itest.sh   # a real project: every target built and shot
-RWB_VSIX=../dist/retro-workbench-0.1.14.vsix tools/itest.sh   # the same on the installed package
+RWB_VSIX=../dist/retro-workbench-0.1.15.vsix tools/itest.sh   # the same on the installed package
 tools/tour.sh ../docs/images/new   # the docs' screenshots, from real runs (see below)
 ```
 
@@ -388,7 +391,7 @@ project, three hidden emulators at a time (about a minute); its `core/main.c` ha
 
 ## Status
 
-Version 0.1.14 (2026-12-29). Everything above works on Linux with all nine kits; macOS (Apple Silicon)
+Version 0.1.15 (2026-12-30). Everything above works on Linux with all nine kits; macOS (Apple Silicon)
 was tested with earlier versions, Windows (WSL2) in part: install, Get kits and the kits' setups. The upload to the
 M4 card runs on a real CPC 6128 (2026-12-29). What is new and what is still open:
 [docs/FEATURES.md](../docs/FEATURES.md).

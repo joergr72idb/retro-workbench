@@ -1705,6 +1705,8 @@ async function openInspector(machine) {
         return { all: got.addrs.map((a) => symbols.hex(a, insp.sign)), line: `${path.basename(got.file)}:${got.line}` };
       };
       const address = async (text) => (await addresses(text)).all[0];
+      // $D400-$D401: a value in two registers (the C64's SID)
+      const range = async (text) => { const r = /^(\S+)-(\$[0-9a-f]+)$/i.exec(text.trim()); return r ? `${await address(r[1])}-${r[2]}` : address(text); };
       if (m.cmd === 'disasm') { await showCode(await address(m.addr), null); return; }
       if (m.cmd === 'disasmpc') { const g = await call(caps.registers); await showCode(undefined, g.isError ? null : debugtext.pcOf(g.text)); return; }
       if (m.cmd === 'source') {
@@ -1772,7 +1774,7 @@ async function openInspector(machine) {
         const look = caps.waitForStop && !insp.waiting && !await isStoppedNow();
         const on = caps.watchpoint && /^(read|write|access)\s*:\s*(.+)$/i.exec(m.addr);
         const to = on ? { all: [] } : await addresses(m.addr);
-        if (on) r = await call('breakpoint', { action: 'add', watch: `${on[1].toLowerCase()}:${await address(on[2])}` });
+        if (on) r = await call('breakpoint', { action: 'add', watch: `${on[1].toLowerCase()}:${await range(on[2])}` });
         for (const addr of to.all) { r = await call('breakpoint', { action: 'add', addr }); if (r.isError) break; if (/^(\$|0x)[0-9a-f]+$/i.test(addr)) insp.breaks.add(parseInt(addr.replace(/^(\$|0x)/i, ''), 16)); }
         if (to.line && !r.isError) r = { ...r, text: `${to.line} at ${to.all.join(', ')}\n${r.text}` };
         if (look && !r.isError && !insp.waiting) waitForStop(caps);

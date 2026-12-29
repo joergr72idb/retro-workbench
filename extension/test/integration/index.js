@@ -50,7 +50,7 @@ async function run() {
       assert.ok(s.targets.every((x) => x.kit && s.status.get(x.machine) === 'ready'), t.join(' '));
       return `${s.project.name}: ${t.join(' ')}\nkits from: ${[...new Set(s.targets.map((x) => require('path').dirname(x.kit.dir)))].join(', ')}`;
     });
-    if (['investigate', 'freeze', 'chips', 'chips_amiga'].includes(process.env.RWB_INSPECT)) await require(`./${process.env.RWB_INSPECT}`)(api, step);
+    if (['investigate', 'freeze', 'chips', 'chips_amiga', 'chips_c64'].includes(process.env.RWB_INSPECT)) await require(`./${process.env.RWB_INSPECT}`)(api, step);
     else if (process.env.RWB_INSPECT) await require('./inspect')(api, step, process.env.RWB_INSPECT);
     else await step('build and shot all', async () => {
       const r = await api.shotAll();
@@ -612,7 +612,7 @@ async function run() {
         for (let i = 0; i < 30; i++) {            // VICE connects to FujiNet-PC after a few seconds
           await new Promise((res) => setTimeout(res, 1000));
           r = await api.portCheck(['c64', 'atari-st']);
-          if (!r[0].ok) break;
+          if (!r[0].ok && /x64sc/.test(r[0].text)) break;        // before that, for a moment: FujiNet-PC runs and does not listen yet
         }
         assert.ok(!r[0].ok, `c64 free while make mcp runs: ${JSON.stringify(r)}`);
         assert.match(r[0].text, /x64sc/, r[0].text);
