@@ -50,7 +50,8 @@ async function run() {
       assert.ok(s.targets.every((x) => x.kit && s.status.get(x.machine) === 'ready'), t.join(' '));
       return `${s.project.name}: ${t.join(' ')}\nkits from: ${[...new Set(s.targets.map((x) => require('path').dirname(x.kit.dir)))].join(', ')}`;
     });
-    if (process.env.RWB_INSPECT) await require('./inspect')(api, step, process.env.RWB_INSPECT);
+    if (process.env.RWB_INSPECT === 'investigate') await require('./investigate')(api, step);
+    else if (process.env.RWB_INSPECT) await require('./inspect')(api, step, process.env.RWB_INSPECT);
     else await step('build and shot all', async () => {
       const r = await api.shotAll();
       const store = path.join(api.shotStore(), 'shots');

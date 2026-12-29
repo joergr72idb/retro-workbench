@@ -3,6 +3,7 @@
 // No VS Code in here: what a kit's server offers (from tools/list) and the panel's HTML.
 'use strict';
 const { esc } = require('./panel');
+const { HOWS } = require('./investigate');
 
 /** The tools a server offers, by what the inspector needs: { screen, type, key, ... } (null = none). */
 function capabilities(tools) {
@@ -33,6 +34,9 @@ function capabilities(tools) {
     step: !!step,
     over: how('over', 'step_over'),
     out: how('out', 'step_out'),
+    write: !!has('write_memory'),
+    history: !!has('history'),
+    watchpoint: !!(bp && ((bp.inputSchema || {}).properties || {}).watch),       // stop when an address is read or written
   };
 }
 
@@ -76,7 +80,7 @@ function startText(type, program) {
   return type.replace(/\{file\}/g, () => file).replace(/\{NAME\}/g, () => file.replace(/\.[^.]*$/, '').toUpperCase());
 }
 
-function html({ name, machine, caps, typed, keyTool, joyTool, nonce, cspSource }) {
+function html({ name, machine, caps, typed, keyTool, joyTool, investigate, nonce, cspSource }) {
   const off = (ok, why) => (ok ? '' : ` disabled title="${esc(why)}"`);
   const none = (tool) => `this kit's MCP server has no ${tool}`;
   const keyBtn = (which, label) => {
@@ -110,6 +114,7 @@ function html({ name, machine, caps, typed, keyTool, joyTool, nonce, cspSource }
   .src { color: var(--vscode-descriptionForeground, #999); margin-top: 2px; } #cline { background: var(--vscode-editor-stackFrameHighlightBackground, #ffff0033); }
   .label { color: var(--vscode-symbolIcon-functionForeground, #b180d7); font-weight: bold; } .pc { background: var(--vscode-editor-stackFrameHighlightBackground, #ffff0033); }
   table { border-collapse: collapse; font-family: var(--vscode-editor-font-family, monospace); font-size: 12px; } td { padding: 2px 10px 2px 0; } .changed { color: var(--vscode-charts-orange, #d18616); font-weight: bold; }
+  .wide { grid-column: 1 / -1; } .gap { display: inline-block; width: 5em; } .gap button { padding: 0 5px; font-size: 11px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 10px; }
 </style></head>
 <body>
@@ -177,12 +182,26 @@ function html({ name, machine, caps, typed, keyTool, joyTool, nonce, cspSource }
 </section>
 <section>
   <h3>Breakpoints</h3>
-  <div class="row"><input id="bpaddr" size="16" placeholder="name, main.c:24, address"${bp && bp.add ? '' : ' disabled'}>
+  <div class="row"><input id="bpaddr" size="16" placeholder="name, main.c:24, address"${bp && bp.add ? '' : ' disabled'}${caps.watchpoint ? ' title="also write:lives or read:$D00C: stops when something writes or reads there"' : ''}>
     <button data-cmd="bpadd"${off(bp && bp.add, none('breakpoint'))}>Add</button>
     <button data-cmd="bplist"${off(bp && bp.list, none('breakpoint list'))}>List</button>
     <button data-cmd="bpclear"${off(bp && bp.clear, none('breakpoint clear'))}>Clear</button></div>
   <pre id="out"></pre>
-</section>
+</section>${investigate ? `
+<section class="wide">
+  <h3 title="for any program, without its source">Investigator</h3>
+  <div class="row">The value
+    <select id="ihow">${Object.entries(HOWS).map(([k, h]) => `<option value="${k}">${esc(h.label)}</option>`).join('')}</select>
+    <input id="ivalue" size="6" placeholder="3 or $03" hidden>
+    <select id="isize" title="for a new search"><option value="1" selected>1 byte</option><option value="2">2 bytes</option></select>
+    <button data-cmd="search" data-new="1" title="looks through the whole memory">New search</button>
+    <button data-cmd="search" id="ion" title="only what the search before has found" disabled>Search on</button></div>
+  <div id="iinfo">Search for the lives you see, lose one, search on.</div>
+  <table id="hits"></table>
+  <div class="row"><input id="caddr" size="12" placeholder="name or address"><input id="cbytes" size="14" placeholder="=9 or A9 00 EA">
+    <button data-cmd="change" title="writes into the memory; Undo brings the old bytes back">Change</button></div>
+  <table id="changes"></table>
+</section>` : ''}
 </div>
 <script nonce="${nonce}">
   const vscode = acquireVsCodeApi();
@@ -200,7 +219,14 @@ function html({ name, machine, caps, typed, keyTool, joyTool, nonce, cspSource }
     if (m.cmd === 'disasm') { m.addr = $('daddr').value.trim(); if (!m.addr) return; }
     if (m.cmd === 'watchadd') { m.expr = $('waddr').value.trim(); m.size = $('wsize').value === 'int' ? 'int' : parseInt($('wsize').value, 10); if (!m.expr) return; $('waddr').value = ''; }
     if (m.cmd === 'watchdel') m.index = parseInt(b.dataset.index, 10);
-    if (m.cmd === 'bpadd') { m.addr = $('bpaddr').value.trim(); if (!m.addr) return; }
+    if (m.cmd === 'search') { m.fresh = !!b.dataset.new; m.how = $('ihow').value; m.value = $('ivalue').value.trim(); m.size = parseInt($('isize').value, 10); $('iinfo').textContent = 'searching...'; }
+    if (m.cmd === 'change') { m.addr = $('caddr').value.trim(); m.bytes = $('cbytes').value.trim(); m.size = b.dataset.size ? parseInt(b.dataset.size, 10) : 1; if (!m.addr || !m.bytes) return; }
+    if (m.cmd === 'undo') m.id = parseInt(b.dataset.id, 10);
+    if (m.cmd === 'disarm') m.addr = b.dataset.addr;
+    if (m.cmd === 'hitset') { $('caddr').value = b.dataset.addr; $('cbytes').value = '='; document.querySelector('[data-cmd=change]').dataset.size = b.dataset.size; $('cbytes').focus(); return; }
+    if (m.cmd === 'hitwatch') { m.cmd = 'watchadd'; m.expr = b.dataset.addr; m.size = parseInt(b.dataset.size, 10); }
+    if (m.cmd === 'hitwho') { m.cmd = 'bpadd'; m.addr = 'write:' + b.dataset.addr; }
+    if (m.cmd === 'bpadd' && !m.addr) { m.addr = $('bpaddr').value.trim(); if (!m.addr) return; }
     vscode.postMessage(m);
   });
   $('text').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.querySelector('[data-cmd=type]').click(); });
@@ -208,6 +234,14 @@ function html({ name, machine, caps, typed, keyTool, joyTool, nonce, cspSource }
   $('addr').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.querySelector('[data-cmd=memory]').click(); });
   $('daddr').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.querySelector('[data-cmd=disasm]').click(); });
   $('waddr').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.querySelector('[data-cmd=watchadd]').click(); });
+  if ($('ihow')) {
+    const how = () => { $('ivalue').hidden = $('ihow').value !== 'is'; };
+    $('ihow').value = 'is'; how(); $('ihow').addEventListener('change', how);
+    $('ivalue').addEventListener('keydown', (e) => { if (e.key === 'Enter') ($('ion').disabled ? document.querySelector('[data-new]') : $('ion')).click(); });
+    $('cbytes').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.querySelector('[data-cmd=change]').click(); });
+    $('caddr').addEventListener('input', () => { delete document.querySelector('[data-cmd=change]').dataset.size; });
+  }
+  const small = (label, cmd, data, title) => { const x = el('button', label); x.dataset.cmd = cmd; Object.assign(x.dataset, data); x.title = title; return x; };
   let wbusy = false;
   setInterval(() => { if ($('wauto').checked && !wbusy) { wbusy = true; vscode.postMessage({ cmd: 'watch', auto: true }); } }, 1000);
   const el = (tag, text, cls) => { const x = document.createElement(tag); if (text !== undefined) x.textContent = text; if (cls) x.className = cls; return x; };
@@ -230,7 +264,10 @@ function html({ name, machine, caps, typed, keyTool, joyTool, nonce, cspSource }
       for (const r of m.rows || []) {
         if (r.label) $('dis').append(el('div', r.label + ':', 'label'));
         if (r.source) $('dis').append(el('div', r.source, 'src'));
-        $('dis').append(el('div', (r.pc ? '> ' : '  ') + r.address + '  ' + r.text, r.pc ? 'pc' : ''));
+        const line = el('div', undefined, r.pc ? 'pc' : '');
+        if ($('ihow')) { const g = el('span', undefined, 'gap'); if (r.disarm) g.append(small('Disarm', 'disarm', { addr: r.address }, 'in the memory only: ' + r.disarm + '; Undo is in the Investigator')); line.append(g); }
+        line.append((r.pc ? '> ' : '  ') + r.address + '  ' + r.text);
+        $('dis').append(line);
       }
     }
     if (m.kind === 'watch') {
@@ -242,6 +279,25 @@ function html({ name, machine, caps, typed, keyTool, joyTool, nonce, cspSource }
       });
       $('names').textContent = m.names;
       if (m.failed) $('wauto').checked = false;
+    }
+    if (m.kind === 'hits') {
+      $('iinfo').textContent = m.text; $('iinfo').className = m.error ? 'err' : '';
+      if (!m.error) {
+        $('hits').textContent = ''; $('ion').disabled = !m.more;
+        for (const h of m.rows) {
+          const tr = el('tr'), td = el('td'), d = { addr: h.address, size: m.size };
+          td.append(small('Watch', 'hitwatch', d, 'into the watch list'), ' ', small('Change', 'hitset', d, 'another value'));
+          if (m.who) td.append(' ', small('Who writes?', 'hitwho', d, 'stops the machine when something writes there'));
+          tr.append(el('td', h.address), el('td', h.name), el('td', h.value), td); $('hits').append(tr);
+        }
+      }
+    }
+    if (m.kind === 'changes') {
+      $('changes').textContent = '';
+      for (const c of m.rows) {
+        const tr = el('tr'), td = el('td'); td.append(small('Undo', 'undo', { id: c.id }, 'the old bytes again'));
+        tr.append(el('td', c.address), el('td', c.old + ' → ' + c.now), el('td', c.note), td); $('changes').append(tr);
+      }
     }
     if (m.kind === 'out') { $('out').textContent = m.text; $('out').className = m.error ? 'err' : ''; }
   });

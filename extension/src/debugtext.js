@@ -63,6 +63,11 @@ function disassembly(text) {
   return rows;
 }
 
+/** The addresses of the last instructions, oldest first (the Atari XL's list: "255  93 2601: E6 82  INC $82"). */
+function history(text) {
+  return [...String(text).matchAll(/^\s*\d+\s+\d+\s+([0-9A-F]{4}): /gm)].map((m) => parseInt(m[1], 16));
+}
+
 /** A line's text with the program's name for the address it uses: "JSR $08A5" -> "... ; rp_print". */
 function named(text, names) {
   if (!names) return text;
@@ -104,4 +109,4 @@ function value(b, bigEndian) {
   return { hex: hx, dec: b.map((x) => (x >= 32 && x < 127 ? String.fromCharCode(x) : '.')).join('') };
 }
 
-module.exports = { json, pcOf, registers, isStopped, disassembly, named, listing, bytes, value };
+module.exports = { history, json, pcOf, registers, isStopped, disassembly, named, listing, bytes, value };

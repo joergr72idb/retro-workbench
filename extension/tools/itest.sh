@@ -5,10 +5,11 @@
 #   RWB_PROJECT=../../my-game tools/itest.sh [WORK_DIR]   a real project: build and shot all its targets
 #   RWB_INSPECT=1 RWB_PROJECT=... tools/itest.sh   the inspector on all its machines (or RWB_INSPECT=c64,cpc);
 #                      its core/main.c must be test/integration/inspect_core.c
-#   RWB_VSIX=../dist/retro-workbench-0.1.10.vsix tools/itest.sh   the same tests on the installed package
+#   RWB_INSPECT=investigate tools/itest.sh   the Investigator on the Atari XL, with its own little game
+#   RWB_VSIX=../dist/retro-workbench-0.1.11.vsix tools/itest.sh   the same tests on the installed package
 set -e
 case "$1" in
-    -h|--help) sed -n '2,8p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,9p' "$0"; exit 0 ;;
     -*) echo "itest: unknown option $1 (the only argument is a work folder)" >&2; exit 2 ;;
 esac
 EXT=$(cd "$(dirname "$0")/.." && pwd)
@@ -30,6 +31,15 @@ if [ -n "$RWB_VSIX" ]; then
     DEV=$W/dev
     mkdir -p "$DEV"
     printf '{ "name": "rwb-itest-host", "publisher": "itest", "version": "0.0.0", "engines": { "vscode": "*" } }\n' > "$DEV/package.json"
+fi
+if [ "$RWB_INSPECT" = investigate ] && [ -z "$RWB_PROJECT" ]; then
+    # a finished program without its source: the test's game, compiled here
+    RWB_PROJECT=$W/game; XL=$FAMILY/development-kit-atari-xl-and-fujinet
+    mkdir -p "$RWB_PROJECT/.vscode"
+    cp "$EXT/test/integration/investigate_game.c" "$W/game.c"
+    CC65_HOME=$XL/opt/cc65/share/cc65 "$XL/opt/cc65/bin/cl65" -t atari -O -o "$RWB_PROJECT/GAME.xex" "$W/game.c"
+    printf '{ "retroworkbench": "0.1", "name": "Investigator test", "machines": { "atari-xl": { "program": "GAME.xex" } } }\n' > "$RWB_PROJECT/retroworkbench.json"
+    printf '{ "retroWorkbench.kitFolders": ["%s"], "retroWorkbench.searchNearProject": false }\n' "$FAMILY" > "$RWB_PROJECT/.vscode/settings.json"
 fi
 if [ -n "$RWB_PROJECT" ]; then
     # a real project (RWB_PROJECT=folder): kits found as in daily use, every target built and shot

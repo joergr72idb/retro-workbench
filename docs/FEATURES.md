@@ -10,7 +10,7 @@ works on its own, without the workbench.
 ## Where it stands (2026-12-26, evening)
 
 - **Public** since 2026-12-26, with [retro-getting-started](https://github.com/joergr72idb/retro-getting-started)
-  as the way in. **Release `v0.1.10`** is the newest; `get-workbench.sh` takes it with plain `curl`.
+  as the way in. **Release `v0.1.11`** is the newest; `get-workbench.sh` takes it with plain `curl`.
 - **Tested:** Linux and macOS (Apple Silicon) - the workbench and all nine kits. Windows (WSL2) in part:
   install, Get kits and the setups of seven kits (on a Windows 11 Insider build); New project, Verify, Run and the web links still to do.
 - **Kits:** all nine tagged (the newest tag of each is what Get kits clones); every setup script and both get scripts refuse to run as root. Atari XL `v1.2`
@@ -28,7 +28,17 @@ works on its own, without the workbench.
   top of the workbench found a test gap in the newest-tag code and the `devkits/` link bug fixed in `v0.1.1`.
 - **Next:** the rest of the WSL test ([TEST-macos-windows.md](TEST-macos-windows.md)).
 
-## Newest: Next line (2026-12-29, release 0.1.9)
+## Newest: the Investigator (2026-12-29, release 0.1.11)
+
+- For programs without a source, on the Atari XL first, as the Turbo Freezer XL did it on the real machine: find where a game
+  keeps its lives, change them, find the instruction that takes them away, disarm it, and take everything back.
+- Tested with a small game the test knows nothing about (`RWB_INSPECT=investigate tools/itest.sh`): the energy found after
+  four searches of 0.2 s, the `DEC` that lowers it and the `LDA $D00C` that sees the collision disarmed and brought back.
+- Tried with a real game too, Solder Bugs from its disk image: two searches, one place left, the right one. For disk images the Atari XL
+  kit's `run`, `shot` and `mcp` now take an `.atr` as the program.
+- Not yet: the other machines, freezing and bringing back the whole machine, holding a value.
+
+## Next line (2026-12-29, release 0.1.9)
 
 - The inspector's **Next line** button goes from one C line to the next, on eight machines (the Amiga kit cannot step). Called
   functions run as a whole; a breakpoint in one of them stops there.
@@ -185,6 +195,7 @@ on the C64 stopped only on the way into the loop. Found while writing the course
 - **The guide's first start** (2026-12-26): step 7 now says what a first-time VS Code user meets - the
   "Do you trust the authors" question, the robot head in the column of icons on the left, what the
   Retro Workbench view shows and which button helps when no kit is listed. A WSL tester asked where to click.
+- **Release `v0.1.11`** (2026-12-29): the Investigator (Atari XL): find, change and disarm in a program without a source. 171 unit tests.
 - **Release `v0.1.10`** (2026-12-29): a breakpoint on a C line stops at every piece of the line's code. 163 unit tests.
 - **Release `v0.1.9`** (2026-12-29): Next line in the inspector. 162 unit tests; tested line by line in eight emulators.
 - **Release `v0.1.8`** (2026-12-29): the exact C line in the inspector, with the nine kits' new tags. 154 unit tests; the inspector's

@@ -95,6 +95,16 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
   builds into its caller has its lines there too. A breakpoint on a line is set at every separate piece of its code: in both places then, and
   for a loop in front of it and in every round (a `for` line can stop twice a round). No lines in the ROM,
   in libraries and with vbcc on the Amiga; the Amiga kit has no breakpoints, there it is Pause that shows the line, and no steps.
+  **The Investigator** (Atari XL, 2026-12-29) is for programs without a source, as the Turbo Freezer once was. Search for a value
+  you see on the screen (3 lives), lose one, **Search on** for 2, until a few places are left; a value the screen does not show
+  (an energy bar) begins with *unknown* and goes on with *went down*, *stayed the same* and so on. **Change** writes `=9` (a value) or `A9 00 EA`
+  (bytes); if the screen does not follow, it was a copy: **Undo**, and try the next place. **Who writes?** stops the machine at the
+  instruction that changes the value, and a breakpoint `read:$D00C` at the one that reads an address (here GTIA's collision register
+  of player 0 with the players). **Disarm** beside an instruction takes its effect away without moving anything: a load brings 0, others
+  become `NOP`s; returns, jumps and `PHA`/`PLA` have no such button. All changes are in the emulator's memory only, never in the file.
+  The program needs no source and no build: `"machines": { "atari-xl": { "program": "GAME.xex" } }` in a project file is enough; a disk image
+  (`GAME.atr`) works too with the Atari XL kit from `v1.10` on. Games
+  often keep one life less than they show, or a digit as a character: then search with *unknown*.
   The PC kit has no disassembler. What a kit's server lacks is greyed out
   with the reason; the panel reads it from the server's tool list (2026-12-22).
 - **Report a problem** (a machine's menu, the view's `...` menu, or the view itself when no kit is found): asks
@@ -208,7 +218,7 @@ GitHub repository.
 
 ```sh
 python3 -I tools/package.py
-code --install-extension ../dist/retro-workbench-0.1.10.vsix
+code --install-extension ../dist/retro-workbench-0.1.11.vsix
 ```
 
 Raise `version` in `package.json` for a new release: VS Code installs a .vsix over an older
@@ -334,7 +344,7 @@ New project, step by step: where it goes, the machines, the result (the project 
 tools/test.sh      # unit tests: kits, project file, command filling, runner, MCP client, panel
 tools/itest.sh     # in a real VS Code: 4 machines built and shot, MCP against a running C64 emulator
 RWB_PROJECT=../../my-game tools/itest.sh   # a real project: every target built and shot
-RWB_VSIX=../dist/retro-workbench-0.1.10.vsix tools/itest.sh   # the same on the installed package
+RWB_VSIX=../dist/retro-workbench-0.1.11.vsix tools/itest.sh   # the same on the installed package
 tools/tour.sh ../docs/images/new   # the docs' screenshots, from real runs (see below)
 ```
 
@@ -362,7 +372,7 @@ project, three hidden emulators at a time (about a minute); its `core/main.c` ha
 
 ## Status
 
-Version 0.1.10 (2026-12-29). Everything above works on Linux with all nine kits; macOS (Apple Silicon)
+Version 0.1.11 (2026-12-29). Everything above works on Linux with all nine kits; macOS (Apple Silicon)
 was tested with earlier versions, Windows (WSL2) in part: install, Get kits and the kits' setups. The upload to the
 M4 card runs on a real CPC 6128 (2026-12-29). What is new and what is still open:
 [docs/FEATURES.md](../docs/FEATURES.md).

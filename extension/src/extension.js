@@ -16,6 +16,7 @@ const memory = require('./memory');
 const inspector = require('./inspector');
 const symbols = require('./symbols');
 const nextline = require('./nextline');
+const investigate = require('./investigate');
 const clines = require('./lines');
 const relocate = require('./relocate');
 const real = require('./real');
@@ -1343,6 +1344,12 @@ async function inspectorTools(machine) {
   try { const c = await mcpConnect(machine); return await c.listTools(); } catch { return []; }
 }
 
+/** The Investigator: on the machines whose memory it knows, when the server reads and writes it. */
+function canInvestigate(machine, tools) {
+  const caps = inspector.capabilities(tools);
+  return !!investigate.MACHINES[machine] && caps.memory && caps.write;
+}
+
 async function renderInspector(machine) {
   const insp = inspectors.get(machine);
   if (!insp) return;
@@ -1351,7 +1358,7 @@ async function renderInspector(machine) {
   insp.panel.webview.html = inspector.html({
     name: kitOf(machine).desc.name, machine, caps: inspector.capabilities(insp.tools),
     typed: inspector.startText((kitOf(machine).desc.mcp || {}).type, (targetOf(machine) || {}).program),
-    keyTool: by('press_key'), joyTool: by('joystick'),
+    keyTool: by('press_key'), joyTool: by('joystick'), investigate: canInvestigate(machine, insp.tools),
     nonce: crypto.randomBytes(16).toString('base64'), cspSource: insp.panel.webview.cspSource,
   });
 }
@@ -1466,17 +1473,70 @@ async function openInspector(machine) {
     }
     post({ kind: 'watch', rows, names: why, failed });
   };
+  /** From the server's list of the last instructions: where the straight piece begins that led to pc, or null. */
+  const ranBefore = async (pc) => {
+    let list = [];
+    try { const r = await call('history'); if (!r.isError) list = debugtext.history(r.text); } catch { return null; }
+    while (list[list.length - 1] === pc) list.pop();             // the one it stands at
+    let from = pc;
+    for (let i = list.length - 1, n = 0; i >= 0 && n < 5 && list[i] < from && from - list[i] <= 4; i--, n++) from = list[i];
+    return from === pc ? null : from;
+  };
+  /** The Investigator's way to the memory. */
+  const readBytes = async (addr, n) => {
+    const r = await call('read_memory', { addr: symbols.hex(addr, insp.sign), length: n });
+    if (r.isError) throw new Error(r.text.split('\n')[0]);
+    return debugtext.bytes(r.text, n);
+  };
+  const writeBytes = async (addr, b) => {
+    const r = await call('write_memory', { addr: symbols.hex(addr, insp.sign), data: investigate.bytesText(b) });
+    if (r.isError) throw new Error(r.text.split('\n')[0]);
+  };
+  insp.changes = new investigate.Changes();
+  const showChanges = () => post({ kind: 'changes', rows: insp.changes.rows() });
+  /** One round of a search: the first hits with their values, once there are few enough to look at. */
+  const searchOn = async (m, caps) => {
+    const v = /^\$[0-9a-f]+$/i.test(m.value || '') ? parseInt(m.value.slice(1), 16) : /^\d+$/.test(m.value || '') ? Number(m.value) : NaN;
+    const last = m.fresh ? null : insp.search;
+    if (!m.fresh && !last) throw new Error('nothing to search on in: New search first');
+    investigate.search(last, [], m.how, v, m.size);              // what is wrong with the question comes before the reading
+    const round = investigate.search(last, await investigate.snapshot(machine, readBytes), m.how, v, m.size), n = round.hits.length;
+    if (!n && last) { post({ kind: 'hits', error: true, text: 'nothing left: the search before is still there. Another question, or a new search (programs often keep one less, or a digit as a character)' }); return; }
+    insp.search = n ? round : null;
+    const { names } = await placed();
+    const show = n <= 200 ? round.hits.slice(0, 20) : [];
+    post({ kind: 'hits', size: round.size, more: n > 0, who: caps.watchpoint,
+      text: !n ? 'nothing found' : n === 1 ? 'one place is left' : `${n} places${show.length ? show.length < n ? `, the first ${show.length}` : '' : ': too many to show, play on and search on'}`,
+      rows: show.map((a) => { const w = investigate.valueAt(round, a); return { address: symbols.hex(a, insp.sign), name: symbols.exact(names, a) || '', value: `${w} = $${w.toString(16).toUpperCase().padStart(2 * round.size, '0')}` }; }) });
+  };
+  const change = async (addr, bytes, note) => {
+    const no = investigate.refuse(machine, addr, bytes.length);
+    if (no) throw new Error(no);
+    const c = await insp.changes.apply(addr, bytes, readBytes, writeBytes, note);
+    showChanges();
+    post({ kind: 'out', text: `changed: ${investigate.hex(c.addr)} ${investigate.bytesText(c.old)} -> ${investigate.bytesText(c.bytes)}${note ? ` (${note})` : ''}` });
+    if (insp.watch.length) await showWatch();
+  };
   /** Disassembles at an address, or around the program counter: from its function's start, so that the lines before it are right. */
   const showCode = async (addr, pc) => {
     const n = await placed(), { names } = n;
     const near = addr === undefined && pc !== null ? symbols.nearest(names, pc) : null;
     const from = addr !== undefined ? addr : near && near.offset && near.offset < 48 ? symbols.hex(pc - near.offset, insp.sign) : null;
     const ask = async (args) => { const r = await call('disassemble', args); return { r, rows: r.isError ? [] : debugtext.disassembly(r.text) }; };
-    let got = await ask(from ? { addr: from, count: addr !== undefined ? 20 : 64 } : { count: 20 });
+    // no names: what ran last, in one line up to here, comes before it (the instruction that hit a watched address)
+    const ran = !from && addr === undefined && pc !== null && canInvestigate(machine, insp.tools) && inspector.capabilities(insp.tools).history ? await ranBefore(pc) : null;
+    let got = await ask(from ? { addr: from, count: addr !== undefined ? 20 : 64 } : ran ? { addr: symbols.hex(ran, insp.sign), count: 20 } : { count: 20 });
+    if (ran && !got.rows.some((x) => x.addr === pc)) got = await ask({ count: 20 });
     if (addr === undefined && from && !got.rows.some((x) => x.addr === pc)) got = await ask({ count: 20 });   // data in between
     const rows = debugtext.listing(got.rows, pc, names, 6, addr !== undefined ? 20 : 14).map((x) => ({ ...x, address: symbols.hex(x.addr) }));
     // the C line above its instructions
     let last = null;
+    if (canInvestigate(machine, insp.tools)) {
+      for (const x of rows) {
+        const b = /^((?:[0-9A-F]{2}\s)+)/i.exec(`${x.text} `), d = b && !investigate.refuse(machine, x.addr, 1) && investigate.disarm(investigate.parseBytes(b[1]));
+        if (d) x.disarm = d.what;
+      }
+    }
     for (const x of rows) { const l = lineOf(n, x.addr); if (l && l.name !== last) x.source = `${l.name}  ${l.code}`; last = l && l.name; }
     post(rows.length ? { kind: 'dis', rows } : { kind: 'dis', error: true, text: got.r.text || 'nothing disassembled' });
   };
@@ -1561,7 +1621,7 @@ async function openInspector(machine) {
     const caps = inspector.capabilities(insp.tools);
     try {
       if (m.cmd === 'ready') { status(); post({ kind: 'watch', rows: insp.watch.map((w) => ({ expr: w.expr, address: '', hex: '', dec: '' })), names: programNames(machine, insp).why }); return; }
-      if (m.cmd === 'start') { insp.stopped = false; await mcpStart(machine); await renderInspector(machine); return; }
+      if (m.cmd === 'start') { insp.stopped = false; insp.search = null; insp.changes.forget(); showChanges(); await mcpStart(machine); await renderInspector(machine); return; }
       if (m.cmd === 'connect') { await renderInspector(machine); return; }
       if (m.cmd === 'screen' || m.cmd === 'screenshot') {
         const tool = m.cmd === 'screenshot' ? 'screenshot' : caps.screen;
@@ -1598,6 +1658,25 @@ async function openInspector(machine) {
           selection: new vscode.Range(at, at) });
         return;
       }
+      if (m.cmd === 'search') { await searchOn(m, caps); return; }
+      if (m.cmd === 'change') {
+        await change(investigate.parseAddress(await address(m.addr)), investigate.parseBytes(m.bytes, m.size), '');
+        return;
+      }
+      if (m.cmd === 'disarm') {
+        const a = investigate.parseAddress(m.addr), d = investigate.disarm(await readBytes(a, 3));
+        if (!d) throw new Error(`nothing to disarm at ${m.addr}`);
+        await change(a, d.bytes, `disarmed: ${d.what}`);
+        await showCode(symbols.hex(a, insp.sign), null);
+        return;
+      }
+      if (m.cmd === 'undo') {
+        const c = await insp.changes.undo(m.id, writeBytes);
+        showChanges();
+        post({ kind: 'out', text: `taken back: ${investigate.hex(c.addr)} is ${investigate.bytesText(c.old)} again` });
+        if (insp.watch.length) await showWatch();
+        return;
+      }
       if (['pause', 'continue', 'step', 'over', 'out', 'nextline'].includes(m.cmd)) insp.waiting = null;
       if (m.cmd === 'nextline') { await nextLine(caps); status(); return; }
       let r;
@@ -1623,7 +1702,9 @@ async function openInspector(machine) {
       else if (m.cmd === 'bpadd') {
         // added while the machine runs: from now on look out for the stop, as after Continue
         const look = caps.waitForStop && !insp.waiting && !await isStoppedNow();
-        const to = await addresses(m.addr);
+        const on = caps.watchpoint && /^(read|write|access)\s*:\s*(.+)$/i.exec(m.addr);
+        const to = on ? { all: [] } : await addresses(m.addr);
+        if (on) r = await call('breakpoint', { action: 'add', watch: `${on[1].toLowerCase()}:${await address(on[2])}` });
         for (const addr of to.all) { r = await call('breakpoint', { action: 'add', addr }); if (r.isError) break; if (/^(\$|0x)[0-9a-f]+$/i.test(addr)) insp.breaks.add(parseInt(addr.replace(/^(\$|0x)/i, ''), 16)); }
         if (to.line && !r.isError) r = { ...r, text: `${to.line} at ${to.all.join(', ')}\n${r.text}` };
         if (look && !r.isError && !insp.waiting) waitForStop(caps);
@@ -1642,7 +1723,7 @@ async function openInspector(machine) {
       }
       out.appendLine(`[${machine} inspector] ${m.cmd}${r.isError ? ' (error)' : ''}: ${r.text.split('\n')[0]}`);
     } catch (e) {
-      const kind = m.cmd === 'screen' || m.cmd === 'screenshot' ? 'screen' : m.cmd === 'memory' ? 'memory' : m.cmd.startsWith('disasm') ? 'dis' : 'out';
+      const kind = m.cmd === 'search' ? 'hits' : m.cmd === 'screen' || m.cmd === 'screenshot' ? 'screen' : m.cmd === 'memory' ? 'memory' : m.cmd.startsWith('disasm') ? 'dis' : 'out';
       post({ kind, text: `${m.cmd}: ${e.message}`, error: true });
     }
     status();
