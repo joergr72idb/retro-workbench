@@ -1,12 +1,13 @@
-# Test evening: the workbench and the kits on macOS and Windows (2026-12-22, macOS done 2026-12-26)
+# Test evening: the workbench and the kits on macOS and Windows (2026-12-22, second Mac round 2026-12-30)
 
-Linux is tested, and **macOS too since 2026-12-26** (results below). Windows (WSL2) is still open.
+Linux is tested with every release. **macOS** was tested on 2026-12-26 with 0.1.1; what came after that is new there:
+start with [the second round](#macos-second-round-0114). Windows (WSL2) is still open.
 Goal: install the `.vsix` and one or two kits the way a newcomer would, and write down every place
 where we get stuck.
 
 ## Results so far
 
-- **macOS** (2026-12-26, Apple Silicon, macOS 27): all nine kits set up with their
+- **macOS, first round** (2026-12-26, workbench 0.1.1, Apple Silicon, macOS 27): all nine kits set up with their
   `setup-macos.sh`, each checked with `make` and `make shot`; the workbench's unit tests and its
   integration test (24/24) ran on the Mac; `get-workbench.sh` set up the portable VS Code. One bug
   found and fixed (New project's program path where `/var` and `/tmp` are links). Intel Macs
@@ -20,7 +21,118 @@ where we get stuck.
   version 2 in `wsl -l -v`, so this is WSL2 (3.0.5 is the version of the WSL program). A preview
   Windows: a problem found here needs a second look on a normal Windows 11, which is not tested yet.
 
-## Bring along
+## macOS, second round: 0.1.14
+
+For a Mac that has the kits from the first round. New since then: exact C lines and **Next line**, colours, sound and network in
+new projects, test scripts, the **Investigator** with Freeze (Atari XL), the **Chips** panel (Atari XL, Amiga), changed registers and **Go here**.
+About an hour, most of it without you. Note for each step: OK / problem (exact message) / how long.
+
+Use one Terminal window for parts A to C. `R` is the folder with your kits:
+
+```sh
+R=~/retro
+ls -d $R/development-kit-*
+```
+
+### A. Up to date (about 15 minutes, most of it building)
+
+`get-kits.sh` moves every kit to its newest tag. (A plain `git pull` in a kit fails with "You are not currently on a branch": kits from **Get kits** stand on a tag.) A kit with
+changes of your own is left as it is, and the script says so.
+
+```sh
+curl -O https://raw.githubusercontent.com/joergr72idb/retro-getting-started/main/get-kits.sh
+sh get-kits.sh $R
+[ -d $R/retro-workbench ] || git clone https://github.com/joergr72idb/retro-workbench.git $R/retro-workbench
+git -C $R/retro-workbench fetch --tags && git -C $R/retro-workbench checkout -q v0.1.14
+(cd $R/development-kit-amiga-and-fujinet && tools/setup-macos.sh fs-uae)
+(cd $R/development-kit-ql-and-fujinet && tools/setup-macos.sh xtc68)
+for k in $R/development-kit-*; do echo "== $k"; make -s -C $k check | tail -1; done
+```
+
+| # | Step | Expected |
+|---|---|---|
+| A1 | `get-kits.sh` | nine lines: Atari XL `v1.13`, C64 `v1.9`, Apple II `v1.7`, CPC `v1.8`, Atari ST `v1.9`, PC `v1.10`, QL `v1.10`, ZX Spectrum `v1.11`, Amiga `v1.11` (or newer) |
+| A2 | **FS-UAE** is built again | **the most important step of the evening:** the kit's patch is new, and the Mac's compiler (clang) is stricter than Linux's. It ends with the path of `fs-uae`. If not: keep `build/logs/fs-uae.log` |
+| A3 | xtc68 is built again (the compiler's repair for `char` divisions) | ends without an error |
+| A4 | the last line | every kit is ready |
+
+The other kits need no new build.
+
+### B. The tests that run by themselves (about 15 minutes)
+
+They open VS Code windows and close them again: don't click into them. Your own VS Code settings stay untouched. If `code` isn't found:
+`export CODE="/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code"` first.
+
+```sh
+cd $R/retro-workbench/extension
+curl -LO --output-dir ../dist --create-dirs https://github.com/joergr72idb/retro-workbench/releases/download/v0.1.14/retro-workbench-0.1.14.vsix
+shasum -a 256 ../dist/retro-workbench-0.1.14.vsix
+export RWB_VSIX=../dist/retro-workbench-0.1.14.vsix
+tools/test.sh | grep -E ' (pass|fail) '
+for t in chips_amiga chips investigate freeze; do echo "== $t"; RWB_INSPECT=$t tools/itest.sh ~/rwb-$t; done
+```
+
+Then the inspector on all nine machines. The first lines make a project with nine machines:
+
+```sh
+P=~/rwb-nine
+sep=""; list=""
+for k in $R/development-kit-*; do
+  make -s -C $k new DIR=$P NAME=lines > /dev/null
+done
+cp test/integration/inspect_core.c $P/core/main.c
+for d in $P/platforms/*; do
+  m=${d##*/}; k=$(ls -d $R/development-kit-$m-and-*)
+  make -s -C $d DEV=$k > $P/$m.log 2>&1 || echo "$m was not built: $P/$m.log"
+  list="$list$sep\"$m\": { \"dir\": \"platforms/$m\", \"build\": \"make DEV=$k\", \"program\": \"platforms/$m/$(make -s -C $d DEV=$k program | sed "s|^$d/||")\" }"; sep=", "
+done
+echo "{ \"retroworkbench\": \"0.1\", \"name\": \"Nine\", \"machines\": { $list } }" > $P/retroworkbench.json
+mkdir -p $P/.vscode; echo "{ \"retroWorkbench.kitFolders\": [\"$R\"] }" > $P/.vscode/settings.json
+RWB_INSPECT=1 RWB_PROJECT=$P tools/itest.sh ~/rwb-inspect
+```
+
+| # | Step | Expected |
+|---|---|---|
+| B1 | `shasum` | `76f8bb6a0d721432132bedba59226821b0834afb213abefc1946d44dd7d66346` |
+| B2 | unit tests | 177 pass, 0 fail |
+| B3 | `chips_amiga` | PASS: 19 registers as written, stops by the program and by the copper, a changed register arrives in the chip |
+| B4 | `chips`, `investigate`, `freeze` (Atari XL) | PASS, three times |
+| B5 | the inspector on nine machines | nine lines `PASS ... inspector: <machine>` |
+| B6 | the full test: `tools/itest.sh ~/rwb-full` (5 minutes) | only PASS lines |
+
+A test that fails: look whether an emulator of an aborted test is still open and close it, run the test once more alone, then keep its whole output.
+
+### C. By hand: what no script can judge (about 20 minutes)
+
+Install the package in your VS Code (Extensions view, `...`, **Install from VSIX...**), then:
+
+```sh
+git clone https://github.com/joergr72idb/solder-bugs.git $R/solder-bugs 2> /dev/null || git -C $R/solder-bugs pull
+```
+
+Open the folder `solder-bugs` in VS Code.
+
+| # | Step | Expected |
+|---|---|---|
+| C1 | **Run** on the Amiga, the C64 and the Atari XL | a window each, sound, and the game can be played with `A`, `D` and the space bar |
+| C2 | Amiga: **Open the inspector**, **Start emulator**, begin the game, **Chips**: **Refresh** | the colours as small colour fields; beside the values `copper, line 39` and, after the first shot, `rp_tone`; a click on a chip's name folds it |
+| C3 | **Who writes?** beside `AUD0PER`, then shoot | it stops in `rp_tone` |
+| C4 | still stopped: note `d0`, **Set** it to `$1234`, then back to the old value; **Go here** on the next instruction; **Clear**, **Continue** | the register shows each value, and the game goes on |
+| C5 | open the folder `~/rwb-nine`, the C64's inspector, **Start emulator**, breakpoint `tick`, then **Next line** a few times | from C line to C line of `main.c`, in less than a second each |
+| C6 | Atari XL: inspector, **Pause**, the Investigator: value `3`, **New search**; **Freeze**, lose a life, **Restore** | the three lives are back |
+| C7 | the windows of the emulators while they stand still | they don't "hang" (no spinning beach ball); after **Continue** they go on |
+| C8 | **Get kits**, **Set up**, **Add a machine** (in an empty test folder): their dialogs, cancel at the last step if you like | readable, nothing cut off, **Esc** cancels |
+| C9 | close everything, then `ps ax \| grep development-kit` | no emulator is left over |
+
+### D. Clean up, and bring back
+
+```sh
+rm -r ~/rwb-nine ~/rwb-inspect ~/rwb-chips_amiga ~/rwb-chips ~/rwb-investigate ~/rwb-freeze ~/rwb-full
+```
+
+Bring back: the notes, the output of a failed test, and `make versions` of the kit in question. The macOS version is in `sw_vers`.
+
+## Bring along (for a computer without kits)
 
 - `retro-workbench-0.1.14.vsix`: from the release `v0.1.14` on GitHub (`get-workbench.sh` from
   retro-getting-started fetches and checks it), or on a USB stick. Check a copy:
@@ -39,7 +151,7 @@ where we get stuck.
 Suggestion: **C64** (FujiNet, web UI, the most features) and **CPC** (quick to build) on both;
 on Windows also the **ZX Spectrum**.
 
-## macOS
+## macOS, from the beginning
 
 1. **Before:** VS Code; Apple's command line tools (`xcode-select --install`: git, make, clang);
    Homebrew (https://brew.sh). The kits' setups install their Homebrew packages themselves or
@@ -119,9 +231,9 @@ Note for each step: OK / problem (exact message) / how long it took.
 
 | # | Step | Expected |
 |---|---|---|
-| 1 | **Get kits** (view's `...` menu or the empty view): tick C64 and CPC (Windows: also ZX Spectrum), choose "next to the folder" | cloned into `~/retro/`, the message names the tag for each (C64 `v1.3`, CPC `v1.4`, the ZX Spectrum `v1.5`), and no git warning |
+| 1 | **Get kits** (view's `...` menu or the empty view): tick C64 and CPC (Windows: also ZX Spectrum), choose "next to the folder" | cloned into `~/retro/`, the message names the tag for each (C64 `v1.9`, CPC `v1.8`, the ZX Spectrum `v1.11`, or newer), and no git warning |
 | 2 | **Set up now** | a terminal runs the setup scripts one after another; a missing package is printed as an install line - run it yourself, then Set up again |
-| 3 | After the setup: the Machines view | the kits **ready**, each with a computer icon in its maker's colour; under a machine a **versions** line (`kit: v1.3`, ZX Spectrum `v1.5`, ...) |
+| 3 | After the setup: the Machines view | the kits **ready**, each with a computer icon in its maker's colour; under a machine a **versions** line (`kit: v1.9`, ZX Spectrum `v1.11`, ...) |
 | 4 | **New project** (in this folder), tick the ready kits | `core/main.c` opens, the machines appear under the project |
 | 5 | **Verify all** (button above the view) | the shots panel: one hello screen per machine |
 | 6 | **Keep all last shots as good**, then **Verify all** again | every card: "same picture; same text" |
