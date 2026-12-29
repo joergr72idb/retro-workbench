@@ -10,7 +10,7 @@ works on its own, without the workbench.
 ## Where it stands (2026-12-26, evening)
 
 - **Public** since 2026-12-26, with [retro-getting-started](https://github.com/joergr72idb/retro-getting-started)
-  as the way in. **Release `v0.1.11`** is the newest; `get-workbench.sh` takes it with plain `curl`.
+  as the way in. **Release `v0.1.12`** is the newest; `get-workbench.sh` takes it with plain `curl`.
 - **Tested:** Linux and macOS (Apple Silicon) - the workbench and all nine kits. Windows (WSL2) in part:
   install, Get kits and the setups of seven kits (on a Windows 11 Insider build); New project, Verify, Run and the web links still to do.
 - **Kits:** all nine tagged (the newest tag of each is what Get kits clones); every setup script and both get scripts refuse to run as root. Atari XL `v1.2`
@@ -36,7 +36,10 @@ works on its own, without the workbench.
   four searches of 0.2 s, the `DEC` that lowers it and the `LDA $D00C` that sees the collision disarmed and brought back.
 - Tried with a real game too, Solder Bugs from its disk image: two searches, one place left, the right one. For disk images the Atari XL
   kit's `run`, `shot` and `mcp` now take an `.atr` as the program.
-- Not yet: the other machines, freezing and bringing back the whole machine, holding a value.
+- **Freeze and Restore** (release 0.1.12): the whole machine under a name, and back in 0.1 s, also in an emulator started later, with the
+  list of changes. Tested while running, at a breakpoint in the middle of a frame, with a disk image, and with a damaged file
+  (`RWB_INSPECT=freeze tools/itest.sh`). Memory and registers are the same to the byte; the random numbers go on differently.
+- Not yet: the other machines, holding a value.
 
 ## Next line (2026-12-29, release 0.1.9)
 
@@ -195,6 +198,7 @@ on the C64 stopped only on the way into the loop. Found while writing the course
 - **The guide's first start** (2026-12-26): step 7 now says what a first-time VS Code user meets - the
   "Do you trust the authors" question, the robot head in the column of icons on the left, what the
   Retro Workbench view shows and which button helps when no kit is listed. A WSL tester asked where to click.
+- **Release `v0.1.12`** (2026-12-29): Freeze and Restore in the Investigator (Atari XL). 173 unit tests.
 - **Release `v0.1.11`** (2026-12-29): the Investigator (Atari XL): find, change and disarm in a program without a source. 171 unit tests.
 - **Release `v0.1.10`** (2026-12-29): a breakpoint on a C line stops at every piece of the line's code. 163 unit tests.
 - **Release `v0.1.9`** (2026-12-29): Next line in the inspector. 162 unit tests; tested line by line in eight emulators.

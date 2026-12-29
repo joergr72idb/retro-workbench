@@ -36,6 +36,7 @@ function capabilities(tools) {
     out: how('out', 'step_out'),
     write: !!has('write_memory'),
     history: !!has('history'),
+    freeze: !!(has('freeze') && has('restore')),
     watchpoint: !!(bp && ((bp.inputSchema || {}).properties || {}).watch),       // stop when an address is read or written
   };
 }
@@ -201,6 +202,9 @@ function html({ name, machine, caps, typed, keyTool, joyTool, investigate, nonce
   <div class="row"><input id="caddr" size="12" placeholder="name or address"><input id="cbytes" size="14" placeholder="=9 or A9 00 EA">
     <button data-cmd="change" title="writes into the memory; Undo brings the old bytes back">Change</button></div>
   <table id="changes"></table>
+  <div class="row"><input id="fname" size="28" maxlength="60" placeholder="a name, like: before the boss"${off(caps.freeze, 'needs a newer kit: git pull in its folder')}>
+    <button data-cmd="freeze"${off(caps.freeze, 'needs a newer kit: git pull in its folder')} title="saves the whole machine as it is now; Restore brings it back, tomorrow too">Freeze</button></div>
+  <table id="freezes"></table>
 </section>` : ''}
 </div>
 <script nonce="${nonce}">
@@ -221,6 +225,8 @@ function html({ name, machine, caps, typed, keyTool, joyTool, investigate, nonce
     if (m.cmd === 'watchdel') m.index = parseInt(b.dataset.index, 10);
     if (m.cmd === 'search') { m.fresh = !!b.dataset.new; m.how = $('ihow').value; m.value = $('ivalue').value.trim(); m.size = parseInt($('isize').value, 10); $('iinfo').textContent = 'searching...'; }
     if (m.cmd === 'change') { m.addr = $('caddr').value.trim(); m.bytes = $('cbytes').value.trim(); m.size = b.dataset.size ? parseInt(b.dataset.size, 10) : 1; if (!m.addr || !m.bytes) return; }
+    if (m.cmd === 'freeze') { m.name = $('fname').value.trim(); $('fname').value = ''; }
+    if (m.cmd === 'restore' || m.cmd === 'thaw') m.id = b.dataset.id;
     if (m.cmd === 'undo') m.id = parseInt(b.dataset.id, 10);
     if (m.cmd === 'disarm') m.addr = b.dataset.addr;
     if (m.cmd === 'hitset') { $('caddr').value = b.dataset.addr; $('cbytes').value = '='; document.querySelector('[data-cmd=change]').dataset.size = b.dataset.size; $('cbytes').focus(); return; }
@@ -297,6 +303,14 @@ function html({ name, machine, caps, typed, keyTool, joyTool, investigate, nonce
       for (const c of m.rows) {
         const tr = el('tr'), td = el('td'); td.append(small('Undo', 'undo', { id: c.id }, 'the old bytes again'));
         tr.append(el('td', c.address), el('td', c.old + ' → ' + c.now), el('td', c.note), td); $('changes').append(tr);
+      }
+    }
+    if (m.kind === 'freezes' && $('freezes')) {
+      $('freezes').textContent = '';
+      for (const f of m.rows) {
+        const tr = el('tr'), td = el('td');
+        td.append(small('Restore', 'restore', { id: f.id }, 'the whole machine as it was then'), ' ', small('Delete', 'thaw', { id: f.id }, 'deletes this freeze'));
+        tr.append(el('td', f.name || '(no name)'), el('td', f.when), td); $('freezes').append(tr);
       }
     }
     if (m.kind === 'out') { $('out').textContent = m.text; $('out').className = m.error ? 'err' : ''; }

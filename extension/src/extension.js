@@ -17,6 +17,7 @@ const inspector = require('./inspector');
 const symbols = require('./symbols');
 const nextline = require('./nextline');
 const investigate = require('./investigate');
+const freezes = require('./freezes');
 const clines = require('./lines');
 const relocate = require('./relocate');
 const real = require('./real');
@@ -1494,6 +1495,32 @@ async function openInspector(machine) {
   };
   insp.changes = new investigate.Changes();
   const showChanges = () => post({ kind: 'changes', rows: insp.changes.rows() });
+  /** Frozen machines: in the project, out of git like the shots. */
+  const freezeDir = () => path.join(shotStoreDir(), 'freezes', machine);
+  const showFreezes = () => { if (investigate.MACHINES[machine]) post({ kind: 'freezes', rows: freezes.list(freezeDir()) }); };
+  const program = () => freezes.fingerprint(targetOf(machine)?.program || '');
+  const freeze = async (name) => {
+    shotStore();                                                  // makes the folder with its .gitignore
+    const dir = freezeDir();
+    fs.mkdirSync(dir, { recursive: true });
+    const id = freezes.newId(dir), saved = insp.changes.save();
+    const r = await call('freeze', { path: freezes.files(dir, id).state });
+    if (r.isError) throw new Error(r.text.split('\n')[0]);
+    freezes.keep(dir, id, { name, program: program(), changes: saved });
+    showFreezes();
+    post({ kind: 'out', text: `frozen${name ? `: ${name}` : ''}` });
+  };
+  const restore = async (id, caps) => {
+    const f = freezes.get(freezeDir(), id), stopped = await isStoppedNow();
+    const r = await call('restore', { path: f.state });
+    if (r.isError) throw new Error(r.text.split('\n')[0]);
+    insp.changes.load(f.changes);
+    showChanges();
+    const other = f.program && program() && f.program !== program() ? ' (frozen with another version of the program: names and C lines may not fit)' : '';
+    post({ kind: 'out', text: `restored${f.name ? `: ${f.name}` : ''}${other}` });
+    if (stopped) await showStop(caps, 'restored: stopped');
+    else if (insp.watch.length) await showWatch();
+  };
   /** One round of a search: the first hits with their values, once there are few enough to look at. */
   const searchOn = async (m, caps) => {
     const v = /^\$[0-9a-f]+$/i.test(m.value || '') ? parseInt(m.value.slice(1), 16) : /^\d+$/.test(m.value || '') ? Number(m.value) : NaN;
@@ -1620,7 +1647,7 @@ async function openInspector(machine) {
   insp.handle = async (m) => {
     const caps = inspector.capabilities(insp.tools);
     try {
-      if (m.cmd === 'ready') { status(); post({ kind: 'watch', rows: insp.watch.map((w) => ({ expr: w.expr, address: '', hex: '', dec: '' })), names: programNames(machine, insp).why }); return; }
+      if (m.cmd === 'ready') { status(); post({ kind: 'watch', rows: insp.watch.map((w) => ({ expr: w.expr, address: '', hex: '', dec: '' })), names: programNames(machine, insp).why }); showChanges(); showFreezes(); return; }
       if (m.cmd === 'start') { insp.stopped = false; insp.search = null; insp.changes.forget(); showChanges(); await mcpStart(machine); await renderInspector(machine); return; }
       if (m.cmd === 'connect') { await renderInspector(machine); return; }
       if (m.cmd === 'screen' || m.cmd === 'screenshot') {
@@ -1668,6 +1695,14 @@ async function openInspector(machine) {
         if (!d) throw new Error(`nothing to disarm at ${m.addr}`);
         await change(a, d.bytes, `disarmed: ${d.what}`);
         await showCode(symbols.hex(a, insp.sign), null);
+        return;
+      }
+      if (m.cmd === 'freeze') { await freeze(m.name || ''); return; }
+      if (m.cmd === 'restore') { await restore(m.id, caps); return; }
+      if (m.cmd === 'thaw') {
+        const f = freezes.get(freezeDir(), m.id);
+        const go = m.sure || await vscode.window.showWarningMessage(`Delete the freeze ${f.name ? `"${f.name}"` : `of ${freezes.list(freezeDir()).find((x) => x.id === m.id)?.when || m.id}`}?`, { modal: true }, 'Delete');
+        if (go) { freezes.remove(freezeDir(), m.id); showFreezes(); }
         return;
       }
       if (m.cmd === 'undo') {

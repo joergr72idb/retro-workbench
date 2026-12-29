@@ -156,6 +156,14 @@ class Changes {
 
   rows() { return this.list.map((c) => ({ id: c.id, address: hex(c.addr), old: bytesText(c.old), now: bytesText(c.bytes), note: c.note })); }
 
+  /** For a freeze, and back: with the frozen memory come the changes that were in it. */
+  save() { return this.list.map(({ addr, old, bytes, note }) => ({ addr, old, bytes, note })); }
+  load(saved) {
+    const isBytes = (b) => Array.isArray(b) && b.length > 0 && b.every((x) => Number.isInteger(x) && x >= 0 && x < 256);
+    this.list = saved.filter((c) => Number.isInteger(c.addr) && isBytes(c.old) && isBytes(c.bytes) && c.old.length === c.bytes.length)
+      .map((c) => ({ id: this.next++, addr: c.addr, old: c.old, bytes: c.bytes, note: String(c.note || '') }));
+  }
+
   /** The emulator started again: its memory is new, nothing to take back. */
   forget() { this.list = []; }
 }
