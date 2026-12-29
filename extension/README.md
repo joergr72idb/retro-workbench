@@ -94,7 +94,7 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
   the function, as before (the kit's new `template/platforms/<machine>/Makefile` can replace an unchanged one). A small function that the compiler
   builds into its caller has its lines there too. A breakpoint on a line is set at every separate piece of its code: in both places then, and
   for a loop in front of it and in every round (a `for` line can stop twice a round). No lines in the ROM,
-  in libraries and with vbcc on the Amiga; the Amiga kit has no breakpoints, there it is Pause that shows the line, and no steps.
+  in libraries and with vbcc on the Amiga; the Amiga has breakpoints and steps with its kit from `v1.9` on (FS-UAE has to be built again: `tools/setup-linux.sh fs-uae`).
   **The Investigator** (Atari XL, 2026-12-29) is for programs without a source, as the Turbo Freezer once was. Search for a value
   you see on the screen (3 lives), lose one, **Search on** for 2, until a few places are left; a value the screen does not show
   (an energy bar) begins with *unknown* and goes on with *went down*, *stayed the same* and so on. **Change** writes `=9` (a value) or `A9 00 EA`

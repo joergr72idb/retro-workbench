@@ -40,7 +40,7 @@ works on its own, without the workbench.
 
 ## Next line (2026-12-29, release 0.1.9)
 
-- The inspector's **Next line** button goes from one C line to the next, on eight machines (the Amiga kit cannot step). Called
+- The inspector's **Next line** button goes from one C line to the next, on all nine machines (the Amiga needs its kit from `v1.9` on, with FS-UAE built again). Called
   functions run as a whole; a breakpoint in one of them stops there.
 - It needs only a kit's "step over". The Spectrum and the PC have one now (`step` with `over`), and the Atari XL's is corrected: a branch
   that was taken made the Atari run away.
@@ -59,7 +59,7 @@ on the C64 stopped only on the way into the loop. Found while writing the course
 - Seven compilers tell their lines in seven ways; one small tool in every kit (`tools/clines.py`) makes one simple file of
   them at every build. **The program does not change by a byte**: compared on all nine machines with three programs.
 - For projects made with the kits' new tags; older ones show the function, as before.
-- No breakpoints on the Amiga (the kit has none): there it is Pause.
+- Breakpoints on the Amiga came later the same day, with its kit `v1.9`; before that it is Pause.
 
 ## Test scripts (2026-12-29, release 0.1.7)
 
