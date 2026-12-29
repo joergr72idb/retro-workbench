@@ -363,7 +363,7 @@ project, three hidden emulators at a time (about a minute); its `core/main.c` ha
 
 Version 0.1.9 (2026-12-29). Everything above works on Linux with all nine kits; macOS (Apple Silicon)
 was tested with earlier versions, Windows (WSL2) in part: install, Get kits and the kits' setups. The upload to the
-M4 card was tried against a test server, not yet on a real CPC. What is new and what is still open:
+M4 card runs on a real CPC 6128 (2026-12-29). What is new and what is still open:
 [docs/FEATURES.md](../docs/FEATURES.md).
 
 ## Licence

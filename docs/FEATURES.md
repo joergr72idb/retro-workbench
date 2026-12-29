@@ -86,7 +86,8 @@ works on its own, without the workbench.
   names; the programs are unchanged. ST: a debugger answer on the running machine takes 0.04 s instead
   of 10 (Hatari dropped the end mark). PC: `find_program` finds a running program again.
 - Tested on Linux in all nine emulators. The M4 upload follows the M4 author's
-  [cpcxfer](https://github.com/M4Duke/cpcxfer) and ran against a test server, not yet on a real card.
+  [cpcxfer](https://github.com/M4Duke/cpcxfer) and ran against a test server; since 2026-12-29 also
+  on a real CPC 6128 with an M4 card: sent, started, and replaced by a newer build while the old one was running.
 
 ## The inspector shows your program (2026-12-28, release 0.1.3)
 
