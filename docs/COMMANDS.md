@@ -52,7 +52,7 @@ As of 2026-12-29, read from the nine running servers' own lists (`tools/list`). 
 | `load_labels` (`path`) | Apple II, Atari XL, C64 | the program's names. ST, QL, CPC: `load_symbols`; PC, ZX: `load_map` |
 | `joystick` (`direction`, `frames`) | Amiga, Apple II, Atari XL, C64 | fire: `fire: true` on Atari XL and C64 |
 | `set_register` (`name`, `value`) | Apple II, Atari XL, QL | only while stopped. CPC: `set_registers` with `regs`, several at once |
-| stop when memory is read or written | Apple II, Atari XL, C64, QL, CPC | five machines, four forms, see below |
+| stop when memory is read or written | Apple II, Atari XL, C64, QL, CPC | five machines, see below |
 | `history` | Atari XL, C64 | the last instructions. Apple II: `trace` |
 | `monitor` (`command`) | Apple II, Atari XL, C64 | the emulator's own commands. ST: `debug`, CPC: `api_command` |
 | `wait_for_text` (`text`, `timeout_ms`) | Amiga, PC | waits until a text is on the screen |
@@ -65,7 +65,7 @@ As of 2026-12-29, read from the nine running servers' own lists (`tools/list`). 
 |---|---|
 | Atari XL, C64 | `breakpoint` with `watch: "write:$D000"` (`read:`, `write:`, `access:`) - **take this one for a new server** |
 | Apple II | `breakpoint` with `addr` and `kind: write` (or `read`) |
-| QL | `breakpoint` with `watch: "$28000"` and `size`: stops *after* the value there has changed |
+| QL | the same `write:` form (since 2026-12-29), no `read:`: it stops *after* the value there has changed; `size` 1, 2 or 4 bytes, 4 without it |
 | CPC | `watchpoint` with `addr` and `mode`: `r`, `w` or `rw` |
 
 ## What the inspector reads in the answers
