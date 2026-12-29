@@ -56,6 +56,7 @@ six machines in the emulators only.
 
 - [CONCEPT.md](CONCEPT.md) - how it was designed, and why.
 - The kit description format (`retrokit.json`, in every kit): [kits/](kits/README.md).
+- The emulators' common commands (MCP), for changing a kit or adding a machine: [docs/COMMANDS.md](docs/COMMANDS.md).
 - The extension itself: [extension/](extension/README.md).
 - With an AI assistant: [docs/howto-claude-code.md](docs/howto-claude-code.md) - Claude Code in VS
   Code writes a network program (the weather in Celle over TCP) for one machine, the workbench
