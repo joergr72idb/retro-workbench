@@ -8,10 +8,11 @@
 #   RWB_INSPECT=investigate tools/itest.sh   the Investigator on the Atari XL, with its own little game
 #   RWB_INSPECT=freeze tools/itest.sh        its freeze and restore
 #   RWB_INSPECT=chips tools/itest.sh         the Chips panel and changed registers
+#   RWB_INSPECT=chips_amiga tools/itest.sh   the same panel on the Amiga: known values, the copper, who wrote what
 #   RWB_VSIX=../dist/retro-workbench-0.1.12.vsix tools/itest.sh   the same tests on the installed package
 set -e
 case "$1" in
-    -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
     -*) echo "itest: unknown option $1 (the only argument is a work folder)" >&2; exit 2 ;;
 esac
 EXT=$(cd "$(dirname "$0")/.." && pwd)
@@ -41,6 +42,16 @@ if { [ "$RWB_INSPECT" = investigate ] || [ "$RWB_INSPECT" = freeze ] || [ "$RWB_
     cp "$EXT/test/integration/investigate_game.c" "$W/game.c"
     CC65_HOME=$XL/opt/cc65/share/cc65 "$XL/opt/cc65/bin/cl65" -t atari -O -o "$RWB_PROJECT/GAME.xex" "$W/game.c"
     printf '{ "retroworkbench": "0.1", "name": "Investigator test", "machines": { "atari-xl": { "program": "GAME.xex" } } }\n' > "$RWB_PROJECT/retroworkbench.json"
+    printf '{ "retroWorkbench.kitFolders": ["%s"], "retroWorkbench.searchNearProject": false }\n' "$FAMILY" > "$RWB_PROJECT/.vscode/settings.json"
+fi
+if [ "$RWB_INSPECT" = chips_amiga ] && [ -z "$RWB_PROJECT" ]; then
+    # a project of the Amiga kit with the test's core/main.c, built here
+    RWB_PROJECT=$W/amiga-chips
+    [ -d "$RWB_PROJECT/platforms/amiga" ] || make -s -C "$FAMILY/development-kit-amiga-and-fujinet" new DIR="$RWB_PROJECT" NAME=chips > "$W/new.log"
+    cp "$EXT/test/integration/chips_amiga.c" "$RWB_PROJECT/core/main.c"
+    make -s -C "$RWB_PROJECT/platforms/amiga" DEV="$FAMILY/development-kit-amiga-and-fujinet" > "$W/build.log" 2>&1 || { echo "itest: the Amiga's test program was not built"; cat "$W/build.log"; exit 1; }
+    printf '{ "retroworkbench": "0.1", "name": "Chips test", "machines": { "amiga": { "dir": "platforms/amiga", "program": "platforms/amiga/build/chips" } } }\n' > "$RWB_PROJECT/retroworkbench.json"
+    mkdir -p "$RWB_PROJECT/.vscode"
     printf '{ "retroWorkbench.kitFolders": ["%s"], "retroWorkbench.searchNearProject": false }\n' "$FAMILY" > "$RWB_PROJECT/.vscode/settings.json"
 fi
 if [ -n "$RWB_PROJECT" ]; then

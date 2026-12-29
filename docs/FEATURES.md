@@ -10,7 +10,7 @@ works on its own, without the workbench.
 ## Where it stands (2026-12-26, evening)
 
 - **Public** since 2026-12-26, with [retro-getting-started](https://github.com/joergr72idb/retro-getting-started)
-  as the way in. **Release `v0.1.13`** is the newest; `get-workbench.sh` takes it with plain `curl`.
+  as the way in. **Release `v0.1.14`** is the newest; `get-workbench.sh` takes it with plain `curl`.
 - **Tested:** Linux and macOS (Apple Silicon) - the workbench and all nine kits. Windows (WSL2) in part:
   install, Get kits and the setups of seven kits (on a Windows 11 Insider build); New project, Verify, Run and the web links still to do.
 - **Kits:** all nine tagged (the newest tag of each is what Get kits clones); every setup script and both get scripts refuse to run as root. Atari XL `v1.2`
@@ -42,7 +42,11 @@ works on its own, without the workbench.
 - **Chips and changed registers** (release 0.1.13), the idea from the Turbo Freezer XL's manual: the values a program has written into the
   Atari's chips, which cannot be read back, with their meaning; registers, flags and the program counter can be changed (Atari XL, Apple II, QL).
   Tested with a program that writes 48 registers: all 48 shown as written, a memory dump gives none of them right (`RWB_INSPECT=chips tools/itest.sh`).
-- Not yet: the other machines, holding a value, changing a chip's register, other machines' chips.
+- **Chips on the Amiga** (release 0.1.14): all the custom chips and the CIAs, the copper list as text, and who wrote each register last: the program's
+  function, the system, or the copper, with the line of the picture. Tested with a program that writes 19 registers the system leaves alone: all as
+  written, each with the function that wrote it; stops at a register written by the program and by the copper (`RWB_INSPECT=chips_amiga tools/itest.sh`).
+  Registers, flags and Go here too: a changed register, written again by the same instruction, arrives in the chip.
+- Not yet: the Investigator on other machines, holding a value, changing a chip's register, the chips of the other seven.
 
 ## Next line (2026-12-29, release 0.1.9)
 
@@ -201,6 +205,7 @@ on the C64 stopped only on the way into the loop. Found while writing the course
 - **The guide's first start** (2026-12-26): step 7 now says what a first-time VS Code user meets - the
   "Do you trust the authors" question, the robot head in the column of icons on the left, what the
   Retro Workbench view shows and which button helps when no kit is listed. A WSL tester asked where to click.
+- **Release `v0.1.14`** (2026-12-30): Chips panel with who wrote what, changed registers and Go here on the Amiga. 177 unit tests.
 - **Release `v0.1.13`** (2026-12-29): Chips panel (Atari XL), changed registers and Go here (Atari XL, Apple II, QL). 175 unit tests.
 - **Release `v0.1.12`** (2026-12-29): Freeze and Restore in the Investigator (Atari XL). 173 unit tests.
 - **Release `v0.1.11`** (2026-12-29): the Investigator (Atari XL): find, change and disarm in a program without a source. 171 unit tests.

@@ -51,13 +51,13 @@ As of 2026-12-29, read from the nine running servers' own lists (`tools/list`). 
 | `start_program` (`break_at`) | Apple II, ST, Atari XL, C64, QL | starts the program and stops at `main`. PC: `run_program`, CPC: `load_file` |
 | `load_labels` (`path`) | Apple II, Atari XL, C64 | the program's names. ST, QL, CPC: `load_symbols`; PC, ZX: `load_map` |
 | `joystick` (`direction`, `frames`) | Amiga, Apple II, Atari XL, C64 | fire: `fire: true` on Atari XL and C64 |
-| `set_register` (`name`, `value`) | Apple II, Atari XL, QL | only while stopped. CPC: `set_registers` with `regs`, several at once |
+| `set_register` (`name`, `value`) | Amiga, Apple II, Atari XL, QL | only while stopped. CPC: `set_registers` with `regs`, several at once |
 | stop when memory is written | all | `breakpoint` with `watch`, see below |
 | `history` | Atari XL, C64 | the last instructions. Apple II: `trace` |
 | `monitor` (`command`) | Apple II, Atari XL, C64 | the emulator's own commands. ST: `debug`, CPC: `api_command` |
 | `wait_for_text` (`text`, `timeout_ms`) | Amiga, PC | waits until a text is on the screen |
 | `freeze`, `restore` (`path`) | Atari XL | the whole machine into a file and back |
-| `chips` | Atari XL | what was written into the hardware registers, with its meaning |
+| `chips` | Atari XL, Amiga | what was written into the hardware registers, with its meaning; the Amiga adds `by`: who wrote it last (`cpu` or `copper`), where, in which line, how often |
 
 **Stopping at memory:** `breakpoint` with `watch: "write:$D000"`, on all nine machines (since 2026-12-29). What else it takes:
 
@@ -65,7 +65,7 @@ As of 2026-12-29, read from the nine running servers' own lists (`tools/list`). 
 |---|---|
 | Atari XL, C64, PC, ZX, CPC | also `read:` and `access:` |
 | Apple II | also `read:` |
-| Amiga, ST, QL | only `write:`. It stops *after* the value there has changed; `size` 1, 2 or 4 bytes, 4 without it (at an odd address 1), as a C `int` there has its low byte last |
+| Amiga, ST, QL | only `write:`. It stops *after* the value there has changed; `size` 1, 2 or 4 bytes, 4 without it (at an odd address 1), as a C `int` there has its low byte last. On the Amiga also a chip's register (`write:$DFF180`): every write counts, the copper's too |
 
 Older forms of the same thing still work: `kind` on the Apple II, `watchpoint` on the CPC.
 

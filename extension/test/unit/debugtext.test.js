@@ -140,3 +140,27 @@ test('registers that can be set: from the tool\'s list with single flags, or fro
   assert.strictEqual(D.settable('d0=00000000  d1=0000005A\nusp=000DFFEC  ssp=00028468  sr=2014 -SX-Z-- (int mask 0)\npc=01C030  AAA9', any).map((r) => r.name).join(' '), 'd0 d1 usp ssp sr pc');
   assert.deepStrictEqual(D.settable(at, null), []);
 });
+
+test('the watched place in a stop, and who wrote a chip register', () => {
+  assert.strictEqual(D.watchOf('{"state": "stopped", "watch": "COLOR00 ($DFF180) is written: $0000 (by the copper at $00FAAC)", "pc": "$FA9052"}'),
+    'COLOR00 ($DFF180) is written: $0000 (by the copper at $00FAAC)');
+  assert.strictEqual(D.watchOf('{"state": "stopped", "pc": "$FA9052"}'), '');
+  assert.strictEqual(D.watchOf('stopped'), '');
+  const names = new Map([['_set_chips', 0xC3F400], ['_main', 0xC3F480]]);
+  let w = D.writer({ who: 'cpu', address: '$C3F412', line: 193, count: 2 }, names);
+  assert.strictEqual(w.text, 'set_chips, line 193');
+  assert.strictEqual(w.title, 'written 2 times, last by the instruction at $C3F412 (set_chips + 18), while the picture was at line 193');
+  w = D.writer({ who: 'copper', address: '$00FAAC', line: 39, count: 1 }, names);
+  assert.strictEqual(w.text, 'copper, line 39');
+  assert.match(w.title, /^written once, last by the copper list at \$00FAAC,/);
+  assert.strictEqual(D.writer({ who: 'cpu', address: '$FDD908', line: 1, count: 1 }, names).text, '$FDD908, line 1', 'the ROM');
+  assert.strictEqual(D.writer({ who: 'cpu', address: '$FDD908', line: 1, count: 1 }, null).text, '$FDD908, line 1');
+});
+
+test('settable: the 68000\'s flags are bits of sr', () => {
+  const tool = { inputSchema: { properties: { name: { enum: ['d0', 'a7', 'pc', 'sr', 'X', 'N', 'Z', 'V', 'C'] } } } };
+  const text = 'd0=00000000  d1=00AF0000\na0=00C00000  a7=00AFFD4C\npc=FE530C  sr=2011 X---C  usp=00AFFD4C  isp=0007F000\nnext: FE530C  bra.s $FE52E4';
+  assert.deepStrictEqual(D.settable(text, tool).map((x) => `${x.name}=${x.value}`),
+    ['d0=$00000000', 'a7=$00AFFD4C', 'pc=$FE530C', 'sr=$2011', 'X=1', 'N=0', 'Z=0', 'V=0', 'C=1']);
+  assert.strictEqual(D.pcOf(text), 0xFE530C);
+});

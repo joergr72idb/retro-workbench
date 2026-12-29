@@ -1,7 +1,7 @@
 // The answers of the kits' MCP servers in one form for the inspector: registers, the program counter,
 // disassembled lines, bytes. Each server prints in its emulator's own way. No VS Code in here.
 'use strict';
-const { exact } = require('./symbols');
+const { exact, nearest } = require('./symbols');
 
 /** The JSON object an answer starts with (the CPC adds a hex dump after it), or null. */
 function json(text) {
@@ -54,6 +54,8 @@ function settable(text, tool) {
   const names = (((tool.inputSchema || {}).properties || {}).name || {}).enum;
   if (!names) return [...found].map(([name, v]) => ({ name, value: `$${v}` }));
   const flags = o && typeof (o.regs || o).P === 'string' ? (o.regs || o).P : '';
+  const sr = found.has('sr') ? parseInt(found.get('sr'), 16) : null, bit = { C: 0, V: 1, Z: 2, N: 3, X: 4 };       // the 68000
+  if (sr !== null) return names.map((name) => ({ name, value: name in bit ? `${sr >> bit[name] & 1}` : `$${found.get(name)}` }));
   return names.map((name) => ({ name, value: found.has(name.toLowerCase()) ? `$${found.get(name.toLowerCase())}` : flags.includes(name) ? '1' : '0' }));
 }
 
@@ -64,6 +66,12 @@ function isStopped(text) {
   if (typeof o.stopped === 'boolean') return o.stopped;
   if (typeof o.state === 'string') return o.state === 'stopped';
   return o.pc !== undefined && !o.timeout && !o.error;
+}
+
+/** What a stop's answer says about the watched place ("COLOR00 ($DFF180) is written: ..."), or ''. */
+function watchOf(text) {
+  const o = json(text);
+  return o && typeof o.watch === 'string' ? o.watch : '';
 }
 
 /** Disassembled lines: [{ addr, text }]; what is no code line is left out. */
@@ -124,4 +132,11 @@ function value(b, bigEndian) {
   return { hex: hx, dec: b.map((x) => (x >= 32 && x < 127 ? String.fromCharCode(x) : '.')).join('') };
 }
 
-module.exports = { settable, history, json, pcOf, registers, isStopped, disassembly, named, listing, bytes, value };
+/** Who wrote a chip's register last, by: { who: 'cpu'|'copper', address, line, count } -> { text, title }. */
+function writer(by, names) {
+  const near = by.who === 'cpu' && names ? nearest(names, parseInt(by.address.replace('$', ''), 16)) : null;
+  const text = by.who === 'copper' ? 'copper' : near ? near.plain : by.address;
+  return { text: `${text}, line ${by.line}`, title: `written ${by.count === 1 ? 'once' : `${by.count} times`}, last by the ${by.who === 'copper' ? 'copper list' : 'instruction'} at ${by.address}${near ? ` (${near.plain} + ${near.offset})` : ''}, while the picture was at line ${by.line}` };
+}
+
+module.exports = { writer, settable, history, json, pcOf, registers, isStopped, watchOf, disassembly, named, listing, bytes, value };

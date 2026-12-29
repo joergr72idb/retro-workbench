@@ -1569,7 +1569,7 @@ async function openInspector(machine) {
     post(rows.length ? { kind: 'dis', rows, go: !!(setRegister && registers) } : { kind: 'dis', error: true, text: got.r.text || 'nothing disassembled' });
   };
   /** After every stop: registers, the code around the program counter, the function, the watched values. */
-  const showStop = async (caps, why) => {
+  const showStop = async (caps, why, watch = '') => {
     if (!caps.registers) return;
     const r = await call(caps.registers);
     post({ kind: 'regs', text: r.isError ? r.text : debugtext.registers(r.text), error: r.isError, set: r.isError ? [] : debugtext.settable(r.text, caps.setRegister) });
@@ -1583,7 +1583,7 @@ async function openInspector(machine) {
       const f = symbols.findFunction([path.join(state.project.root, 'core'), t.dir], near.plain, names.fold);
       if (f) insp.source = { ...f, name: near.plain };
     }
-    post({ kind: 'where', text: pc === null ? '' : `${why} at ${symbols.hex(pc)}${near ? `, in ${near.plain}${near.offset ? ` + ${near.offset}` : ''}` : names ? ', outside the program (ROM or system)' : ''}`,
+    post({ kind: 'where', text: pc === null ? '' : `${why} at ${symbols.hex(pc)}${near ? `, in ${near.plain}${near.offset ? ` + ${near.offset}` : ''}` : names ? ', outside the program (ROM or system)' : ''}${watch ? `. ${watch}` : ''}`,
       line: exact ? { name: exact.name, code: exact.code } : null,
       source: insp.source ? `${insp.source.name} in ${path.basename(insp.source.file)}${exact ? `, line ${exact.line + 1}` : ''}` : null });
     mark();
@@ -1596,7 +1596,14 @@ async function openInspector(machine) {
     const r = await call('chips');
     if (r.isError) throw new Error(r.text.split('\n')[0]);
     const { chips, state: how } = JSON.parse(r.text), old = insp.chips, now = insp.chips = new Map();
-    for (const c of chips) for (const x of c.registers) { now.set(x.name, x.value); x.changed = !!old && old.get(x.name) !== x.value; }
+    const { names } = await placed();
+    for (const c of chips) {
+      for (const x of c.registers) {
+        const key = `${c.name} ${x.name} ${x.address}`;
+        now.set(key, x.value); x.changed = !!old && old.get(key) !== x.value;
+        if (x.by) x.writer = debugtext.writer(x.by, names);
+      }
+    }
     post({ kind: 'chips', chips, who: caps.watchpoint, text: how === 'running' ? 'The machine runs: this is one moment in the middle of a picture. What is new since the last look is in colour; point at a line for more.'
       : 'As they are now. What is new since the last look is in colour; point at a line for more.' });
   };
@@ -1619,7 +1626,7 @@ async function openInspector(machine) {
       let r;
       try { r = await call('wait_for_stop', { timeout_ms: 500 }); } catch { if (insp.waiting === me) insp.waiting = null; return; }
       if (insp.waiting !== me) return;
-      if (!r.isError && debugtext.isStopped(r.text)) { insp.waiting = null; insp.stopped = true; await showStop(caps, 'breakpoint: stopped'); return; }
+      if (!r.isError && debugtext.isStopped(r.text)) { insp.waiting = null; insp.stopped = true; await showStop(caps, 'breakpoint: stopped', debugtext.watchOf(r.text)); return; }
       if (r.isError && !/time|timeout/i.test(r.text)) { insp.waiting = null; return; }       // e.g. no breakpoint set
       await new Promise((done) => setTimeout(done, 200));
     }
