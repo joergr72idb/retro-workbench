@@ -73,8 +73,9 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
   where the kit has a joystick, a hex dump (address, length), Pause / Continue / Step / Step over /
   Step out / Registers, and breakpoints (Add an address or name, List, Clear). After every stop - a
   breakpoint too - it shows the registers, the disassembled code around the program counter, the
-  function it stands in and the watched values; **Open** beside it jumps to that function in the
-  C source. **Start program** (QL, CPC) types the start command; the other machines start it by
+  function and the C line it stands in (`main.c:14  score += step;`) and the watched values. The code has
+  each C line above its instructions; **Open** jumps to the line in the source, where it stays marked at every
+  stop. A breakpoint can be a C line too: `main.c:14`. **Start program** (QL, CPC) types the start command; the other machines start it by
   themselves. **Watch** keeps a list of variables per machine (name or address, `int` or 1 to 16 bytes, hex and
   decimal in the machine's byte order), refreshed at every stop or every second, changes in colour.
   Names (`score`, `score+1`, `main`) come from the program's label file or map; they work on
@@ -83,6 +84,11 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
   counts from there. Static variables are known on the ZX Spectrum, and on the C64, Atari XL, Apple II, ST and PC (projects
   made since 2026-12-28; older ones know the names used in more than one file, an older QL project
   none: it needs `-ms` in its `qcc` line), not on the Amiga, CPC and QL.
+  **The C line** (2026-12-29) comes from `build/NAME.lines`, which the kits' `tools/clines.py` writes at every build of
+  a project made with kits from that day on; the program itself stays byte for byte the same. Older projects show
+  the function, as before (the kit's new `template/platforms/<machine>/Makefile` can replace an unchanged one). A small function that the compiler
+  builds into its caller has its lines there too, and a breakpoint on such a line is set in both places. No lines in the ROM,
+  in libraries and with vbcc on the Amiga; the Amiga kit has no breakpoints, there it is Pause that shows the line.
   The PC kit has no disassembler. What a kit's server lacks is greyed out
   with the reason; the panel reads it from the server's tool list (2026-12-22).
 - **Report a problem** (a machine's menu, the view's `...` menu, or the view itself when no kit is found): asks
@@ -180,7 +186,7 @@ Without a project file, Build/Shot/Run ask for the program file once per machine
 
 ![The inspector on a C64, stopped at a breakpoint: registers, code with names, watched variables, the C source beside it](../docs/images/workbench-inspector.png)
 
-*The inspector on the C64, stopped at a breakpoint on the function `tick`: registers, the code with the
+*The inspector on the C64, stopped at a breakpoint on the C line `main.c:14`: the line, registers, the code with the
 program's own names, two watched variables, and the function in the C source, opened from the
 inspector (`RWB_INSPECT=1 RWB_SCREENSHOT=file.png RWB_PROJECT=folder tools/itest.sh`).*
 
@@ -196,7 +202,7 @@ GitHub repository.
 
 ```sh
 python3 -I tools/package.py
-code --install-extension ../dist/retro-workbench-0.1.7.vsix
+code --install-extension ../dist/retro-workbench-0.1.8.vsix
 ```
 
 Raise `version` in `package.json` for a new release: VS Code installs a .vsix over an older
@@ -322,7 +328,7 @@ New project, step by step: where it goes, the machines, the result (the project 
 tools/test.sh      # unit tests: kits, project file, command filling, runner, MCP client, panel
 tools/itest.sh     # in a real VS Code: 4 machines built and shot, MCP against a running C64 emulator
 RWB_PROJECT=../../my-game tools/itest.sh   # a real project: every target built and shot
-RWB_VSIX=../dist/retro-workbench-0.1.7.vsix tools/itest.sh   # the same on the installed package
+RWB_VSIX=../dist/retro-workbench-0.1.8.vsix tools/itest.sh   # the same on the installed package
 tools/tour.sh ../docs/images/new   # the docs' screenshots, from real runs (see below)
 ```
 
@@ -350,9 +356,9 @@ project, three hidden emulators at a time (about a minute); its `core/main.c` ha
 
 ## Status
 
-Version 0.1.7 (2026-12-29). Everything above works on Linux with all nine kits; macOS (Apple Silicon)
+Version 0.1.8 (2026-12-29). Everything above works on Linux with all nine kits; macOS (Apple Silicon)
 was tested with earlier versions, Windows (WSL2) in part: install, Get kits and the kits' setups. The inspector
-shows functions, not single C lines: no line-by-line source view. The upload to the
+steps by machine instructions, not by C lines. The upload to the
 M4 card was tried against a test server, not yet on a real CPC. What is new and what is still open:
 [docs/FEATURES.md](../docs/FEATURES.md).
 

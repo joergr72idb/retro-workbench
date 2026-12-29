@@ -107,6 +107,7 @@ function html({ name, machine, caps, typed, keyTool, joyTool, nonce, cspSource }
   #status { font-size: .85em; opacity: .85; } .err { color: var(--vscode-errorForeground, #e55); }
   select { background: var(--vscode-dropdown-background); color: var(--vscode-dropdown-foreground); border: 1px solid var(--vscode-dropdown-border, #8884); }
   #where { margin: 4px 0; } #names { font-size: .85em; opacity: .75; margin-top: 4px; }
+  .src { color: var(--vscode-descriptionForeground, #999); margin-top: 2px; } #cline { background: var(--vscode-editor-stackFrameHighlightBackground, #ffff0033); }
   .label { color: var(--vscode-symbolIcon-functionForeground, #b180d7); font-weight: bold; } .pc { background: var(--vscode-editor-stackFrameHighlightBackground, #ffff0033); }
   table { border-collapse: collapse; font-family: var(--vscode-editor-font-family, monospace); font-size: 12px; } td { padding: 2px 10px 2px 0; } .changed { color: var(--vscode-charts-orange, #d18616); font-weight: bold; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 10px; }
@@ -126,12 +127,13 @@ function html({ name, machine, caps, typed, keyTool, joyTool, nonce, cspSource }
     <button data-cmd="registers"${off(caps.registers, none('registers'))}>Registers</button>
   </div>
   <div id="where"></div>
+  <pre id="cline" hidden></pre>
   <pre id="regs" hidden></pre>
 </section>
 <div class="grid">
 <section>
   <h3>Program</h3>
-  <div class="row"><input id="daddr" size="16" placeholder="address or name"${caps.disassemble ? '' : ' disabled'}>
+  <div class="row"><input id="daddr" size="16" placeholder="name, main.c:24, address"${caps.disassemble ? '' : ' disabled'}>
     <button data-cmd="disasm"${off(caps.disassemble, none('disassemble'))}>Show</button>
     <button data-cmd="disasmpc"${off(caps.disassemble, none('disassemble'))}>At the program counter</button>
     <button data-cmd="source" id="source" hidden>Open the source</button></div>
@@ -174,7 +176,7 @@ function html({ name, machine, caps, typed, keyTool, joyTool, nonce, cspSource }
 </section>
 <section>
   <h3>Breakpoints</h3>
-  <div class="row"><input id="bpaddr" size="10" placeholder="address or name"${bp && bp.add ? '' : ' disabled'}>
+  <div class="row"><input id="bpaddr" size="16" placeholder="name, main.c:24, address"${bp && bp.add ? '' : ' disabled'}>
     <button data-cmd="bpadd"${off(bp && bp.add, none('breakpoint'))}>Add</button>
     <button data-cmd="bplist"${off(bp && bp.list, none('breakpoint list'))}>List</button>
     <button data-cmd="bpclear"${off(bp && bp.clear, none('breakpoint clear'))}>Clear</button></div>
@@ -220,12 +222,13 @@ function html({ name, machine, caps, typed, keyTool, joyTool, nonce, cspSource }
       if (m.error) $('auto').checked = false;
     }
     if (m.kind === 'memory') { $('memory').textContent = m.text; $('memory').className = m.error ? 'err' : ''; }
-    if (m.kind === 'where') { $('where').textContent = m.text; $('source').hidden = !m.source; if (m.source) $('source').textContent = 'Open ' + m.source; }
+    if (m.kind === 'where') { $('where').textContent = m.text; $('cline').hidden = !m.line; $('cline').textContent = m.line ? m.line.name + '   ' + m.line.code : ''; $('source').hidden = !m.source; if (m.source) $('source').textContent = 'Open ' + m.source; }
     if (m.kind === 'regs') { $('regs').hidden = false; $('regs').textContent = m.text; $('regs').className = m.error ? 'err' : ''; }
     if (m.kind === 'dis') {
       $('dis').className = m.error ? 'err' : ''; $('dis').textContent = m.error ? m.text : '';
       for (const r of m.rows || []) {
         if (r.label) $('dis').append(el('div', r.label + ':', 'label'));
+        if (r.source) $('dis').append(el('div', r.source, 'src'));
         $('dis').append(el('div', (r.pc ? '> ' : '  ') + r.address + '  ' + r.text, r.pc ? 'pc' : ''));
       }
     }

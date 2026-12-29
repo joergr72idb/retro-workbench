@@ -3,8 +3,14 @@
 // variables score and lives, the function tick).
 'use strict';
 const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
 const { run: sh } = require('../../src/runner');
 const { capabilities } = require('../../src/inspector');
+
+// the lines of the test program: its function, and a line in it
+const CORE = fs.readFileSync(path.join(__dirname, 'inspect_core.c'), 'utf8').split('\n');
+const TICK = CORE.findIndex((l) => /^void tick\(.*\)$/.test(l)) + 1, ADD = CORE.findIndex((l) => /score \+= step;/.test(l)) + 1;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -71,9 +77,13 @@ async function one(api, m) {
       let hit;
       for (let i = 0; i < 40 && !hit; i++) { await sleep(250); hit = found(); }
       assert.ok(hit && /in tick$/.test(hit.text), `breakpoint on tick: ${hit ? hit.text : JSON.stringify(insp.posted).slice(0, 400)}`);
-      for (let i = 0; i < 20 && !(last('watch') && last('dis')); i++) await sleep(200);
+      for (let i = 0; i < 20 && !(last('watch') && (last('dis') || !caps.disassemble)); i++) await sleep(200);
       log.push(`${hit.text} [${hit.source}]`, ...(last('dis')?.rows || []).slice(0, 5).map((r) => `${r.label ? `${r.label}: ` : ''}${r.pc ? '>' : ' '} ${r.address} ${r.text}`));
-      assert.match(hit.source || '', /^tick in main\.c$/);
+      assert.match(hit.source || '', /^tick in main\.c, line \d+$/);
+      const at = Number((/^main\.c:(\d+)$/.exec((hit.line || {}).name) || [])[1]);
+      assert.ok(at >= TICK && at <= ADD, `tick begins at line ${TICK} to ${ADD}, not ${JSON.stringify(hit.line)}`);
+      assert.strictEqual(hit.line.code, CORE[at - 1].trim());
+      if (caps.disassemble) assert.ok((last('dis')?.rows || []).some((r) => r.source === `main.c:${ADD}  score += step;`), `no C lines in the code view: ${JSON.stringify(last('dis')).slice(0, 600)}`);
       if (caps.out) { const o = await ask({ cmd: 'out' }, 'where'); log.push(`out: ${o.text}`); assert.match(o.text, /in main \+/); }
       await insp.handle({ cmd: 'bpclear' });
       // added while the program runs: the stop is noticed without another Continue
@@ -85,6 +95,28 @@ async function one(api, m) {
       assert.ok(hit && /in tick$/.test(hit.text), `added while running: ${hit ? hit.text : 'the stop was not noticed'}`);
       log.push(`added while running: ${hit.text}`);
       await insp.handle({ cmd: 'bpclear' });
+      // a breakpoint on a C line
+      const lbp = await ask({ cmd: 'bpadd', addr: `main.c:${ADD}` }, 'out');
+      assert.ok(!lbp.error, lbp.text);
+      insp.posted.length = 0;
+      await insp.handle({ cmd: 'continue' });
+      hit = null;
+      for (let i = 0; i < 40 && !hit; i++) { await sleep(250); hit = found(); }
+      assert.strictEqual(hit && hit.line && `${hit.line.name} ${hit.line.code}`, `main.c:${ADD} score += step;`, `breakpoint on a line: ${JSON.stringify(hit)}`);
+      log.push(`on a line: ${lbp.text.split('\n')[0]}; ${hit.text}, ${hit.line.name}: ${hit.line.code}`);
+      await insp.handle({ cmd: 'bpclear' });
+    }
+    if (!(caps.breakpoint && caps.breakpoint.add)) {        // the Amiga: pause until it is not in the ROM just then
+      let p = null, n = 0;
+      for (; n < 60 && !(p && p.line); n++) {
+        await insp.handle({ cmd: 'continue' });
+        await sleep(100 + 37 * (n % 7));
+        p = await ask({ cmd: 'pause' }, 'where');
+      }
+      assert.ok(p.line, `no C line in ${n} pauses, last: ${p.text}`);
+      const [, file, line] = /^(\w+\.c):(\d+)$/.exec(p.line.name);
+      if (file === 'main.c') assert.strictEqual(p.line.code, CORE[line - 1].trim());
+      log.push(`after ${n} pauses: ${p.text}, ${p.line.name}: ${p.line.code}`);
     }
     if (caps.continue) assert.ok(!(await ask({ cmd: 'continue' }, 'out')).error, 'continue');
     return log.join('\n');
@@ -128,7 +160,7 @@ module.exports.forScreenshot = async (api, step) => {
     await insp.handle({ cmd: 'watchadd', expr: 'score', size: 'int' });
     await insp.handle({ cmd: 'watchadd', expr: 'lives', size: 1 });
     await insp.handle({ cmd: 'pause' });
-    await insp.handle({ cmd: 'bpadd', addr: 'tick' });
+    await insp.handle({ cmd: 'bpadd', addr: `main.c:${ADD}` });
     await insp.handle({ cmd: 'continue' });
     await sleep(4000);
     assert.ok(insp.source, 'not stopped in tick');

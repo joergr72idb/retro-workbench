@@ -15,6 +15,7 @@ const problems = require('./problems');
 const memory = require('./memory');
 const inspector = require('./inspector');
 const symbols = require('./symbols');
+const clines = require('./lines');
 const relocate = require('./relocate');
 const real = require('./real');
 const report = require('./report');
@@ -1369,7 +1370,10 @@ function programNames(machine, insp) {
     const names = own ? (symbols.hunks(fs.readFileSync(file)) || {}).names : symbols.parse(fs.readFileSync(file, 'latin1'));
     let image = null;
     if (names && relocate.moves(mem.read)) try { image = relocate.image(mem.read, t.program, file, names); } catch { /* no program yet */ }
+    let lines = null, linesFile = null;
+    if (names) try { linesFile = clines.locate(t.program, file); if (linesFile) lines = clines.parse(fs.readFileSync(linesFile, 'latin1')); } catch { /* the function is known, not the line */ }
     insp.names = { file, stamp, count: names ? names.size : 0, names: names && !relocate.moves(mem.read) ? names : null, image,
+      fileLines: lines, lines: lines && !relocate.moves(mem.read) ? lines : null, linesAt: linesFile ? fs.statSync(linesFile).mtimeMs : 0,
       why: !names ? `no names in ${from}, use $ addresses` : relocate.moves(mem.read) ? `${names.size} names from ${from}, usable when the program runs` : `${names.size} names from ${from}` };
   }
   return insp.names;
@@ -1384,8 +1388,11 @@ async function placedNames(machine, insp, call, auto) {
   n.tried = Date.now();
   let bases = null;
   try { bases = await relocate.find(call, n.image, n.bases, insp.sign); } catch (e) { out.appendLine(`[${machine} inspector] looking for the program: ${e.message}`); }
-  if (!bases) return Object.assign(n, { bases, names: null, why: `${n.count} names from ${from}, but this build is not in the machine's memory: start it, then Refresh` });
-  if (!n.bases || String(n.bases) !== String(bases)) n.names = relocate.place(n.image.names, bases);
+  if (!bases) return Object.assign(n, { bases, names: null, lines: null, why: `${n.count} names from ${from}, but this build is not in the machine's memory: start it, then Refresh` });
+  if (!n.bases || String(n.bases) !== String(bases)) {
+    n.names = relocate.place(n.image.names, bases);
+    n.lines = n.fileLines && clines.place(n.fileLines, bases[0]);
+  }
   return Object.assign(n, { bases, why: `${n.count} names from ${from}, the program is at ${symbols.hex(bases[0], insp.sign)}` });
 }
 
@@ -1398,7 +1405,18 @@ async function openInspector(machine) {
   insp = { panel, tools: [], posted: [] };   // posted: the last messages to the page (for tests)
   inspectors.set(machine, insp);
   insp.watch = ctx.workspaceState.get(`watch:${machine}`, []).map((w) => ({ expr: w.expr, size: w.size }));
-  panel.onDidDispose(() => { insp.waiting = null; inspectors.delete(machine); });
+  // the line the machine stands in, marked in the editors that show its file
+  const marked = vscode.window.createTextEditorDecorationType({ isWholeLine: true,
+    backgroundColor: new vscode.ThemeColor('editor.stackFrameHighlightBackground'), overviewRulerColor: new vscode.ThemeColor('editor.stackFrameHighlightBackground') });
+  const mark = () => {
+    const s = insp.source;
+    for (const e of vscode.window.visibleTextEditors) {
+      const here = s && s.exact && e.document.uri.fsPath === s.file && s.line < e.document.lineCount;
+      e.setDecorations(marked, here ? [e.document.lineAt(s.line).range] : []);
+    }
+  };
+  const editors = vscode.window.onDidChangeVisibleTextEditors(mark);
+  panel.onDidDispose(() => { insp.waiting = null; inspectors.delete(machine); editors.dispose(); marked.dispose(); });
   const post = (m) => { insp.posted.push(m); if (insp.posted.length > 50) insp.posted.shift(); return panel.webview.postMessage(m); };
   const status = () => post({ kind: 'status', text: state.mcp.has(machine)
     ? `MCP connected${insp.tools.length ? `, ${insp.tools.length} tools` : ' - no tools yet: is the emulator running? (Start emulator)'}`
@@ -1410,6 +1428,21 @@ async function openInspector(machine) {
   const bigEndian = /^68/.test(kit.desc.cpu || '');
   insp.sign = /^80\d*86/.test(kit.desc.cpu || '') ? '0x' : '$';              // how the kit's server reads a hex address
   const placed = (auto) => placedNames(machine, insp, call, auto);
+  /** The C line of an address: { file, line (from 0), code, name: "main.c:24" } or null. */
+  const lineOf = (n, addr) => {
+    const t = targetOf(machine), l = t && n.lines ? clines.at(n.lines, addr, n.names) : null;
+    if (!l) return null;
+    const file = path.resolve(t.dir, l.file);
+    n.sources = n.sources || new Map();                          // read once per build
+    if (!n.sources.has(file)) {
+      let text = null;
+      // changed since the build: its lines may have moved, so no text is better than a wrong one
+      try { if (fs.statSync(file).mtimeMs <= n.linesAt) text = fs.readFileSync(file, 'utf8').split(/\r?\n/); } catch { /* not there any more */ }
+      n.sources.set(file, text);
+    }
+    const text = n.sources.get(file);
+    return { file, line: l.line - 1, name: `${path.basename(file)}:${l.line}`, code: text ? (text[l.line - 1] || '').trim() : '(changed since the build)' };
+  };
   /** Reads the watched values; one that changed since the last time is marked. */
   const showWatch = async (auto) => {
     const { names, why } = await placed(auto);
@@ -1434,13 +1467,16 @@ async function openInspector(machine) {
   };
   /** Disassembles at an address, or around the program counter: from its function's start, so that the lines before it are right. */
   const showCode = async (addr, pc) => {
-    const { names } = await placed();
+    const n = await placed(), { names } = n;
     const near = addr === undefined && pc !== null ? symbols.nearest(names, pc) : null;
     const from = addr !== undefined ? addr : near && near.offset && near.offset < 48 ? symbols.hex(pc - near.offset, insp.sign) : null;
     const ask = async (args) => { const r = await call('disassemble', args); return { r, rows: r.isError ? [] : debugtext.disassembly(r.text) }; };
     let got = await ask(from ? { addr: from, count: addr !== undefined ? 20 : 64 } : { count: 20 });
     if (addr === undefined && from && !got.rows.some((x) => x.addr === pc)) got = await ask({ count: 20 });   // data in between
     const rows = debugtext.listing(got.rows, pc, names, 6, addr !== undefined ? 20 : 14).map((x) => ({ ...x, address: symbols.hex(x.addr) }));
+    // the C line above its instructions
+    let last = null;
+    for (const x of rows) { const l = lineOf(n, x.addr); if (l && l.name !== last) x.source = `${l.name}  ${l.code}`; last = l && l.name; }
     post(rows.length ? { kind: 'dis', rows } : { kind: 'dis', error: true, text: got.r.text || 'nothing disassembled' });
   };
   /** After every stop: registers, the code around the program counter, the function, the watched values. */
@@ -1449,16 +1485,19 @@ async function openInspector(machine) {
     const r = await call(caps.registers);
     post({ kind: 'regs', text: r.isError ? r.text : debugtext.registers(r.text), error: r.isError });
     const pc = r.isError ? null : debugtext.pcOf(r.text);
-    const { names } = await placed();
+    const n = await placed(), { names } = n;
     const near = pc === null ? null : symbols.nearest(names, pc);
     insp.source = null;
-    const t = targetOf(machine);
-    if (near && near.c && t && state.project) {
+    const t = targetOf(machine), exact = pc === null ? null : lineOf(n, pc);
+    if (exact) insp.source = { ...exact, name: near.plain, exact: true };
+    else if (near && near.c && t && state.project) {
       const f = symbols.findFunction([path.join(state.project.root, 'core'), t.dir], near.plain, names.fold);
       if (f) insp.source = { ...f, name: near.plain };
     }
     post({ kind: 'where', text: pc === null ? '' : `${why} at ${symbols.hex(pc)}${near ? `, in ${near.plain}${near.offset ? ` + ${near.offset}` : ''}` : names ? ', outside the program (ROM or system)' : ''}`,
-      source: insp.source ? `${insp.source.name} in ${path.basename(insp.source.file)}` : null });
+      line: exact ? { name: exact.name, code: exact.code } : null,
+      source: insp.source ? `${insp.source.name} in ${path.basename(insp.source.file)}${exact ? `, line ${exact.line + 1}` : ''}` : null });
+    mark();
     if (caps.disassemble) await showCode(undefined, pc);
     if (insp.watch.length) await showWatch();
   };
@@ -1500,7 +1539,16 @@ async function openInspector(machine) {
         await showWatch();
         return;
       }
-      const address = async (typed) => symbols.resolve((await placed()).names, typed, insp.sign).text;
+      /** The addresses a field means: a name, a number, or a C line ("main.c:24"), which can be in several functions. */
+      const addresses = async (text) => {
+        const n = await placed(), want = clines.typed(text);
+        if (!want) return { all: [symbols.resolve(n.names, text, insp.sign).text] };
+        if (!n.lines) throw new Error(n.names ? `no C lines known: they come with projects and kits from 2026-12-29 on (README, "The C line")` : n.why);
+        const got = clines.find(n.lines, n.names, want);
+        if (!got) throw new Error(`no code at ${text}`);
+        return { all: got.addrs.map((a) => symbols.hex(a, insp.sign)), line: `${path.basename(got.file)}:${got.line}` };
+      };
+      const address = async (text) => (await addresses(text)).all[0];
       if (m.cmd === 'disasm') { await showCode(await address(m.addr), null); return; }
       if (m.cmd === 'disasmpc') { const g = await call(caps.registers); await showCode(undefined, g.isError ? null : debugtext.pcOf(g.text)); return; }
       if (m.cmd === 'source') {
@@ -1535,7 +1583,9 @@ async function openInspector(machine) {
       else if (m.cmd === 'bpadd') {
         // added while the machine runs: from now on look out for the stop, as after Continue
         const look = caps.waitForStop && !insp.waiting && !await isStoppedNow();
-        r = await call('breakpoint', { action: 'add', addr: await address(m.addr) });
+        const to = await addresses(m.addr);
+        for (const addr of to.all) { r = await call('breakpoint', { action: 'add', addr }); if (r.isError) break; }
+        if (to.line && !r.isError) r = { ...r, text: `${to.line} at ${to.all.join(', ')}\n${r.text}` };
         if (look && !r.isError && !insp.waiting) waitForStop(caps);
       }
       else if (m.cmd === 'bplist') r = await call('breakpoint', { action: 'list' });
@@ -1546,6 +1596,7 @@ async function openInspector(machine) {
       if (!r.isError && ['pause', 'step', 'over', 'out'].includes(m.cmd)) await showStop(caps, m.cmd === 'pause' ? 'paused' : 'stopped');
       if (!r.isError && m.cmd === 'continue') {
         insp.stopped = false;
+        insp.source = null; mark();
         post({ kind: 'where', text: 'running', source: null });
         if (caps.waitForStop && caps.breakpoint) waitForStop(caps);
       }
