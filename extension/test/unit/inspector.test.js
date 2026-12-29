@@ -70,3 +70,13 @@ test('the page: what a server lacks is off with the reason, the script carries t
   assert.match(h, /data-cmd="memory">Hex dump/);
   assert.ok(!/<script>/.test(h), 'no script without the nonce');
 });
+
+test('the page has the chips and the register field only where the kit can', () => {
+  const page = (names) => { const caps = I.capabilities(tools(names)); return I.html({ name: 'X', machine: 'x', caps, keyTool: null, joyTool: null, investigate: false, nonce: 'n', cspSource: 'c' }); };
+  assert.match(page(['read_memory', 'chips']), /data-cmd="chips"/);
+  assert.doesNotMatch(page(['read_memory']), /data-cmd="chips"/);
+  for (const p of [page(['chips']), page([])]) {
+    const script = /<script nonce="n">([\s\S]*)<\/script>/.exec(p)[1];
+    assert.doesNotThrow(() => new Function('acquireVsCodeApi', script), 'the page\'s script is well-formed');
+  }
+});

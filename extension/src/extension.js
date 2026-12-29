@@ -1565,13 +1565,14 @@ async function openInspector(machine) {
       }
     }
     for (const x of rows) { const l = lineOf(n, x.addr); if (l && l.name !== last) x.source = `${l.name}  ${l.code}`; last = l && l.name; }
-    post(rows.length ? { kind: 'dis', rows } : { kind: 'dis', error: true, text: got.r.text || 'nothing disassembled' });
+    const { setRegister, registers } = inspector.capabilities(insp.tools);
+    post(rows.length ? { kind: 'dis', rows, go: !!(setRegister && registers) } : { kind: 'dis', error: true, text: got.r.text || 'nothing disassembled' });
   };
   /** After every stop: registers, the code around the program counter, the function, the watched values. */
   const showStop = async (caps, why) => {
     if (!caps.registers) return;
     const r = await call(caps.registers);
-    post({ kind: 'regs', text: r.isError ? r.text : debugtext.registers(r.text), error: r.isError });
+    post({ kind: 'regs', text: r.isError ? r.text : debugtext.registers(r.text), error: r.isError, set: r.isError ? [] : debugtext.settable(r.text, caps.setRegister) });
     const pc = r.isError ? null : debugtext.pcOf(r.text);
     const n = await placed(), { names } = n;
     const near = pc === null ? null : symbols.nearest(names, pc);
@@ -1588,6 +1589,28 @@ async function openInspector(machine) {
     mark();
     if (caps.disassemble) await showCode(undefined, pc);
     if (insp.watch.length) await showWatch();
+    if (caps.chips) await showChips(caps).catch((e) => post({ kind: 'chips', error: true, text: e.message }));
+  };
+  /** The chips' registers; what differs from the last look is marked. */
+  const showChips = async (caps) => {
+    const r = await call('chips');
+    if (r.isError) throw new Error(r.text.split('\n')[0]);
+    const { chips, state: how } = JSON.parse(r.text), old = insp.chips, now = insp.chips = new Map();
+    for (const c of chips) for (const x of c.registers) { now.set(x.name, x.value); x.changed = !!old && old.get(x.name) !== x.value; }
+    post({ kind: 'chips', chips, who: caps.watchpoint, text: how === 'running' ? 'The machine runs: this is one moment in the middle of a picture. What is new since the last look is in colour; point at a line for more.'
+      : 'As they are now. What is new since the last look is in colour; point at a line for more.' });
+  };
+  /** Another value in a register, while the machine stands still; the program counter takes names and C lines too. */
+  const setRegister = async (name, value, caps, address) => {
+    if (!caps.setRegister) throw new Error("this kit's MCP server has no set_register");
+    if (!await isStoppedNow()) throw new Error('the machine is running: Pause first, or set a breakpoint');
+    const num = /^(\$|0x)[0-9a-f]+$/i.test(value) ? parseInt(value.replace(/^(\$|0x)/i, ''), 16) : /^\d+$/.test(value) ? Number(value) : null;
+    if (num === null && !/^pc$/i.test(name)) throw new Error(`${name}: a number, please, like $05 or 5`);
+    const v = num === null ? await address(value) : symbols.hex(num, insp.sign);
+    const r = await call('set_register', { name, value: v });
+    if (r.isError) throw new Error(r.text.split('\n')[0]);
+    post({ kind: 'out', text: `${name} is ${v} now` });
+    await showStop(caps, 'register set: stopped');
   };
   /** While the machine runs on: asks in short turns whether a breakpoint stopped it (Pause gets in between). */
   const waitForStop = async (caps) => {
@@ -1648,7 +1671,7 @@ async function openInspector(machine) {
     const caps = inspector.capabilities(insp.tools);
     try {
       if (m.cmd === 'ready') { status(); post({ kind: 'watch', rows: insp.watch.map((w) => ({ expr: w.expr, address: '', hex: '', dec: '' })), names: programNames(machine, insp).why }); showChanges(); showFreezes(); return; }
-      if (m.cmd === 'start') { insp.stopped = false; insp.search = null; insp.changes.forget(); showChanges(); await mcpStart(machine); await renderInspector(machine); return; }
+      if (m.cmd === 'start') { insp.stopped = false; insp.search = null; insp.chips = null; insp.changes.forget(); showChanges(); await mcpStart(machine); await renderInspector(machine); return; }
       if (m.cmd === 'connect') { await renderInspector(machine); return; }
       if (m.cmd === 'screen' || m.cmd === 'screenshot') {
         const tool = m.cmd === 'screenshot' ? 'screenshot' : caps.screen;
@@ -1697,6 +1720,9 @@ async function openInspector(machine) {
         await showCode(symbols.hex(a, insp.sign), null);
         return;
       }
+      if (m.cmd === 'chips') { await showChips(caps); return; }
+      if (m.cmd === 'setreg') { await setRegister(m.name, m.value, caps, address); return; }
+      if (m.cmd === 'gohere') { await setRegister('pc', m.addr, caps, address); return; }
       if (m.cmd === 'freeze') { await freeze(m.name || ''); return; }
       if (m.cmd === 'restore') { await restore(m.id, caps); return; }
       if (m.cmd === 'thaw') {
@@ -1758,7 +1784,7 @@ async function openInspector(machine) {
       }
       out.appendLine(`[${machine} inspector] ${m.cmd}${r.isError ? ' (error)' : ''}: ${r.text.split('\n')[0]}`);
     } catch (e) {
-      const kind = m.cmd === 'search' ? 'hits' : m.cmd === 'screen' || m.cmd === 'screenshot' ? 'screen' : m.cmd === 'memory' ? 'memory' : m.cmd.startsWith('disasm') ? 'dis' : 'out';
+      const kind = m.cmd === 'search' ? 'hits' : m.cmd === 'screen' || m.cmd === 'screenshot' ? 'screen' : m.cmd === 'memory' ? 'memory' : m.cmd.startsWith('disasm') ? 'dis' : m.cmd === 'chips' ? 'chips' : 'out';
       post({ kind, text: `${m.cmd}: ${e.message}`, error: true });
     }
     status();

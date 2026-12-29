@@ -37,6 +37,8 @@ function capabilities(tools) {
     write: !!has('write_memory'),
     history: !!has('history'),
     freeze: !!(has('freeze') && has('restore')),
+    setRegister: has('set_register'),
+    chips: !!has('chips'),
     watchpoint: !!(bp && ((bp.inputSchema || {}).properties || {}).watch),       // stop when an address is read or written
   };
 }
@@ -115,7 +117,7 @@ function html({ name, machine, caps, typed, keyTool, joyTool, investigate, nonce
   .src { color: var(--vscode-descriptionForeground, #999); margin-top: 2px; } #cline { background: var(--vscode-editor-stackFrameHighlightBackground, #ffff0033); }
   .label { color: var(--vscode-symbolIcon-functionForeground, #b180d7); font-weight: bold; } .pc { background: var(--vscode-editor-stackFrameHighlightBackground, #ffff0033); }
   table { border-collapse: collapse; font-family: var(--vscode-editor-font-family, monospace); font-size: 12px; } td { padding: 2px 10px 2px 0; } .changed { color: var(--vscode-charts-orange, #d18616); font-weight: bold; }
-  .wide { grid-column: 1 / -1; } .gap { display: inline-block; width: 5em; } .gap button { padding: 0 5px; font-size: 11px; }
+  .wide { grid-column: 1 / -1; } .gap { display: inline-block; width: 5em; } .gap button, #chips button { padding: 0 5px; font-size: 11px; } .two { width: 10.5em; } #chips h3 { margin: 6px 0 2px; } #chips td { vertical-align: top; padding-right: 8px; } #chips { columns: 330px; column-gap: 16px; } #chips > div { break-inside: avoid-column; } #chips button { white-space: nowrap; visibility: hidden; } #chips tr:hover button, #chips button:focus { visibility: visible; } #chips tr:hover { background: #8882; } .half { display: inline-block; width: 5.2em; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 10px; }
 </style></head>
 <body>
@@ -136,6 +138,8 @@ function html({ name, machine, caps, typed, keyTool, joyTool, investigate, nonce
   <div id="where"></div>
   <pre id="cline" hidden></pre>
   <pre id="regs" hidden></pre>
+  <div class="row" id="setrow" hidden><select id="rname" title="register or flag"></select> <input id="rvalue" size="10" title="$05, 5, or for the program counter also a name or main.c:24">
+    <button data-cmd="setreg" title="only while the machine stands still">Set</button></div>
 </section>
 <div class="grid">
 <section>
@@ -205,6 +209,11 @@ function html({ name, machine, caps, typed, keyTool, joyTool, investigate, nonce
   <div class="row"><input id="fname" size="28" maxlength="60" placeholder="a name, like: before the boss"${off(caps.freeze, 'needs a newer kit: git pull in its folder')}>
     <button data-cmd="freeze"${off(caps.freeze, 'needs a newer kit: git pull in its folder')} title="saves the whole machine as it is now; Restore brings it back, tomorrow too">Freeze</button></div>
   <table id="freezes"></table>
+</section>` : ''}${caps.chips ? `
+<section class="wide">
+  <h3 title="most of these registers cannot be read: the memory shows something else at their addresses">Chips: what the program has written into them</h3>
+  <div class="row"><button data-cmd="chips">Refresh</button> <span id="cinfo">After every stop too. What is new since the last look is in colour; point at a line for more.</span></div>
+  <div id="chips"></div>
 </section>` : ''}
 </div>
 <script nonce="${nonce}">
@@ -228,7 +237,8 @@ function html({ name, machine, caps, typed, keyTool, joyTool, investigate, nonce
     if (m.cmd === 'freeze') { m.name = $('fname').value.trim(); $('fname').value = ''; }
     if (m.cmd === 'restore' || m.cmd === 'thaw') m.id = b.dataset.id;
     if (m.cmd === 'undo') m.id = parseInt(b.dataset.id, 10);
-    if (m.cmd === 'disarm') m.addr = b.dataset.addr;
+    if (m.cmd === 'disarm' || m.cmd === 'gohere') m.addr = b.dataset.addr;
+    if (m.cmd === 'setreg') { m.name = $('rname').value; m.value = $('rvalue').value.trim(); if (!m.name || !m.value) return; }
     if (m.cmd === 'hitset') { $('caddr').value = b.dataset.addr; $('cbytes').value = '='; document.querySelector('[data-cmd=change]').dataset.size = b.dataset.size; $('cbytes').focus(); return; }
     if (m.cmd === 'hitwatch') { m.cmd = 'watchadd'; m.expr = b.dataset.addr; m.size = parseInt(b.dataset.size, 10); }
     if (m.cmd === 'hitwho') { m.cmd = 'bpadd'; m.addr = 'write:' + b.dataset.addr; }
@@ -240,6 +250,8 @@ function html({ name, machine, caps, typed, keyTool, joyTool, investigate, nonce
   $('addr').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.querySelector('[data-cmd=memory]').click(); });
   $('daddr').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.querySelector('[data-cmd=disasm]').click(); });
   $('waddr').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.querySelector('[data-cmd=watchadd]').click(); });
+  $('rvalue').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.querySelector('[data-cmd=setreg]').click(); });
+  $('rname').addEventListener('change', () => { $('rvalue').value = $('rname').selectedOptions[0].dataset.value; });
   if ($('ihow')) {
     const how = () => { $('ivalue').hidden = $('ihow').value !== 'is'; };
     $('ihow').value = 'is'; how(); $('ihow').addEventListener('change', how);
@@ -264,14 +276,19 @@ function html({ name, machine, caps, typed, keyTool, joyTool, investigate, nonce
     }
     if (m.kind === 'memory') { $('memory').textContent = m.text; $('memory').className = m.error ? 'err' : ''; }
     if (m.kind === 'where') { $('where').textContent = m.text; $('cline').hidden = !m.line; $('cline').textContent = m.line ? m.line.name + '   ' + m.line.code : ''; $('source').hidden = !m.source; if (m.source) $('source').textContent = 'Open ' + m.source; }
-    if (m.kind === 'regs') { $('regs').hidden = false; $('regs').textContent = m.text; $('regs').className = m.error ? 'err' : ''; }
+    if (m.kind === 'regs') { $('regs').hidden = false; $('regs').textContent = m.text; $('regs').className = m.error ? 'err' : '';
+      const was = $('rname').value, set = m.set || []; $('setrow').hidden = !set.length; $('rname').textContent = '';
+      for (const r of set) { const o = el('option', r.name); o.value = r.name; o.dataset.value = r.value; $('rname').append(o); }
+      if (set.some((r) => r.name === was)) $('rname').value = was;
+      if (set.length) $('rvalue').value = $('rname').selectedOptions[0].dataset.value;
+    }
     if (m.kind === 'dis') {
       $('dis').className = m.error ? 'err' : ''; $('dis').textContent = m.error ? m.text : '';
       for (const r of m.rows || []) {
         if (r.label) $('dis').append(el('div', r.label + ':', 'label'));
         if (r.source) $('dis').append(el('div', r.source, 'src'));
         const line = el('div', undefined, r.pc ? 'pc' : '');
-        if ($('ihow')) { const g = el('span', undefined, 'gap'); if (r.disarm) g.append(small('Disarm', 'disarm', { addr: r.address }, 'in the memory only: ' + r.disarm + '; Undo is in the Investigator')); line.append(g); }
+        if ($('ihow') || m.go) { const g = el('span', undefined, m.go && $('ihow') ? 'gap two' : 'gap'); if (m.go) { const h = el('span', undefined, 'half'); g.append(h); if (!r.pc) h.append(small('Go here', 'gohere', { addr: r.address }, 'sets the program counter: the program goes on at this instruction, what is in between is left out once')); } if (r.disarm) g.append(small('Disarm', 'disarm', { addr: r.address }, 'in the memory only: ' + r.disarm + '; Undo is in the Investigator')); line.append(g); }
         line.append((r.pc ? '> ' : '  ') + r.address + '  ' + r.text);
         $('dis').append(line);
       }
@@ -311,6 +328,20 @@ function html({ name, machine, caps, typed, keyTool, joyTool, investigate, nonce
         const tr = el('tr'), td = el('td');
         td.append(small('Restore', 'restore', { id: f.id }, 'the whole machine as it was then'), ' ', small('Delete', 'thaw', { id: f.id }, 'deletes this freeze'));
         tr.append(el('td', f.name || '(no name)'), el('td', f.when), td); $('freezes').append(tr);
+      }
+    }
+    if (m.kind === 'chips' && $('chips')) {
+      $('cinfo').className = m.error ? 'err' : ''; if (m.text) $('cinfo').textContent = m.text;
+      if (!m.error) $('chips').textContent = '';
+      for (const c of m.chips || []) {
+        const box = el('div'), t = el('table'); box.append(el('h3', c.name + ': ' + c.does), t);
+        for (const r of c.registers) {
+          const tr = el('tr'), n = el('td', r.name), td = el('td');
+          n.title = r.read ? 'read from the chip' : r.shadow ? 'the system copies ' + r.shadow + ' into it: change that one' : 'written by the program';
+          if (m.who && !r.read) td.append(small('Who writes?', 'hitwho', { addr: r.address }, 'stops the machine at the next instruction that writes there'));
+          tr.append(n, el('td', r.address), el('td', r.value, r.changed ? 'changed' : ''), el('td', r.means + (r.shadow ? ' (' + r.shadow + ')' : '')), td); t.append(tr);
+        }
+        $('chips').append(box);
       }
     }
     if (m.kind === 'out') { $('out').textContent = m.text; $('out').className = m.error ? 'err' : ''; }

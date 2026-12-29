@@ -130,3 +130,13 @@ test('tools under other names: the CPC\'s and the Amiga\'s buttons work, over an
   assert.deepStrictEqual([st.over, st.out], [{ name: 'step', args: { over: true } }, null]);
   assert.strictEqual(I.keyName({ description: 'Press one key: Space, Enter, Escape, KeyA, Digit1, F1' }, 'esc'), 'Escape');
 });
+
+test('registers that can be set: from the tool\'s list with single flags, or from the answer itself', () => {
+  const xl = { name: 'set_register', inputSchema: { properties: { name: { enum: ['PC', 'A', 'X', 'Y', 'S', 'N', 'V', 'D', 'I', 'Z', 'C'] } } } };
+  const at = '{\n "pc": "$2F90",\n "A": "0A",\n "X": "00",\n "Y": "01",\n "S": "F2",\n "P": "--*---ZC",\n "instruction": "68        PLA"\n}';
+  assert.strictEqual(D.settable(at, xl).map((r) => `${r.name}=${r.value}`).join(' '), 'PC=$2F90 A=$0A X=$00 Y=$01 S=$F2 N=0 V=0 D=0 I=0 Z=1 C=1');
+  const any = { name: 'set_register', inputSchema: { properties: { name: { type: 'string' } } } };
+  assert.strictEqual(D.settable(REGS.apple2[0], any).map((r) => `${r.name}=${r.value}`).join(' '), 'pc=$23A9 sp=$01F9 a=$00 x=$27 y=$00 p=$36');
+  assert.strictEqual(D.settable('d0=00000000  d1=0000005A\nusp=000DFFEC  ssp=00028468  sr=2014 -SX-Z-- (int mask 0)\npc=01C030  AAA9', any).map((r) => r.name).join(' '), 'd0 d1 usp ssp sr pc');
+  assert.deepStrictEqual(D.settable(at, null), []);
+});

@@ -42,6 +42,21 @@ function registers(text) {
   return lines.join('\n');
 }
 
+/**
+ * The registers a kit's set_register takes, with their values now: [{ name, value }]. The names come from the tool's list
+ * (enum; single flags are looked up in P), else from the registers' answer itself.
+ */
+function settable(text, tool) {
+  if (!tool) return [];
+  const o = json(text), found = new Map();
+  if (o) for (const [k, v] of Object.entries(o.regs || o)) { if (typeof v === 'string' && /^\$?[0-9a-f]+$/i.test(v)) found.set(k.toLowerCase(), v.replace(/^\$/, '')); }
+  else for (const m of String(text).matchAll(/\b([a-z][a-z0-9]{0,3})=([0-9a-f]{2,8})\b/gi)) found.set(m[1].toLowerCase(), m[2]);
+  const names = (((tool.inputSchema || {}).properties || {}).name || {}).enum;
+  if (!names) return [...found].map(([name, v]) => ({ name, value: `$${v}` }));
+  const flags = o && typeof (o.regs || o).P === 'string' ? (o.regs || o).P : '';
+  return names.map((name) => ({ name, value: found.has(name.toLowerCase()) ? `$${found.get(name.toLowerCase())}` : flags.includes(name) ? '1' : '0' }));
+}
+
 /** Whether an answer (of wait_for_stop, continue) says the machine stands still. */
 function isStopped(text) {
   const o = json(text);
@@ -109,4 +124,4 @@ function value(b, bigEndian) {
   return { hex: hx, dec: b.map((x) => (x >= 32 && x < 127 ? String.fromCharCode(x) : '.')).join('') };
 }
 
-module.exports = { history, json, pcOf, registers, isStopped, disassembly, named, listing, bytes, value };
+module.exports = { settable, history, json, pcOf, registers, isStopped, disassembly, named, listing, bytes, value };

@@ -10,7 +10,7 @@ works on its own, without the workbench.
 ## Where it stands (2026-12-26, evening)
 
 - **Public** since 2026-12-26, with [retro-getting-started](https://github.com/joergr72idb/retro-getting-started)
-  as the way in. **Release `v0.1.12`** is the newest; `get-workbench.sh` takes it with plain `curl`.
+  as the way in. **Release `v0.1.13`** is the newest; `get-workbench.sh` takes it with plain `curl`.
 - **Tested:** Linux and macOS (Apple Silicon) - the workbench and all nine kits. Windows (WSL2) in part:
   install, Get kits and the setups of seven kits (on a Windows 11 Insider build); New project, Verify, Run and the web links still to do.
 - **Kits:** all nine tagged (the newest tag of each is what Get kits clones); every setup script and both get scripts refuse to run as root. Atari XL `v1.2`
@@ -39,7 +39,10 @@ works on its own, without the workbench.
 - **Freeze and Restore** (release 0.1.12): the whole machine under a name, and back in 0.1 s, also in an emulator started later, with the
   list of changes. Tested while running, at a breakpoint in the middle of a frame, with a disk image, and with a damaged file
   (`RWB_INSPECT=freeze tools/itest.sh`). Memory and registers are the same to the byte; the random numbers go on differently.
-- Not yet: the other machines, holding a value.
+- **Chips and changed registers** (release 0.1.13), the idea from the Turbo Freezer XL's manual: the values a program has written into the
+  Atari's chips, which cannot be read back, with their meaning; registers, flags and the program counter can be changed (Atari XL, Apple II, QL).
+  Tested with a program that writes 48 registers: all 48 shown as written, a memory dump gives none of them right (`RWB_INSPECT=chips tools/itest.sh`).
+- Not yet: the other machines, holding a value, changing a chip's register, other machines' chips.
 
 ## Next line (2026-12-29, release 0.1.9)
 
@@ -198,6 +201,7 @@ on the C64 stopped only on the way into the loop. Found while writing the course
 - **The guide's first start** (2026-12-26): step 7 now says what a first-time VS Code user meets - the
   "Do you trust the authors" question, the robot head in the column of icons on the left, what the
   Retro Workbench view shows and which button helps when no kit is listed. A WSL tester asked where to click.
+- **Release `v0.1.13`** (2026-12-29): Chips panel (Atari XL), changed registers and Go here (Atari XL, Apple II, QL). 175 unit tests.
 - **Release `v0.1.12`** (2026-12-29): Freeze and Restore in the Investigator (Atari XL). 173 unit tests.
 - **Release `v0.1.11`** (2026-12-29): the Investigator (Atari XL): find, change and disarm in a program without a source. 171 unit tests.
 - **Release `v0.1.10`** (2026-12-29): a breakpoint on a C line stops at every piece of the line's code. 163 unit tests.

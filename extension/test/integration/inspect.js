@@ -66,6 +66,17 @@ async function one(api, m) {
       assert.ok(d && !d.error && d.rows.some((r) => r.pc), `no line at the program counter: ${JSON.stringify(d).slice(0, 400)}`);
       log.push(...d.rows.filter((r) => r.pc).map((r) => `> ${r.address} ${r.text}`));
     }
+    if (caps.setRegister) {
+      // one register to another value and back; the program counter stays
+      const set = last('regs').set, one = set.find((r) => /^(a|d3)$/i.test(r.name)), pc = set.find((r) => /^pc$/i.test(r.name)).value;
+      const now = (n) => last('regs').set.find((r) => r.name.toLowerCase() === n.toLowerCase()).value;
+      const other = parseInt(one.value.slice(1), 16) === 0x5A ? 0x33 : 0x5A;
+      await ask({ cmd: 'setreg', name: one.name, value: String(other) }, 'regs');
+      assert.strictEqual(parseInt(now(one.name).slice(1), 16), other, `${one.name}: ${JSON.stringify(insp.posted).slice(0, 300)}`);
+      await ask({ cmd: 'setreg', name: one.name, value: one.value }, 'regs');
+      assert.deepStrictEqual([now(one.name), now('pc')], [one.value, pc]);
+      log.push(`register ${one.name}: ${one.value} -> ${other} and back; can be set: ${set.map((r) => r.name).join(' ')}`);
+    }
     for (const c of ['step', 'over'].filter((x) => caps[x])) log.push(`${c}: ${(await ask({ cmd: c }, 'where')).text}`);
     if (named && caps.breakpoint && caps.breakpoint.add) {
       const bp = await ask({ cmd: 'bpadd', addr: 'tick' }, 'out');

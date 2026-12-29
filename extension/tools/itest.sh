@@ -7,6 +7,7 @@
 #                      its core/main.c must be test/integration/inspect_core.c
 #   RWB_INSPECT=investigate tools/itest.sh   the Investigator on the Atari XL, with its own little game
 #   RWB_INSPECT=freeze tools/itest.sh        its freeze and restore
+#   RWB_INSPECT=chips tools/itest.sh         the Chips panel and changed registers
 #   RWB_VSIX=../dist/retro-workbench-0.1.12.vsix tools/itest.sh   the same tests on the installed package
 set -e
 case "$1" in
@@ -33,7 +34,7 @@ if [ -n "$RWB_VSIX" ]; then
     mkdir -p "$DEV"
     printf '{ "name": "rwb-itest-host", "publisher": "itest", "version": "0.0.0", "engines": { "vscode": "*" } }\n' > "$DEV/package.json"
 fi
-if { [ "$RWB_INSPECT" = investigate ] || [ "$RWB_INSPECT" = freeze ]; } && [ -z "$RWB_PROJECT" ]; then
+if { [ "$RWB_INSPECT" = investigate ] || [ "$RWB_INSPECT" = freeze ] || [ "$RWB_INSPECT" = chips ]; } && [ -z "$RWB_PROJECT" ]; then
     # a finished program without its source: the test's game, compiled here
     RWB_PROJECT=$W/game; XL=$FAMILY/development-kit-atari-xl-and-fujinet
     mkdir -p "$RWB_PROJECT/.vscode"
