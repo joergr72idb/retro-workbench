@@ -160,13 +160,17 @@ async function one(api, m) {
     if (caps.watchpoint) {
       const wp = await ask({ cmd: 'bpadd', addr: 'write:score' }, 'out');
       assert.ok(!wp.error, wp.text);
-      for (const round of ['first', 'second']) {
+      const seen = [];                // each stop has to be a new write, not the same one again
+      for (const round of ['first', 'second', 'third']) {
         insp.posted.length = 0;
         await insp.handle({ cmd: 'continue' });
         let hit = null;
         for (let i = 0; i < 40 && !hit; i++) { await sleep(250); hit = insp.posted.find((x) => x.kind === 'where' && /^breakpoint/.test(x.text)); }
         assert.ok(hit && /in tick( \+|$)/.test(hit.text), `write:score, ${round}: ${hit ? hit.text : JSON.stringify(insp.posted).slice(0, 400)}`);
-        log.push(`write:score, ${round}: ${hit.text}`);
+        const v = (await ask({ cmd: 'watch' }, 'watch')).rows.find((x) => x.expr === 'score').hex;
+        log.push(`write:score, ${round}: ${hit.text}, score ${v}`);
+        assert.ok(!seen.includes(v), `write:score, ${round}: the program has not moved on\n${log.slice(-2).join('\n')}`);
+        seen.push(v);
       }
       const rd = await ask({ cmd: 'bpadd', addr: 'read:lives' }, 'out');
       log.push(`read:lives: ${rd.error ? 'refused: ' : ''}${rd.text.split('\n')[0]}`);
