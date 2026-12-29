@@ -75,7 +75,12 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
   breakpoint too - it shows the registers, the disassembled code around the program counter, the
   function and the C line it stands in (`main.c:14  score += step;`) and the watched values. The code has
   each C line above its instructions; **Open** jumps to the line in the source, where it stays marked at every
-  stop. A breakpoint can be a C line too: `main.c:14`. **Start program** (QL, CPC) types the start command; the other machines start it by
+  stop. A breakpoint can be a C line too: `main.c:14`.
+  **Next line** (2026-12-29) runs to the beginning of the next C line; called functions run as a whole, and a breakpoint in
+  one of them stops there. At the end of a function it goes on in the caller; a loop written in one line takes one press
+  per round. If a call does not come back (it waits for a key, say), the inspector says so: the C64, Atari XL and Atari ST run on
+  and stop when it does, the others are paused after 5 seconds. (Atari XL: type that key in the emulator's window, one sent from the inspector
+  makes atari800 forget where to stop.) On the QL, C68 counts a loop's condition to the line before the loop's end. **Start program** (QL, CPC) types the start command; the other machines start it by
   themselves. **Watch** keeps a list of variables per machine (name or address, `int` or 1 to 16 bytes, hex and
   decimal in the machine's byte order), refreshed at every stop or every second, changes in colour.
   Names (`score`, `score+1`, `main`) come from the program's label file or map; they work on
@@ -88,7 +93,7 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
   a project made with kits from that day on; the program itself stays byte for byte the same. Older projects show
   the function, as before (the kit's new `template/platforms/<machine>/Makefile` can replace an unchanged one). A small function that the compiler
   builds into its caller has its lines there too, and a breakpoint on such a line is set in both places. No lines in the ROM,
-  in libraries and with vbcc on the Amiga; the Amiga kit has no breakpoints, there it is Pause that shows the line.
+  in libraries and with vbcc on the Amiga; the Amiga kit has no breakpoints, there it is Pause that shows the line, and no steps.
   The PC kit has no disassembler. What a kit's server lacks is greyed out
   with the reason; the panel reads it from the server's tool list (2026-12-22).
 - **Report a problem** (a machine's menu, the view's `...` menu, or the view itself when no kit is found): asks
@@ -202,7 +207,7 @@ GitHub repository.
 
 ```sh
 python3 -I tools/package.py
-code --install-extension ../dist/retro-workbench-0.1.8.vsix
+code --install-extension ../dist/retro-workbench-0.1.9.vsix
 ```
 
 Raise `version` in `package.json` for a new release: VS Code installs a .vsix over an older
@@ -328,7 +333,7 @@ New project, step by step: where it goes, the machines, the result (the project 
 tools/test.sh      # unit tests: kits, project file, command filling, runner, MCP client, panel
 tools/itest.sh     # in a real VS Code: 4 machines built and shot, MCP against a running C64 emulator
 RWB_PROJECT=../../my-game tools/itest.sh   # a real project: every target built and shot
-RWB_VSIX=../dist/retro-workbench-0.1.8.vsix tools/itest.sh   # the same on the installed package
+RWB_VSIX=../dist/retro-workbench-0.1.9.vsix tools/itest.sh   # the same on the installed package
 tools/tour.sh ../docs/images/new   # the docs' screenshots, from real runs (see below)
 ```
 
@@ -356,9 +361,8 @@ project, three hidden emulators at a time (about a minute); its `core/main.c` ha
 
 ## Status
 
-Version 0.1.8 (2026-12-29). Everything above works on Linux with all nine kits; macOS (Apple Silicon)
-was tested with earlier versions, Windows (WSL2) in part: install, Get kits and the kits' setups. The inspector
-steps by machine instructions, not by C lines. The upload to the
+Version 0.1.9 (2026-12-29). Everything above works on Linux with all nine kits; macOS (Apple Silicon)
+was tested with earlier versions, Windows (WSL2) in part: install, Get kits and the kits' setups. The upload to the
 M4 card was tried against a test server, not yet on a real CPC. What is new and what is still open:
 [docs/FEATURES.md](../docs/FEATURES.md).
 

@@ -105,6 +105,33 @@ async function one(api, m) {
       assert.strictEqual(hit && hit.line && `${hit.line.name} ${hit.line.code}`, `main.c:${ADD} score += step;`, `breakpoint on a line: ${JSON.stringify(hit)}`);
       log.push(`on a line: ${lbp.text.split('\n')[0]}; ${hit.text}, ${hit.line.name}: ${hit.line.code}`);
       await insp.handle({ cmd: 'bpclear' });
+      // Next line, from there: line by line through tick, back into main, around its loop
+      if (caps.over) {
+        const took = [];
+        const next = async () => { const t0 = Date.now(), r = await ask({ cmd: 'nextline' }, 'where'); took.push(Date.now() - t0); return r; };
+        const way = [], all = [];
+        for (let i = 0; i < 9; i++) {
+          const r = await next();
+          all.push(r.text);
+          assert.ok(r.line, `next line: ${JSON.stringify(insp.posted.slice(-3)).slice(0, 500)}\n${all.join('\n')}`);
+          assert.match(r.text, /^next line: stopped/);
+          const no = Number(/^main\.c:(\d+)$/.exec(r.line.name)[1]);
+          assert.strictEqual(r.line.code, CORE[no - 1].trim());
+          way.push(no);
+        }
+        log.push(`next line: ${way.join(' ')} (${Math.min(...took)} to ${Math.max(...took)} ms)`);
+        const IF = ADD + 1, WHILE = CORE.findIndex((l) => /while \(rp_key/.test(l)) + 1;
+        assert.strictEqual(way[0], IF, `after line ${ADD} comes ${IF}: ${way}`);
+        for (const x of [m === 'ql' ? IF : WHILE, WHILE + 1, IF])     // C68 counts the loop's condition to the line before its end
+          assert.ok(way.includes(x), `line ${x} is on the way: ${way}`);
+        // a breakpoint in a called function stops it there
+        await insp.handle({ cmd: 'bpadd', addr: `main.c:${ADD}` });
+        let hit2 = null;
+        for (let i = 0; i < 12 && !hit2; i++) { const r = await next(); if (/^breakpoint/.test(r.text)) hit2 = r; }
+        log.push(`breakpoint on the way: ${hit2 && hit2.text}`);
+        assert.ok(hit2 && hit2.line.name === `main.c:${ADD}`, 'the breakpoint in tick was passed');
+        await insp.handle({ cmd: 'bpclear' });
+      }
     }
     if (!(caps.breakpoint && caps.breakpoint.add)) {        // the Amiga: pause until it is not in the ROM just then
       let p = null, n = 0;

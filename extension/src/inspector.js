@@ -121,8 +121,9 @@ function html({ name, machine, caps, typed, keyTool, joyTool, nonce, cspSource }
     <button data-cmd="runprogram"${off(caps.type, none('type_text'))} title="types ${esc(typed)}">Start program</button>` : ''}
     <button data-cmd="pause"${off(caps.pause, none('pause'))}>Pause</button>
     <button data-cmd="continue"${off(caps.continue, none('continue'))}>Continue</button>
-    <button data-cmd="step"${off(caps.step, none('step'))}>Step</button>
-    <button data-cmd="over"${off(caps.over, none('step over'))} title="a called subroutine runs as one step">Step over</button>
+    <button data-cmd="nextline"${off(caps.over && caps.registers && caps.waitForStop, none('step over'))} title="run to the beginning of the next C line; called functions run as a whole">Next line</button>
+    <button data-cmd="step"${off(caps.step, none('step'))} title="one machine instruction">Step</button>
+    <button data-cmd="over"${off(caps.over, none('step over'))} title="one machine instruction; a called subroutine runs as one step">Step over</button>
     <button data-cmd="out"${off(caps.out, none('step out'))} title="run to the end of this subroutine">Step out</button>
     <button data-cmd="registers"${off(caps.registers, none('registers'))}>Registers</button>
   </div>

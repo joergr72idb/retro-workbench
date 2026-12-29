@@ -15,6 +15,7 @@ const problems = require('./problems');
 const memory = require('./memory');
 const inspector = require('./inspector');
 const symbols = require('./symbols');
+const nextline = require('./nextline');
 const clines = require('./lines');
 const relocate = require('./relocate');
 const real = require('./real');
@@ -1518,6 +1519,44 @@ async function openInspector(machine) {
     try { const r = await call('wait_for_stop', { timeout_ms: 50 }); if (!r.isError) return debugtext.isStopped(r.text); } catch { /* as below */ }
     return !!insp.stopped;
   };
+  /** Runs on to the beginning of the next C line; called functions run as a whole. */
+  const nextLine = async (caps) => {
+    const n = await placed();
+    if (!n.lines) throw new Error(n.names ? 'no C lines known: they come with projects and kits from 2026-12-29 on (README, "The C line")' : n.why);
+    const g = await call(caps.registers), pc = g.isError ? null : debugtext.pcOf(g.text);
+    if (pc === null || !await isStoppedNow()) throw new Error('the machine is running: Pause first, or set a breakpoint');
+    const me = insp.waiting = {}, gone = () => insp.waiting !== me;
+    const by = (how) => async () => {
+      const r = await call(how.name, how.args);
+      if (r.isError) throw new Error(r.text.split('\n')[0]);
+      let at = debugtext.pcOf(r.text);
+      if (/did not (return|come back) within/.test(r.text)) return { paused: at, text: 'the call did not come back within 5 s (does it wait for a key?): paused' };
+      if (/"state": *"running"/.test(r.text)) {
+        // still in the call: the machine runs on and stops by itself when it comes back
+        post({ kind: 'where', text: 'running: the call has not come back yet (does it wait for a key?)', source: null });
+        for (;;) {
+          if (gone()) return { running: true };
+          const w = await call('wait_for_stop', { timeout_ms: 500 });
+          if (!w.isError && debugtext.isStopped(w.text)) { at = debugtext.pcOf(w.text); break; }
+          await new Promise((done) => setTimeout(done, 200));
+        }
+      }
+      if (at === null) at = debugtext.pcOf((await call(caps.registers)).text);
+      if (at === null) throw new Error('no program counter in the answer');
+      return { pc: at };
+    };
+    const name = (a) => { const l = clines.at(n.lines, a, n.names); return l ? `${path.basename(l.file)}:${l.line}` : null; };
+    let r;
+    try {
+      r = await nextline.nextLine({ pc, over: by(caps.over), out: caps.out ? by(caps.out) : null, lineAt: name,
+        starts: new Set(n.lines.filter((x) => x.file).map((x) => x.addr)), breaks: insp.breaks, cancelled: gone });
+    } finally { if (!gone()) insp.waiting = null; }
+    if (r.why === 'cancelled' || r.why === 'waiting') return;     // another button was pressed: that one shows what is
+    insp.stopped = true;
+    await showStop(caps, { line: 'next line: stopped', breakpoint: 'breakpoint: stopped', paused: r.text,
+      slow: `this line takes long (${r.steps} instructions so far): press Next line again, or set a breakpoint behind it; stopped` }[r.why]);
+  };
+  insp.breaks = new Set();                                          // set here, as numbers: Next line stops at them
   insp.handle = async (m) => {
     const caps = inspector.capabilities(insp.tools);
     try {
@@ -1559,7 +1598,8 @@ async function openInspector(machine) {
           selection: new vscode.Range(at, at) });
         return;
       }
-      if (['pause', 'continue', 'step', 'over', 'out'].includes(m.cmd)) insp.waiting = null;
+      if (['pause', 'continue', 'step', 'over', 'out', 'nextline'].includes(m.cmd)) insp.waiting = null;
+      if (m.cmd === 'nextline') { await nextLine(caps); status(); return; }
       let r;
       if (m.cmd === 'key') r = await call('press_key', { key: m.key });
       else if (m.cmd === 'runprogram') {
@@ -1584,12 +1624,12 @@ async function openInspector(machine) {
         // added while the machine runs: from now on look out for the stop, as after Continue
         const look = caps.waitForStop && !insp.waiting && !await isStoppedNow();
         const to = await addresses(m.addr);
-        for (const addr of to.all) { r = await call('breakpoint', { action: 'add', addr }); if (r.isError) break; }
+        for (const addr of to.all) { r = await call('breakpoint', { action: 'add', addr }); if (r.isError) break; if (/^(\$|0x)[0-9a-f]+$/i.test(addr)) insp.breaks.add(parseInt(addr.replace(/^(\$|0x)/i, ''), 16)); }
         if (to.line && !r.isError) r = { ...r, text: `${to.line} at ${to.all.join(', ')}\n${r.text}` };
         if (look && !r.isError && !insp.waiting) waitForStop(caps);
       }
       else if (m.cmd === 'bplist') r = await call('breakpoint', { action: 'list' });
-      else if (m.cmd === 'bpclear') r = await call('breakpoint', { action: 'clear' });
+      else if (m.cmd === 'bpclear') { r = await call('breakpoint', { action: 'clear' }); if (!r.isError) insp.breaks.clear(); }
       else return;
       post({ kind: 'out', text: `${m.cmd}: ${r.text || (r.isError ? 'error' : 'ok')}`, error: r.isError });
       if (!r.isError && ['pause', 'step', 'over', 'out'].includes(m.cmd)) insp.stopped = true;

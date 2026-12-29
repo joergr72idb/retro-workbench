@@ -10,7 +10,7 @@ works on its own, without the workbench.
 ## Where it stands (2026-12-26, evening)
 
 - **Public** since 2026-12-26, with [retro-getting-started](https://github.com/joergr72idb/retro-getting-started)
-  as the way in. **Release `v0.1.8`** is the newest; `get-workbench.sh` takes it with plain `curl`.
+  as the way in. **Release `v0.1.9`** is the newest; `get-workbench.sh` takes it with plain `curl`.
 - **Tested:** Linux and macOS (Apple Silicon) - the workbench and all nine kits. Windows (WSL2) in part:
   install, Get kits and the setups of seven kits (on a Windows 11 Insider build); New project, Verify, Run and the web links still to do.
 - **Kits:** all nine tagged (the newest tag of each is what Get kits clones); every setup script and both get scripts refuse to run as root. Atari XL `v1.2`
@@ -28,7 +28,15 @@ works on its own, without the workbench.
   top of the workbench found a test gap in the newest-tag code and the `devkits/` link bug fixed in `v0.1.1`.
 - **Next:** the rest of the WSL test ([TEST-macos-windows.md](TEST-macos-windows.md)).
 
-## Newest: the exact C line (2026-12-29, release 0.1.8)
+## Newest: Next line (2026-12-29, release 0.1.9)
+
+- The inspector's **Next line** button goes from one C line to the next, on eight machines (the Amiga kit cannot step). Called
+  functions run as a whole; a breakpoint in one of them stops there.
+- It needs only a kit's "step over". The Spectrum and the PC have one now (`step` with `over`), and the Atari XL's is corrected: a branch
+  that was taken made the Atari run away.
+- The Atari XL kit's port check raised a false alarm now and then when the C64 kit started at the same moment: corrected.
+
+## The exact C line (2026-12-29, release 0.1.8)
 
 - After every stop the inspector shows the C line the machine stands in, with its text, on all nine machines. The code view
   has each C line above its instructions, and the line is marked in the source beside it.
@@ -37,7 +45,7 @@ works on its own, without the workbench.
 - Seven compilers tell their lines in seven ways; one small tool in every kit (`tools/clines.py`) makes one simple file of
   them at every build. **The program does not change by a byte**: compared on all nine machines with three programs.
 - For projects made with the kits' new tags; older ones show the function, as before.
-- Not yet: a step from one C line to the next. No breakpoints on the Amiga (the kit has none): there it is Pause.
+- No breakpoints on the Amiga (the kit has none): there it is Pause.
 
 ## Test scripts (2026-12-29, release 0.1.7)
 
@@ -172,6 +180,7 @@ works on its own, without the workbench.
 - **The guide's first start** (2026-12-26): step 7 now says what a first-time VS Code user meets - the
   "Do you trust the authors" question, the robot head in the column of icons on the left, what the
   Retro Workbench view shows and which button helps when no kit is listed. A WSL tester asked where to click.
+- **Release `v0.1.9`** (2026-12-29): Next line in the inspector. 162 unit tests; tested line by line in eight emulators.
 - **Release `v0.1.8`** (2026-12-29): the exact C line in the inspector, with the nine kits' new tags. 154 unit tests; the inspector's
   test on all nine emulators stops at a C line and compares its text.
 - **Release `v0.1.7`** (2026-12-29): test scripts in the project file, run by Verify. 149 unit tests; the full VS Code
@@ -439,7 +448,7 @@ A new machine joins with a new kit: the extension itself does not change.
   New project, Verify, Run and the web links are next ([TEST-macos-windows.md](TEST-macos-windows.md)).
 - Macs: Apple Silicon only; Intel Macs are not supported.
 - The full machine layer (`platform/`): the wire text calls, `rp_putc` and `rp_cursor` are only in the draft.
-- The inspector steps by machine instructions, not by C lines. Static variables have no names on the Amiga,
+- Next line does not go into a called function: set a breakpoint in it. Static variables have no names on the Amiga,
   CPC and QL. No disassembly on the PC.
 - No marketplace release: the `.vsix` comes from the GitHub releases (or `get-workbench.sh`).
 - A full fresh setup of a kit with the pinned versions was not run (hours per kit); the pins

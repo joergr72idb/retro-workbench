@@ -5,7 +5,7 @@
 #   RWB_PROJECT=../../my-game tools/itest.sh [WORK_DIR]   a real project: build and shot all its targets
 #   RWB_INSPECT=1 RWB_PROJECT=... tools/itest.sh   the inspector on all its machines (or RWB_INSPECT=c64,cpc);
 #                      its core/main.c must be test/integration/inspect_core.c
-#   RWB_VSIX=../dist/retro-workbench-0.1.8.vsix tools/itest.sh   the same tests on the installed package
+#   RWB_VSIX=../dist/retro-workbench-0.1.9.vsix tools/itest.sh   the same tests on the installed package
 set -e
 case "$1" in
     -h|--help) sed -n '2,8p' "$0"; exit 0 ;;
@@ -75,11 +75,20 @@ JSON
         [ -n "$id" ] && import -window "$id" "$RWB_SCREENSHOT" && echo "screenshot: $RWB_SCREENSHOT"
         touch "$W/done" ) &
 fi
+# cut off (timeout, Ctrl+C): close the window of this run too; VS Code writes its process id into code.lock
+close_window() {
+    pid=$(cat "$W/user/code.lock" 2>/dev/null)
+    case "$(ps -o args= -p "${pid:-0}" 2>/dev/null)" in *extensionTestsPath=*) kill "$pid" ;; esac
+    echo "itest: stopped, its VS Code window closed" >&2
+    exit 130
+}
+trap close_window INT TERM
 RWB_SCREENSHOT_MODE=${RWB_SCREENSHOT:+1} RWB_READY_FILE="$W/ready" RWB_DONE_FILE="$W/done" \
 RWB_INSPECT=$RWB_INSPECT RWB_INSTALLED=${RWB_VSIX:+$W/extensions} RWB_PROJECT_MODE=${RWB_PROJECT:+1} RESULT_FILE="$W/result.json" "$CODE" $SHOTARGS --wait --new-window --disable-workspace-trust --skip-welcome --skip-release-notes \
   --user-data-dir "$W/user" --extensions-dir "$W/extensions" \
   --extensionDevelopmentPath="$DEV" --extensionTestsPath="$EXT/test/integration/index.js" "$PROJECT" \
-  > "$W/vscode.log" 2>&1 || true
+  > "$W/vscode.log" 2>&1 &
+wait $! || true
 [ -f "$W/result.json" ] || { echo "itest: no result (see $W/vscode.log)"; tail -20 "$W/vscode.log"; exit 1; }
 python3 -I -c '
 import json, sys
