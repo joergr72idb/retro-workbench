@@ -62,9 +62,15 @@ function lastLine(output) {
 async function create({ root, name, kits: list, run, log = () => {} }) {
   fs.mkdirSync(root, { recursive: true });
   const { results, machines, kitFolders } = await makeMachines({ root, progName: slug(name), kits: list, run, log });
-  const data = { retroworkbench: '0.1', name, shot: { ms: project.DEFAULT_SHOT_MS, keys: '' }, machines };
+  const data = { retroworkbench: '0.1', name, shot: { ms: project.DEFAULT_SHOT_MS, keys: '' }, machines, tests: FIRST_TESTS };
   return { data, results, kitFolders };
 }
+
+/** Two tests for the program every kit's make new writes (template/core/main.c): a start to change. */
+const FIRST_TESTS = [
+  { name: 'says hello', expect: ['HELLO FROM THE', 'PRESS KEYS'] },
+  { name: 'counts keys', keys: 'type AB', expect: ['**'], not: ['BYE'] },
+];
 
 /** Each kit's make new into ROOT, then its program command: { results, machines, kitFolders }. */
 async function makeMachines({ root, progName, kits: list, run, log = () => {} }) {
@@ -95,6 +101,8 @@ async function makeMachines({ root, progName, kits: list, run, log = () => {} })
     const program = path.relative(fs.realpathSync(root), path.resolve(fs.realpathSync(dir), line))
       .split(path.sep).join('/');
     machines[machine] = { dir: t.creates, build, program };
+    // a machine that takes longer than the default until the program is up (C64: loading, Amiga: boot)
+    if (Number.isInteger(t.shot_ms) && t.shot_ms > 0) machines[machine].shot = { ms: t.shot_ms };
     results.push({ machine, ok: true, text: build === 'make' ? program : `${program} (the kit is not next to the project: ${build})` });
   }
   return { results, machines, kitFolders };
@@ -178,4 +186,4 @@ function writeProject(root, data, kitFolders = []) {
   return file;
 }
 
-module.exports = { slug, newKits, refuse, badPath, lastLine, create, writeProject, makeMachines, programName, refuseAdd, coreNote, addMachines };
+module.exports = { FIRST_TESTS, slug, newKits, refuse, badPath, lastLine, create, writeProject, makeMachines, programName, refuseAdd, coreNote, addMachines };

@@ -23,6 +23,7 @@ const compare = require('./compare');
 const newproject = require('./newproject');
 const ports = require('./ports');
 const good = require('./good');
+const projectTests = require('./tests');
 const getkits = require('./getkits');
 const web = require('./web');
 const versions = require('./versions');
@@ -42,6 +43,7 @@ const state = {
   problems: new Map(), // machine -> compiler messages of its last build
   built: new Map(),    // machine -> { ok, size, errors, warnings } of its last build (the size overview)
   memory: new Map(),   // machine -> { file, results } or { missing } or { error } after its last build
+  tests: new Map(),    // machine -> [{ name, ok, text, png, txt }] of its last tests (tests.js)
   disks: new Map(),    // machine -> { ok, image, when } or { ok: false, image, error } of its last disk image
   web: new Map(),      // 'machine:i' -> true while the web link's port answers (pollWeb)
   versions: new Map(), // machine -> [{ name, version }] from the kit's make versions (after a good make check)
@@ -209,6 +211,10 @@ function detailNodes(machine) {
     add('program', path.relative(state.project.root, t.program) + (fs.existsSync(t.program) ? '' : ' (not built yet)'), { icon: 'file-binary' });
     add('build', t.build === null ? 'none' : `${t.build} in ${path.relative(state.project.root, t.dir) || '.'}`, { icon: 'tools' });
     add('shot', `${t.shot.ms} ms${t.shot.keys ? ', keys: ' + t.shot.keys : ''}${t.shot.command ? ', own: ' + t.shot.command : ''}`, { icon: 'device-camera' });
+    const mine = projectTests.forMachine(state.project.tests, machine), tested = state.tests.get(machine);
+    if (tested && tested.length) add('tests', projectTests.summary(tested).slice(7), { icon: tested.every((x) => x.ok) ? 'pass' : 'error', file: state.project.file,
+      tooltip: tested.map((x) => `${x.ok ? 'passed' : 'FAILED'}: ${x.name}${x.ok ? '' : `\n  ${x.text}`}`).join('\n') });
+    else if (mine.length) add('tests', `${mine.length} after the next Verify`, { icon: 'beaker', file: state.project.file });
     const mem = state.memory.get(machine);
     if (mem && mem.results) for (const x of mem.results)
       add('memory', x.text, { icon: x.level === 'error' ? 'error' : x.level === 'warning' ? 'warning' : 'dashboard', tooltip: `${x.text}\n${x.note}\nfrom ${mem.file}`, file: mem.file });
@@ -365,6 +371,7 @@ async function build(machine, signal) {
   return busy(machine, 'building', async () => {
     state.problems.delete(machine);
     state.memory.delete(machine);
+    state.tests.delete(machine);
     state.built.delete(machine);
     state.disks.delete(machine);
     publishProblems();
@@ -652,6 +659,18 @@ function publishProblems() {
       byFile.get(state.project.file).push(diag);
     }
   }
+  // a test that did not find its text: on the test in retroworkbench.json
+  if (state.project && [...state.tests.values()].some((l) => l.some((x) => !x.ok))) {
+    let text = '';
+    try { text = fs.readFileSync(state.project.file, 'utf8'); } catch { /* the messages go to line 1 */ }
+    for (const [machine, list] of state.tests) for (const x of list.filter((y) => !y.ok)) {
+      const line = projectTests.lineOf(text, x.name);
+      const diag = new vscode.Diagnostic(new vscode.Range(line, 0, line, Number.MAX_SAFE_INTEGER), `${machine}: ${x.name}: ${x.text}`, SEV.error);
+      diag.source = `${machine} (test)`;
+      if (!byFile.has(state.project.file)) byFile.set(state.project.file, []);
+      byFile.get(state.project.file).push(diag);
+    }
+  }
   diagnostics.clear();
   for (const [file, list] of byFile) diagnostics.set(vscode.Uri.file(file), list);
 }
@@ -678,9 +697,35 @@ function shotStore() {
   return dir;
 }
 
+/** One run of the machine's shot command with ms and keys; what it writes is copied to DEST. */
+async function shootTo(machine, file, { ms, keys, dest, signal }) {
+  const kit = kitOf(machine), t = targetOf(machine);
+  // the project's own shot (a bridge or driver around the emulator), else the kit's
+  const own = t && t.shot.command;
+  const cmd = kits.fill(own || kit.desc.commands.shot, { file, ms, keys });
+  const cwd = own ? t.dir : kit.dir;
+  const outputs = own ? t.shot.outputs : kits.shotFiles(kit.desc);
+  // the shot files of an earlier run go first: a shot that writes nothing must not show old ones
+  for (const rel of outputs) fs.rmSync(path.join(cwd, rel), { force: true });
+  const r = await run(cmd, cwd, { log: logRun(machine, cmd, cwd), signal });
+  fs.mkdirSync(dest, { recursive: true });
+  for (const f of fs.readdirSync(dest)) fs.rmSync(path.join(dest, f), { force: true });
+  if (r.code === 0) {
+    for (const rel of outputs) {
+      const src = path.join(cwd, rel);
+      if (fs.existsSync(src)) fs.copyFileSync(src, path.join(dest, path.basename(rel)));
+    }
+  }
+  fs.writeFileSync(path.join(dest, 'command.txt'), `${cwd}$ ${cmd}\nexit ${r.code}\n`);
+  const png = path.join(dest, 'shot.png'), txt = path.join(dest, 'shot.txt');
+  return { ...r, dest, png: r.code === 0 && fs.existsSync(png) ? png : null,
+    txt: r.code === 0 && fs.existsSync(txt) ? fs.readFileSync(txt, 'utf8') : null };
+}
+
 async function shot(machine, opts = {}) {
   const kit = kitOf(machine), t = targetOf(machine);
   const file = opts.file || await programFor(machine);
+  state.tests.delete(machine);              // they were about the shot before this one
   if (!file) return null;
   if (!fs.existsSync(file)) {
     vscode.window.showErrorMessage(`${kit.desc.name}: ${file} does not exist - build first.`);
@@ -688,44 +733,65 @@ async function shot(machine, opts = {}) {
   }
   const ms = opts.ms ?? (t ? t.shot.ms : vscode.workspace.getConfiguration('retroWorkbench').get('shotMs', project.DEFAULT_SHOT_MS));
   const keys = opts.keys ?? (t ? t.shot.keys : '');
-  // the project's own shot (a bridge or driver around the emulator), else the kit's
-  const own = t && t.shot.command;
-  const cmd = kits.fill(own || kit.desc.commands.shot, { file, ms, keys });
-  const cwd = own ? t.dir : kit.dir;
-  const outputs = own ? t.shot.outputs : kits.shotFiles(kit.desc);
   const record = { machine, name: kit.desc.name, state: 'running', when: '', png: null, txt: null, detail: `${ms} ms${keys ? ', keys: ' + keys : ''}` };
   state.shots.set(machine, record);
   updatePanel();
   return busy(machine, 'shot', async () => {
-    // the shot files of an earlier run go first: a shot that writes nothing must not show old ones
-    for (const rel of outputs) fs.rmSync(path.join(cwd, rel), { force: true });
-    const r = await run(cmd, cwd, { log: logRun(machine, cmd, cwd), signal: opts.signal });
-    const dest = path.join(shotStore(), 'shots', machine);
-    fs.mkdirSync(dest, { recursive: true });
-    for (const f of fs.readdirSync(dest)) fs.rmSync(path.join(dest, f), { force: true });
-    if (r.code === 0) {
-      for (const rel of outputs) {
-        const src = path.join(cwd, rel);
-        if (fs.existsSync(src)) fs.copyFileSync(src, path.join(dest, path.basename(rel)));
-      }
-    }
-    fs.writeFileSync(path.join(dest, 'command.txt'), `${cwd}$ ${cmd}\nexit ${r.code}\n`);
-    const png = path.join(dest, 'shot.png'), txt = path.join(dest, 'shot.txt');
+    const r = await shootTo(machine, file, { ms, keys, dest: path.join(shotStore(), 'shots', machine), signal: opts.signal });
     Object.assign(record, {
       state: r.code === 0 ? 'ok' : 'failed',
       when: new Date().toLocaleTimeString(),
-      png: r.code === 0 && fs.existsSync(png) ? png : null,
-      txt: r.code === 0 && fs.existsSync(txt) ? fs.readFileSync(txt, 'utf8') : null,
+      png: r.png, txt: r.txt,
       detail: r.code === 0 ? record.detail : `exit ${r.code}\n${r.output.trim().split('\n').slice(-8).join('\n')}`,
     });
     goodCheck(record);
     updatePanel();
-    return { ...r, dest };
+    return r;
   });
 }
 
 /**
- * Verify: build, then shot (which deletes the old shot files first), for each machine one after
+ * The project's tests on one machine, after its shot: the ones without keys look at that shot, each other
+ * one starts the program again. Results go to state.tests, the machine's card and the Problems view; the
+ * screens of the runs are kept in .retroworkbench/tests/<machine>/. Returns the results.
+ */
+async function runTests(machine, signal, report = () => {}) {
+  const t = targetOf(machine), rec = state.shots.get(machine);
+  const todo = t && state.project ? projectTests.forMachine(state.project.tests, machine) : [];
+  state.tests.delete(machine);
+  if (!todo.length || !rec || rec.state !== 'ok') { publishProblems(); return []; }
+  const base = path.join(shotStore(), 'tests', machine);
+  fs.rmSync(base, { recursive: true, force: true });
+  const keysAdd = !t.shot.command && !!(((kitOf(machine).desc.shot || {}).shot_ms || {}).keys_add);
+  const results = [];
+  await busy(machine, 'tests', async () => {
+    for (const test of todo) {
+      if (signal && signal.aborted) break;
+      report(test.name);
+      const p = projectTests.plan(t.shot, test, keysAdd);
+      let r;
+      if (!p) r = { ...projectTests.check(test, rec.txt), png: rec.png, txt: rec.txt };
+      else if (p.error) r = { ok: false, text: p.error };
+      else {
+        const s = await shootTo(machine, t.program, { ...p, dest: path.join(base, projectTests.folderName(test)), signal });
+        if (signal && signal.aborted) break;
+        r = s.code === 0 ? { ...projectTests.check(test, s.txt), png: s.png, txt: s.txt } : { ok: false, text: `the run failed (exit ${s.code}): see the output "Retro Workbench"` };
+      }
+      results.push({ name: test.name, ok: r.ok, text: r.text, png: r.png || null, txt: r.txt || null });
+      out.appendLine(`[${machine}] test ${r.ok ? 'passed' : 'FAILED'}: ${test.name}${r.ok ? '' : `\n    ${r.text.split('\n').join('\n    ')}`}`);
+      rec.tests = results;
+      rec.testsText = projectTests.summary(results);
+      updatePanel();
+    }
+  });
+  state.tests.set(machine, results);
+  publishProblems();
+  tree.changed();
+  return results;
+}
+
+/**
+ * Verify: build, then shot (which deletes the old shot files first), then the project's tests, for each machine one after
  * another (kits share ports: FujiNet-PC, web servers). Returns [{ machine, ok, stage }].
  */
 /**
@@ -776,13 +842,14 @@ async function verify(machines, opts = {}) {
     if (!await startServer()) return [];
     ownStart = !was && srv.own;
   }
-  try { return await verifyRun(list); } finally { if (ownStart) await srv.stop(); }
+  try { return await verifyRun(list, opts.build !== false); } finally { if (ownStart) await srv.stop(); }
 }
 
-async function verifyRun(list) {
+async function verifyRun(list, withBuild = true) {
   showPanel();
   const results = [];
-  const title = list.length === 1 ? `Verify ${kitOf(list[0]).desc.name}` : `Verify ${list.length} machines`;
+  const what = withBuild ? 'Verify' : 'Tests';
+  const title = list.length === 1 ? `${what} ${kitOf(list[0]).desc.name}` : `${what} ${list.length} machines`;
   await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title, cancellable: true }, async (progress, token) => {
     const ac = new AbortController();
     token.onCancellationRequested(() => ac.abort());
@@ -790,7 +857,7 @@ async function verifyRun(list) {
       if (ac.signal.aborted) break;
       const name = kitOf(m).desc.name;
       progress.report({ message: name, increment: 100 / list.length });
-      const b = await build(m, ac.signal);
+      const b = withBuild ? await build(m, ac.signal) : { code: 0 };
       if (!b || b.code !== 0) {
         const counts = b && b.diskFailed ? ` (no disk image: ${b.disk.error})` : b && b.memory ? ' (does not fit into memory: see Problems)' : b && (b.errors || b.warnings) ? ` (${b.errors} errors, ${b.warnings} warnings: see Problems)` : '';
         state.shots.set(m, { machine: m, name, state: 'failed', when: new Date().toLocaleTimeString(), detail: `build failed${counts} - see the output "Retro Workbench"` });
@@ -799,20 +866,27 @@ async function verifyRun(list) {
         continue;
       }
       const s = await shot(m, { signal: ac.signal, file: targetOf(m) ? undefined : await programFor(m, false) });
-      results.push({ machine: m, ok: !!s && s.code === 0, stage: 'shot' });
+      const result = { machine: m, ok: !!s && s.code === 0, stage: 'shot' };
+      if (result.ok) {
+        const ts = await runTests(m, ac.signal, (test) => progress.report({ message: `${name}, test: ${test}` }));
+        const missed = ts.filter((x) => !x.ok);
+        result.tests = ts.length;
+        if (missed.length) Object.assign(result, { ok: false, stage: `test: ${missed.map((x) => x.name).join(', ')}` });
+      }
+      results.push(result);
     }
   });
   if (state.project && state.project.compare && results.length > 1) await compareCommand();
   const sizes = sizeOverview();
   if (sizes.length) out.appendLine(`\nsize and memory after the last build:\n${memory.overviewText(sizes).map((l) => `  ${l}`).join('\n')}`);
-  const bad = results.filter((r) => !r.ok);
+  const bad = results.filter((r) => !r.ok), ran = results.reduce((n, r) => n + (r.tests || 0), 0);
   // shots that ran but no longer look like the machine's good shot
   for (const r of results) if (r.ok && state.shots.get(r.machine)?.good?.state === 'differs') r.changed = true;
   const changed = results.filter((r) => r.changed);
   const since = changed.length ? `; changed since the good shot: ${changed.map((r) => r.machine).join(', ')}` : '';
   if (bad.length) vscode.window.showWarningMessage(`Verify: ${results.length - bad.length} ok, failed: ${bad.map((r) => `${r.machine} (${r.stage})`).join(', ')}${since}`);
   else if (changed.length) vscode.window.showWarningMessage(`Verify: ${results.length} ok${since} (see the shots panel)`);
-  else if (results.length) vscode.window.setStatusBarMessage(`Verify: ${results.length} ok`, 5000);
+  else if (results.length) vscode.window.setStatusBarMessage(`${what}: ${results.length} ok${ran ? `, ${ran} tests passed` : ''}`, 5000);
   return results;
 }
 
@@ -1735,6 +1809,17 @@ function activate(context) {
     }
     return r;
   }));
+  // the project's tests without building: on the machine, or on all of the project's
+  reg('retroWorkbench.test', guard(async (node, nodes) => {
+    if (!state.project || !state.project.tests.length) {
+      vscode.window.showInformationMessage('No tests yet: write "tests": [{ "name": "...", "keys": "type A", "expect": ["TEXT"] }] into retroworkbench.json.', ...(state.project ? ['Open it'] : []))
+        .then((a) => { if (a) vscode.window.showTextDocument(vscode.Uri.file(state.project.file)); });
+      return [];
+    }
+    let machines = (Array.isArray(nodes) && nodes.length ? nodes : [node]).map(machineArg).filter((m) => m && kitOf(m) && targetOf(m));
+    if (!machines.length) machines = state.targets.filter((t) => t.kit).map((t) => t.machine);
+    return verify(machines, { ask: true, build: false });
+  }));
   // Verify on one machine, on the machines selected in the tree (VS Code passes the clicked node
   // and the selection), or on the ones picked from a list
   reg('retroWorkbench.verify', guard(async (node, nodes) => {
@@ -1824,7 +1909,7 @@ function activate(context) {
     context.subscriptions.push(once);
   }
   // for the integration test and for other extensions
-  return { ready, refresh, state, webLinks, pollWeb, pollKits, openWeb, newProject, addMachine, portCheck, keepGood, goodDir, getKits, setupKits, diagnostics: () => diagnostics, checkMemory, sizeOverview, startServer, stopServer, openInspector, inspectors, compareShots: compareCommand, makeDisk, diskRun, sendReal, makeReport, build, shot, shotAll, verify, generateMcp, syncAgents, mcpConnect, kitOf, targetOf, shotStore };
+  return { ready, refresh, state, webLinks, pollWeb, pollKits, openWeb, newProject, addMachine, portCheck, keepGood, goodDir, getKits, setupKits, diagnostics: () => diagnostics, checkMemory, sizeOverview, startServer, stopServer, openInspector, inspectors, compareShots: compareCommand, makeDisk, diskRun, sendReal, makeReport, build, shot, shotAll, verify, runTests, generateMcp, syncAgents, mcpConnect, kitOf, targetOf, shotStore };
 }
 
 // the walkthrough of package.json (contributes.walkthroughs), as VS Code's Help > Welcome shows it

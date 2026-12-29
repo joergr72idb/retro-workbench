@@ -196,7 +196,7 @@ GitHub repository.
 
 ```sh
 python3 -I tools/package.py
-code --install-extension ../dist/retro-workbench-0.1.6.vsix
+code --install-extension ../dist/retro-workbench-0.1.7.vsix
 ```
 
 Raise `version` in `package.json` for a new release: VS Code installs a .vsix over an older
@@ -274,6 +274,24 @@ New project, step by step: where it goes, the machines, the result (the project 
   disk image** (machine context menu) writes one at any time, also without `"disk"` in the file.
   Formats: `.atr`, `.d64`, `.po`, `.dsk`, `.tap`, `.st`, QL `.img`, PC `.img`, `.adf`: the table in
   [kits/README.md](../kits/README.md#disk-images-2026-12-22).
+- `tests` (optional, 2026-12-29): keys, and the text that has to be on the screen then.
+
+  ```json
+  "tests": [
+    { "name": "says hello",  "expect": ["PRESS KEYS"] },
+    { "name": "counts keys", "keys": "type AB", "expect": ["**"], "not": ["ERROR"] }
+  ]
+  ```
+
+  A test begins where the machine's shot stands: at its shot `ms`, with its shot `keys` pressed. So one test fits
+  machines that start in 5 seconds and in 20. Without `keys` it looks at the shot itself and costs no time; with `keys`
+  the program is started again, the keys are pressed, and `ms` later (default 1500) the screen is read. `keys` is a
+  key script with the steps that every kit knows: `type`, `key`, `joy`, `wait 500ms`. `expect`: all of these texts;
+  `not`: none of them; `"/SCORE [0-9]+/"` is a regular expression. Upper and lower case count the same, and a text may go
+  over a line end (32, 40 and 80 columns). `machines`: only these. **Verify** runs the tests after each machine's shot, **Run
+  the tests** (command, machine context menu) runs them without building. A failed test makes that machine's Verify fail: its card
+  shows what was missing and the screen, and the Problems view leads to the test. The kit has to read the
+  screen's text (`shot.txt`): own characters come out as `?`. New project writes the two tests above for its first program.
 - `server` (optional, 2026-12-27): `{ "command": "python3 server/game_server.py", "port": 6540 }`. The
   server the project's clients talk to. It is the first line under the project in the view, with
   **Start** and **Stop**; a click shows its log (output channel "Retro Workbench: Server"). It is
@@ -304,7 +322,7 @@ New project, step by step: where it goes, the machines, the result (the project 
 tools/test.sh      # unit tests: kits, project file, command filling, runner, MCP client, panel
 tools/itest.sh     # in a real VS Code: 4 machines built and shot, MCP against a running C64 emulator
 RWB_PROJECT=../../my-game tools/itest.sh   # a real project: every target built and shot
-RWB_VSIX=../dist/retro-workbench-0.1.6.vsix tools/itest.sh   # the same on the installed package
+RWB_VSIX=../dist/retro-workbench-0.1.7.vsix tools/itest.sh   # the same on the installed package
 tools/tour.sh ../docs/images/new   # the docs' screenshots, from real runs (see below)
 ```
 
@@ -332,7 +350,7 @@ project, three hidden emulators at a time (about a minute); its `core/main.c` ha
 
 ## Status
 
-Version 0.1.6 (2026-12-29). Everything above works on Linux with all nine kits; macOS (Apple Silicon)
+Version 0.1.7 (2026-12-29). Everything above works on Linux with all nine kits; macOS (Apple Silicon)
 was tested with earlier versions, Windows (WSL2) in part: install, Get kits and the kits' setups. The inspector
 shows functions, not single C lines: no line-by-line source view. The upload to the
 M4 card was tried against a test server, not yet on a real CPC. What is new and what is still open:

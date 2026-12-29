@@ -30,6 +30,7 @@ ${rows.map((r) => `<tr class="${esc(r.level)}" title="${esc(r.note)}">${COLUMNS.
 
 /**
  * shots: [{ machine, name, state: 'ok'|'failed'|'running'|'mcp', when, png, txt, image, detail,
+ *           tests: [{ name, ok, text, png, txt }], testsText (tests.js: the project's tests on this machine),
  *           good: { state: same|differs|none, text, png },
  *           web: [{ i, what, url, up } or { i, what, folder }],
  *           versions: [{ name, version }] (the kit's make versions), notes: [text] (its make check) }]
@@ -52,6 +53,9 @@ function html(shots, { cspSource = '', imageUri = (p) => p, title = 'Shots', non
     const cmp = s.compare ? `<div class="compare ${esc(s.compare.state)}">${esc(s.compare.text)}</div>` : '';
     const good = s.good && s.state === 'ok' ? `<div class="good ${esc(s.good.state)}">${esc(s.good.text)}</div>`
       + (s.good.state === 'differs' && s.good.png ? `<details><summary>good shot</summary><img src="${esc(imageUri(s.good.png))}" alt="${esc(s.name)} good screen"></details>` : '') : '';
+    const tests = s.state === 'ok' && Array.isArray(s.tests) && s.tests.length ? `<div class="tests ${s.tests.every((t) => t.ok) ? 'passed' : 'missed'}">${esc(s.testsText || '')}${s.tests.map((t) =>
+      `<div class="test">${t.ok ? '\u2713' : '\u2717'} ${esc(t.name)}${t.ok || !t.text ? '' : `<div class="why">${esc(t.text)}</div>`}${
+        !t.ok && (t.png || t.txt) ? `<details><summary>its screen</summary>${t.png ? `<img src="${esc(imageUri(t.png))}" alt="${esc(s.name)}, ${esc(t.name)}">` : ''}${t.txt ? `<pre>${esc(t.txt)}</pre>` : ''}</details>` : ''}</div>`).join('')}</div>` : '';
     const keep = nonce && s.state === 'ok' && (s.png || s.txt != null) ? `<button data-keep="${esc(s.machine)}" title="this shot becomes the one later shots are compared with">Keep as good</button>` : '';
     const tc = s.toolchain;
     const tools = tc && (tc.emulator || tc.tools.length) ? `<div class="tools">${tc.emulator ? `<div>Emulator: ${esc(tc.emulator)}</div>` : ''}${tc.tools.map((t) => `<div>${esc(t)}</div>`).join('')}</div>` : '';
@@ -68,7 +72,7 @@ function html(shots, { cspSource = '', imageUri = (p) => p, title = 'Shots', non
     const versions = vs.length ? `<details class="versions"><summary>Versions on this computer</summary><pre>${vs.map((v) => `${esc(v.name)}: ${esc(v.version)}`).join('\n')}</pre></details>` : '';
     return `<section class="card ${esc(s.state)}" data-machine="${esc(s.machine)}">
   <h2>${esc(s.name)} <span class="state">${esc(s.state)}</span> ${when} ${keep}</h2>
-  ${img}${txt}${good}${cmp}${detail}${links}${notes}${tools}${versions}${credits}
+  ${img}${txt}${tests}${good}${cmp}${detail}${links}${notes}${tools}${versions}${credits}
 </section>`;
   }).join('\n');
   return `<!DOCTYPE html>
@@ -94,6 +98,9 @@ function html(shots, { cspSource = '', imageUri = (p) => p, title = 'Shots', non
   .compare { white-space: pre-wrap; font-size: .85em; margin-top: 6px; padding: 4px 6px; border-left: 3px solid var(--vscode-testing-iconPassed, #3a3); }
   .compare.differs, .compare.unreadable, .compare.empty { border-left-color: var(--vscode-editorWarning-foreground, #c90); }
   .compare.reference, .compare.none { border-left-color: var(--vscode-panel-border, #8884); opacity: .8; }
+  .tests { font-size: .85em; margin-top: 6px; padding: 4px 6px; border-left: 3px solid var(--vscode-testing-iconPassed, #3a3); }
+  .tests.missed { border-left-color: var(--vscode-testing-iconFailed, #c33); }
+  .tests .why { white-space: pre-wrap; padding-left: 1.4em; }
   .good { white-space: pre-wrap; font-size: .85em; margin-top: 6px; padding: 4px 6px; border-left: 3px solid var(--vscode-testing-iconPassed, #3a3); }
   .good.differs { border-left-color: var(--vscode-editorWarning-foreground, #c90); }
   .good.none { border-left-color: var(--vscode-panel-border, #8884); opacity: .8; }

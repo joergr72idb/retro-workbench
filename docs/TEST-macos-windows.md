@@ -22,10 +22,10 @@ where we get stuck.
 
 ## Bring along
 
-- `retro-workbench-0.1.6.vsix`: from the release `v0.1.6` on GitHub (`get-workbench.sh` from
+- `retro-workbench-0.1.7.vsix`: from the release `v0.1.7` on GitHub (`get-workbench.sh` from
   retro-getting-started fetches and checks it), or on a USB stick. Check a copy:
-  `shasum -a 256 retro-workbench-0.1.6.vsix` (macOS) or `sha256sum ...` (WSL) must print
-  `372980021f508c2786d50aeb08bdf04195054804d2a488b089e12f29f9d277a7`.
+  `shasum -a 256 retro-workbench-0.1.7.vsix` (macOS) or `sha256sum ...` (WSL) must print
+  `4fea44578b3f89ea6cb83aa0a6ee936e709cd7bf0c3f7eacf7e04cecc88308ca`.
 - This sheet. The kits come from GitHub through **Get kits** (public, at their newest tag).
 - Time: a kit's setup builds its tools from source - 10 to 60 minutes per kit. Start the setups
   first, test the rest while they run.
@@ -68,10 +68,10 @@ kits, `make` and the emulators. The window on Windows only shows it.
    opens with **WSL: Ubuntu** at the bottom left. Everything below happens in
    this window. (Do not use a folder under `/mnt/c/...`: slow, and file permissions break the
    setups.)
-4. **The .vsix into Linux:** copy it e.g. from Downloads: `cp /mnt/c/Users/<you>/Downloads/retro-workbench-0.1.6.vsix ~/`.
-   Then in the Ubuntu terminal `code --install-extension ~/retro-workbench-0.1.6.vsix` (inside WSL
+4. **The .vsix into Linux:** copy it e.g. from Downloads: `cp /mnt/c/Users/<you>/Downloads/retro-workbench-0.1.7.vsix ~/`.
+   Then in the Ubuntu terminal `code --install-extension ~/retro-workbench-0.1.7.vsix` (inside WSL
    this installs into the Ubuntu side), or in the WSL window: Extensions view, `...`, **Install from
-   VSIX...**, pick `~/retro-workbench-0.1.6.vsix` (the file picker shows the Linux files).
+   VSIX...**, pick `~/retro-workbench-0.1.7.vsix` (the file picker shows the Linux files).
    Expected: the Extensions view lists it under **WSL: Ubuntu - Installed**, the Retro Workbench
    icon is in the activity bar, Get Started opens.
 5. Continue with **Both systems** below.
@@ -102,7 +102,7 @@ sh get-workbench.sh ~/retro-test
 | # | Step | Expected |
 |---|---|---|
 | Q1 | macOS: the run above | "VS Code 1.x: downloading ...", "Workbench: ... checksum OK", "Ready", then a VS Code window with the workbench's **Get Started** page (VS Code may first show its own sign-in dialog: "Continue without Signing In") |
-| Q2 | macOS: `ls ~/retro-test/vscode/code-portable-data/extensions` | lists `joergr72idb.retro-workbench-0.1.6`: portable mode works |
+| Q2 | macOS: `ls ~/retro-test/vscode/code-portable-data/extensions` | lists `joergr72idb.retro-workbench-0.1.7`: portable mode works |
 | Q3 | macOS: your normal VS Code (if you have one), Extensions view | **no** Retro Workbench there: the copy is separate |
 | Q4 | the same command again | "VS Code 1.x: already there", no second download |
 | Q5 | macOS: `~/retro-test/start-workbench.sh` | the copy starts again on `~/retro-test/my-first-project` |

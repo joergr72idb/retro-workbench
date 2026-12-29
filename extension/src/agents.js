@@ -102,6 +102,12 @@ function agentsBlock(proj, targets) {
   L.push('');
   L.push('Check a change on every machine: build it, run a shot, then read `shot.txt` (the screen as text)');
   L.push('and look at `shot.png`. The workbench keeps a copy of each shot in `.retroworkbench/shots/<machine>/`.');
+  if ((proj.tests || []).length) {
+    L.push('');
+    L.push(`The project has ${proj.tests.length} test${proj.tests.length === 1 ? '' : 's'} in \`retroworkbench.json\` ("tests"): keys, and the text that has to be on the screen then.`);
+    L.push('The workbench runs them with Verify; `expect` texts count without case and across line breaks. Keep them true when');
+    L.push('the program changes on purpose, and never change one only to make it pass.');
+  }
   L.push('');
   for (const t of targets) {
     if (!t.kit) {

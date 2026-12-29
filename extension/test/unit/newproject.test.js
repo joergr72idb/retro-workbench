@@ -116,7 +116,8 @@ test('create with the real C64 kit', { skip: !fs.existsSync(path.join(c64, 'retr
   const root = path.join(tmpdir(), 'space-race');
   const r = await np.create({ root, name: 'Space Race', kits: [kit], run });
   assert.ok(r.results[0].ok, r.results[0].text);
-  assert.deepStrictEqual(r.data.machines.c64, { dir: 'platforms/c64', build: `make DEV=${c64}`, program: 'platforms/c64/spacerace.prg' });
+  assert.deepStrictEqual(r.data.machines.c64, { dir: 'platforms/c64', build: `make DEV=${c64}`, program: 'platforms/c64/spacerace.prg', shot: { ms: kit.desc.template.shot_ms } });
+  assert.deepStrictEqual(r.data.tests, np.FIRST_TESTS);
   assert.ok(fs.existsSync(path.join(root, 'core', 'main.c')));
   assert.ok(fs.existsSync(path.join(root, 'platforms', 'c64', 'platform.c')));
 });

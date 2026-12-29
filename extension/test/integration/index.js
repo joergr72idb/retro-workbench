@@ -93,7 +93,7 @@ async function run() {
     await step('tree shows targets, other kits and the missing kit', async () => {
       // the tree provider is internal: check the commands are there and the state it draws from
       const cmds = await vscode.commands.getCommands(true);
-      for (const c of ['refresh', 'build', 'run', 'shot', 'shotAll', 'showShots', 'mcpStart', 'mcpCall', 'initProject', 'newProject', 'checkPorts', 'keepGood', 'keepAllGood', 'getKits', 'setupKit', 'addMachine', 'openWeb', 'copyVersions'])
+      for (const c of ['refresh', 'build', 'run', 'shot', 'shotAll', 'showShots', 'mcpStart', 'mcpCall', 'initProject', 'newProject', 'checkPorts', 'keepGood', 'keepAllGood', 'getKits', 'setupKit', 'addMachine', 'openWeb', 'copyVersions', 'test'])
         assert.ok(cmds.includes(`retroWorkbench.${c}`), c);
       assert.ok(s.otherKits.length >= 1);
     });
@@ -572,6 +572,32 @@ async function run() {
       assert.strictEqual(early.state, 'differs', early.text);
       fs.rmSync(path.join(api.goodDir(), 'c64'), { recursive: true, force: true });
       return `again: ${again.text}\nearly: ${early.text.split('\n')[0]}`;
+    });
+    await step('tests: one on the shot, one with keys that fails, in the Problems view at its line; fixed, it passes', async () => {
+      const file = s.project.file, saved = fs.readFileSync(file, 'utf8');
+      const tests = [{ name: 'starts', expect: ['FujiNet-lib!'], not: ['READY.\nLOAD'] },
+        { name: 'answers', keys: 'type A', ms: 1000, expect: ['NO SUCH TEXT'], machines: ['c64'] }];
+      const write = async () => { fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(saved), tests }, null, 2) + '\n'); await api.refresh(); };
+      const problem = () => (api.diagnostics().get(vscode.Uri.file(file)) || []).find((x) => x.source === 'c64 (test)');
+      try {
+        await write();
+        assert.strictEqual(api.state.project.tests.length, 2, api.state.project.problems.join('; '));
+        const [r] = await api.verify(['c64'], { build: false });
+        const got = api.state.tests.get('c64') || [];
+        assert.deepStrictEqual(got.map((x) => x.ok), [true, false], JSON.stringify(got));
+        assert.ok(!r.ok && r.stage === 'test: answers' && r.tests === 2, JSON.stringify(r));
+        const d = problem();
+        assert.ok(d, 'a problem for the failed test');
+        assert.match(fs.readFileSync(file, 'utf8').split('\n')[d.range.start.line], /"answers"/);
+        assert.ok(got[1].png && got[1].png.includes(path.join('tests', 'c64', '2-answers')), got[1].png);
+        assert.ok(fs.existsSync(path.join(api.shotStore(), 'shots', 'c64', 'shot.txt')), 'the shot itself is still there');
+        tests[1].expect = ['fujinet'];
+        await write();
+        const [again] = await api.verify(['c64'], { build: false });
+        assert.ok(again.ok, JSON.stringify(api.state.tests.get('c64')));
+        assert.ok(!problem(), 'the problem is gone');
+        return `${d.message.split('\n')[0]}; then ${api.state.shots.get('c64').testsText}`;
+      } finally { fs.writeFileSync(file, saved); await api.refresh(); }
     });
     await step('port check: the inspector\'s C64 emulator (make mcp) is named, the ST is free; its FujiNet web UI link runs and opens in the browser', async () => {
       const { run: sh } = require('../../src/runner');
