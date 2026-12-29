@@ -22,7 +22,7 @@ test('at: the last line that begins at or below an address', () => {
   assert.strictEqual(L.at(null, 0x840, NAMES), null);
 });
 
-test('typed and find: a C line, the next one with code, one address per function', () => {
+test('typed and find: a C line, the next one with code, one address per piece', () => {
   assert.deepStrictEqual(L.typed(' main.c:24 '), { file: 'main.c', line: 24 });
   assert.deepStrictEqual(L.typed('core/main.c: 24'), { file: 'core/main.c', line: 24 });
   for (const t of ['main', 'score+2', '$2000', 'C:0840', 'main.c', '1000:0024']) assert.strictEqual(L.typed(t), null, t);
@@ -31,6 +31,14 @@ test('typed and find: a C line, the next one with code, one address per function
   assert.strictEqual(L.find(ROWS, NAMES, L.typed('ain.c:24')), null, 'whole file names only');
   assert.strictEqual(L.find(ROWS, NAMES, L.typed('main.c:31')), null);
   assert.deepStrictEqual(L.place(ROWS, 0x1000)[0], { addr: 0x1840, file: '../../core/main.c', line: 7 });
+});
+
+test('find: every separate piece of a line, as GCC spreads it', () => {
+  // main with hit built into its loop: line 10 is prepared at 134, runs at 14E; 1B2 is hit itself
+  const rows = L.parse('12E m/main.c:22\n134 m/main.c:10\n13A m/main.c:24\n146 m/main.c:22\n14E m/main.c:23\n14E m/main.c:10\n150 m/main.c:10\n15E m/main.c:11\n188 m/main.c:22\n1B2 m/main.c:9\n1B2 m/main.c:10\n1C8 -\n');
+  const names = new Map([['_main', 0x110], ['_hit', 0x1B2]]);
+  assert.deepStrictEqual(L.find(rows, names, L.typed('main.c:10')).addrs, [0x134, 0x14E, 0x1B2]);
+  assert.deepStrictEqual(L.find(rows, names, L.typed('main.c:22')).addrs, [0x12E, 0x146, 0x188], 'a loop: in front of it and in every round');
 });
 
 test('locate: beside the names, in build/, never one from an older build', () => {

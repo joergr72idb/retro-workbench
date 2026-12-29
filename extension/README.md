@@ -92,7 +92,8 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
   **The C line** (2026-12-29) comes from `build/NAME.lines`, which the kits' `tools/clines.py` writes at every build of
   a project made with kits from that day on; the program itself stays byte for byte the same. Older projects show
   the function, as before (the kit's new `template/platforms/<machine>/Makefile` can replace an unchanged one). A small function that the compiler
-  builds into its caller has its lines there too, and a breakpoint on such a line is set in both places. No lines in the ROM,
+  builds into its caller has its lines there too. A breakpoint on a line is set at every separate piece of its code: in both places then, and
+  for a loop in front of it and in every round (a `for` line can stop twice a round). No lines in the ROM,
   in libraries and with vbcc on the Amiga; the Amiga kit has no breakpoints, there it is Pause that shows the line, and no steps.
   The PC kit has no disassembler. What a kit's server lacks is greyed out
   with the reason; the panel reads it from the server's tool list (2026-12-22).
@@ -207,7 +208,7 @@ GitHub repository.
 
 ```sh
 python3 -I tools/package.py
-code --install-extension ../dist/retro-workbench-0.1.9.vsix
+code --install-extension ../dist/retro-workbench-0.1.10.vsix
 ```
 
 Raise `version` in `package.json` for a new release: VS Code installs a .vsix over an older
@@ -333,7 +334,7 @@ New project, step by step: where it goes, the machines, the result (the project 
 tools/test.sh      # unit tests: kits, project file, command filling, runner, MCP client, panel
 tools/itest.sh     # in a real VS Code: 4 machines built and shot, MCP against a running C64 emulator
 RWB_PROJECT=../../my-game tools/itest.sh   # a real project: every target built and shot
-RWB_VSIX=../dist/retro-workbench-0.1.9.vsix tools/itest.sh   # the same on the installed package
+RWB_VSIX=../dist/retro-workbench-0.1.10.vsix tools/itest.sh   # the same on the installed package
 tools/tour.sh ../docs/images/new   # the docs' screenshots, from real runs (see below)
 ```
 
@@ -361,7 +362,7 @@ project, three hidden emulators at a time (about a minute); its `core/main.c` ha
 
 ## Status
 
-Version 0.1.9 (2026-12-29). Everything above works on Linux with all nine kits; macOS (Apple Silicon)
+Version 0.1.10 (2026-12-29). Everything above works on Linux with all nine kits; macOS (Apple Silicon)
 was tested with earlier versions, Windows (WSL2) in part: install, Get kits and the kits' setups. The upload to the
 M4 card runs on a real CPC 6128 (2026-12-29). What is new and what is still open:
 [docs/FEATURES.md](../docs/FEATURES.md).

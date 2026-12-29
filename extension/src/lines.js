@@ -50,18 +50,23 @@ function typed(text) {
 
 /**
  * Where a C line's code begins: { file, line, addrs } or null. A line without code: the next one that has some. A line
- * can be in several functions (a small one is built into its callers): one address in each of them.
+ * can be in several places: a small function is built into its callers, a loop's condition is tested in front of the loop
+ * and at its end, a compiler prepares something for the line earlier. Each separate piece of it counts: which of them
+ * runs every time cannot be told from here.
  */
 function find(rows, names, want) {
   const end = `/${want.file.toLowerCase()}`;
   const mine = (rows || []).filter((r) => r.file && `/${r.file.toLowerCase()}`.endsWith(end) && r.line >= want.line && r.line <= want.line + NEAR);
   if (!mine.length) return null;
-  const line = Math.min(...mine.map((r) => r.line)), by = new Map();
-  for (const r of mine.filter((x) => x.line === line)) {
-    const n = nearest(names, r.addr), f = n ? n.name : '';
-    if (!by.has(f)) by.set(f, r);                            // rows are sorted: the first is the lowest
-  }
-  return { file: mine[0].file, line, addrs: [...by.values()].map((r) => r.addr) };
+  const line = Math.min(...mine.map((r) => r.line)), addrs = new Set();
+  const func = (r) => (nearest(names, r.addr) || {}).name;
+  rows.forEach((r, i) => {
+    if (r.line !== line || !mine.includes(r)) return;
+    const before = rows[i - 1];                              // the same line goes on: no new piece
+    if (before && before.file === r.file && before.line === line && func(before) === func(r)) return;
+    addrs.add(r.addr);
+  });
+  return { file: mine[0].file, line, addrs: [...addrs] };
 }
 
 /** The rows at the program's place in the memory. */
