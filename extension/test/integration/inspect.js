@@ -156,6 +156,32 @@ async function one(api, m) {
       if (file === 'main.c') assert.strictEqual(p.line.code, CORE[line - 1].trim());
       log.push(`after ${n} pauses: ${p.text}, ${p.line.name}: ${p.line.code}`);
     }
+    // stop when a variable is written; then Pause while it stands still must not hold up the next Continue
+    if (caps.watchpoint) {
+      const wp = await ask({ cmd: 'bpadd', addr: 'write:score' }, 'out');
+      assert.ok(!wp.error, wp.text);
+      for (const round of ['first', 'second']) {
+        insp.posted.length = 0;
+        await insp.handle({ cmd: 'continue' });
+        let hit = null;
+        for (let i = 0; i < 40 && !hit; i++) { await sleep(250); hit = insp.posted.find((x) => x.kind === 'where' && /^breakpoint/.test(x.text)); }
+        assert.ok(hit && /in tick( \+|$)/.test(hit.text), `write:score, ${round}: ${hit ? hit.text : JSON.stringify(insp.posted).slice(0, 400)}`);
+        log.push(`write:score, ${round}: ${hit.text}`);
+      }
+      const rd = await ask({ cmd: 'bpadd', addr: 'read:lives' }, 'out');
+      log.push(`read:lives: ${rd.error ? 'refused: ' : ''}${rd.text.split('\n')[0]}`);
+      const cl = await ask({ cmd: 'bpclear' }, 'out');
+      assert.ok(!cl.error, cl.text);
+      await ask({ cmd: 'pause' }, 'where');
+      await ask({ cmd: 'pause' }, 'where');
+      insp.posted.length = 0;
+      await insp.handle({ cmd: 'continue' });
+      await sleep(2500);
+      const again = insp.posted.find((x) => x.kind === 'where' && /stopped|paused/.test(x.text));
+      assert.ok(!again && insp.waiting, `stopped again after bpclear, pause, pause, continue: ${again && again.text}`);
+      log.push('bpclear, pause, pause, continue: runs');
+      await ask({ cmd: 'pause' }, 'where');
+    }
     if (caps.continue) assert.ok(!(await ask({ cmd: 'continue' }, 'out')).error, 'continue');
     return log.join('\n');
   } catch (e) {
