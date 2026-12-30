@@ -42,6 +42,15 @@ function cc65Map(text) {
   return { end: end + (st ? parseInt(st[1], 16) : 0), stack: st ? parseInt(st[1], 16) : 0 };
 }
 
+/** The program's segments in a cc65 map that take memory: [{ name, start, end }], end included, by address. Headers of the file (LOADADDR, ...) are not loaded; the C64's EXEHDR is: its BASIC line at $0801. */
+function cc65Segments(text) {
+  const list = [], from = text.search(/^Segment list:/m), to = text.search(/^(Exports list|Imports list)/m);
+  if (from < 0) return list;
+  for (const m of text.slice(from, to < 0 ? undefined : to).matchAll(/^(\w+)\s+([0-9A-F]{6})\s+([0-9A-F]{6})\s+([0-9A-F]{6})/gm))
+    if (parseInt(m[4], 16) > 0 && (!/^(LOADADDR|AUTOSTRT)$|(HDR|TRL)$/.test(m[1]) || (m[1] === 'EXEHDR' && parseInt(m[2], 16) === 0x801))) list.push({ name: m[1], start: parseInt(m[2], 16), end: parseInt(m[3], 16) });
+  return list.sort((a, b) => a.start - b.start);
+}
+
 /** SDCC (sdldz80 .map): the stack's end (s__STACK + l__STACK), else the highest area end. */
 function sdccMap(text) {
   const sym = {};
@@ -226,4 +235,4 @@ function overviewText(rows) {
   })].map((l) => l.trimEnd());
 }
 
-module.exports = { overview, overviewText, COLUMNS, WARN, READERS, num, validate, locate, check, mapsUnder, cc65Map, sdccMap, z88dkMap, watcomMap, tosHeader, hunkHeader, qdosXtcc };
+module.exports = { overview, overviewText, COLUMNS, WARN, READERS, num, validate, locate, check, mapsUnder, cc65Map, cc65Segments, sdccMap, z88dkMap, watcomMap, tosHeader, hunkHeader, qdosXtcc };

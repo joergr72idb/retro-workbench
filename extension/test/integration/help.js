@@ -1,0 +1,74 @@
+// RWB_INSPECT=help (tools/itest.sh): the (?) page without an emulator, then the listing's explanations against the running
+// machine, on the Atari XL, the C64 and the Apple II: the listing, stepped, does what the explanation says about the next address.
+'use strict';
+const assert = require('assert');
+const path = require('path');
+const vscode = require('vscode');
+const { run: sh } = require('../../src/runner');
+const cpu = require('../../src/cpu6502');
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+module.exports = async function help(api, step) {
+  const cfg = vscode.workspace.getConfiguration('retroWorkbench');
+  await cfg.update('libraryFolder', path.join(process.env.RWB_EXTENSIONS, '..', 'library'), vscode.ConfigurationTarget.Global);
+  await Promise.all([['atari-xl', 151, /\$2000|\$2E00/], ['c64', 151, /^\$0801/], ['apple2', 178, /\$2000/]].map(([m, opcodes, start]) => step(`help: ${m}`, async () => {
+    const kit = api.kitOf(m), t = api.targetOf(m), log = [], ac = new AbortController();
+    const insp = await api.openInspector(m);
+    const last = (kind) => [...insp.posted].reverse().find((x) => x.kind === kind);
+    const ask = async (x, kind) => {
+      insp.posted.length = 0;
+      await insp.handle(x);
+      const r = last(kind);
+      assert.ok(r, `${x.cmd}: no ${kind}: ${JSON.stringify(insp.posted).slice(0, 300)}`);
+      return r;
+    };
+    // without an emulator
+    assert.match(insp.panel.webview.html, /id="helpon"/);
+    let h = await ask({ cmd: 'help' }, 'help');
+    assert.strictEqual(h.set.reduce((n, x) => n + x.forms.length, 0), opcodes);
+    const mine = h.map.filter((r) => r.yours);
+    assert.ok(mine.some((r) => start.test(r.yours)), JSON.stringify(mine.map((r) => r.yours)));
+    assert.ok(h.map.every((r) => !r.pc));
+    assert.ok([...h.map, ...h.overview].every((r) => r.source.book === (m === 'c64' && /Programmer/.test(r.source.text) ? 'c64' : null)));
+    log.push(`the program: ${mine.map((r) => `${r.name} ${r.yours}`).join(', ')}`);
+    const emu = sh(`make mcp MCP_HIDDEN=1 PROGRAM='${t.program}'`, kit.dir, { signal: ac.signal });
+    try {
+      let dis = null, seenText = '';
+      for (let i = 0; i < 80 && !dis; i++) {
+        if (!insp.tools.length || i % 8 === 7) await insp.handle({ cmd: 'connect' });
+        const scr = await ask({ cmd: 'screen' }, 'screen').catch(() => null);
+        seenText = scr ? scr.text : seenText;
+        if (scr && !scr.error && /help|hello|press/i.test(scr.text || '')) { insp.posted.length = 0; await insp.handle({ cmd: 'pause' }); dis = last('dis'); }
+        if (!dis || dis.error) { dis = null; await sleep(500); }
+      }
+      assert.ok(dis, `the program did not start: ${seenText}`);
+      // every line is explained; 60 steps: the next address is what the explanation allows
+      let steps = 0, branches = 0;
+      const seen = new Set();
+      for (; steps < 60; steps++) {
+        assert.ok(dis.rows.every((r) => r.why && r.why.does && r.why.facts), JSON.stringify(dis.rows.find((r) => !r.why)));
+        const now = dis.rows.find((r) => r.pc), b = now.text.match(/^((?:[0-9A-F]{2}\s)+)/i)[1].trim().split(/\s+/).map((x) => parseInt(x, 16));
+        const op = cpu.table(kit.desc.cpu).get(b[0]);
+        assert.ok(now.text.toUpperCase().includes(op.name), `${now.text}: ${op.name}`);
+        assert.strictEqual(b.length, cpu.MODES[op.mode][1], now.text);
+        seen.add(op.name);
+        dis = await ask({ cmd: 'step' }, 'dis');
+        const pc = dis.rows.find((r) => r.pc).addr;
+        if (/^(JMP|JSR|RTS|RTI|BRK)$/.test(op.name)) continue;
+        const next = now.addr + b.length, to = op.mode === 'rel' ? next + (b[1] < 128 ? b[1] : b[1] - 256) : next;
+        if (op.mode === 'rel') branches++;
+        assert.ok(pc === next || pc === to || pc >= 0xC000 || now.addr >= 0xC000, `${now.text} at ${now.addr.toString(16)} went to ${pc.toString(16)}`);   // or an interrupt
+      }
+      log.push(`${steps} steps, ${branches} branches: ${[...seen].sort().join(' ')}`);
+      const w = dis.rows.find((r) => r.why.where) || dis.rows[0];
+      log.push(`${w.text.trim()}: ${w.why.does} | ${w.why.facts} | ${w.why.where}`);
+      h = await ask({ cmd: 'help' }, 'help');
+      const here = h.map.filter((r) => r.pc);
+      assert.strictEqual(here.length, 1);
+      log.push(`the program counter is in: ${here[0].name} ${here[0].pc}`);
+      await insp.handle({ cmd: 'continue' });
+    } finally { ac.abort(); await emu; insp.panel.dispose(); }
+    return log.join('\n');
+  })));
+};

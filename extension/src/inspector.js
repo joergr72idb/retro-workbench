@@ -84,7 +84,7 @@ function startText(type, program) {
   return type.replace(/\{file\}/g, () => file).replace(/\{NAME\}/g, () => file.replace(/\.[^.]*$/, '').toUpperCase());
 }
 
-function html({ name, machine, caps, typed, keyTool, joyTool, investigate, goto, nonce, cspSource }) {
+function html({ name, machine, caps, typed, keyTool, joyTool, investigate, goto, help, nonce, cspSource }) {
   const off = (ok, why) => (ok ? '' : ` disabled title="${esc(why)}"`);
   const none = (tool) => `this kit's MCP server has no ${tool}`;
   const keyBtn = (which, label) => {
@@ -120,10 +120,13 @@ function html({ name, machine, caps, typed, keyTool, joyTool, investigate, goto,
   table { border-collapse: collapse; font-family: var(--vscode-editor-font-family, monospace); font-size: 12px; } td { padding: 2px 10px 2px 0; } .changed { color: var(--vscode-charts-orange, #d18616); font-weight: bold; }
   .wide { grid-column: 1 / -1; } .gap { display: inline-block; width: 5em; } .gap button, #chips button { padding: 0 5px; font-size: 11px; } .two { width: 10.5em; } #chips summary { cursor: pointer; margin: 8px 0 2px; font-weight: 600; } #chips .writer { opacity: .75; white-space: nowrap; } .swatch { display: inline-block; width: 1em; height: 1em; margin-right: 5px; vertical-align: -2px; border: 1px solid #888; } #chips td { vertical-align: top; padding-right: 8px; } #chips td:nth-child(-n+3) { white-space: nowrap; } #chips { columns: 330px; column-gap: 16px; } #chips.broad { columns: 540px; } #chips:not(.broad) > details { break-inside: avoid-column; } #chips button { white-space: nowrap; visibility: hidden; } #chips tr:hover button, #chips button:focus { visibility: visible; } #chips tr:hover { background: #8882; } .half { display: inline-block; width: 5.2em; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 10px; }${bigview.css()}
+  #why { min-height: 4.2em; font-size: .85em; margin-top: 4px; white-space: pre-line; } #why b { font-family: var(--vscode-editor-font-family, monospace); } #helpon { float: right; } #help td { vertical-align: top; } #help summary { cursor: pointer; margin: 8px 0 4px; font-weight: 600; }
+  #hlist { max-height: 24em; overflow: auto; } #hover, #hmap, #hset { font-family: var(--vscode-font-family); } #hset .form { font-family: var(--vscode-editor-font-family, monospace); } #hset .form div { display: inline-block; width: 12.5em; white-space: pre; } .mono { font-family: var(--vscode-editor-font-family, monospace); white-space: nowrap; }
+  #help .source { opacity: .65; font-size: .9em; } #hmap tr.yours { background: var(--vscode-editor-stackFrameHighlightBackground, #ffff0033); } #hmap .io { color: var(--vscode-charts-orange, #d18616); } #hmap .rom { opacity: .75; } #help a { color: var(--vscode-textLink-foreground); }
 </style></head>
 <body>
 <section>
-  <h2>${esc(name)} <span id="status">not connected</span></h2>
+  <h2>${esc(name)} <span id="status">not connected</span>${help ? ` <button data-cmd="help" id="helpon" title="the machine in short, its memory map, the CPU's instructions">?</button>` : ''}</h2>
   <div class="row">
     <button class="primary" data-cmd="start" title="make mcp in a terminal (the emulator with its controller), then connect">Start emulator</button>
     <button data-cmd="connect" title="connect to an emulator that is already running">Connect</button>${typed ? `
@@ -143,14 +146,24 @@ function html({ name, machine, caps, typed, keyTool, joyTool, investigate, goto,
   <div class="row" id="setrow" hidden><select id="rname" title="register or flag"></select> <input id="rvalue" size="10" title="$05, 5, or for the program counter also a name or main.c:24">
     <button data-cmd="setreg" title="only while the machine stands still">Set</button></div>
 </section>
-<div class="grid">
+${help ? `<section id="help" hidden>
+  <h3>${esc(name)} in short <button id="helpoff">Close</button></h3>
+  <table id="hover"></table>
+  <details open id="hmapbox"><summary>Memory map</summary><table id="hmap"></table></details>
+  <details open><summary>Instructions of the ${esc(help)}</summary>
+    <div class="row"><input id="hfind" size="24" placeholder="LDA, carry, stack, $A9, (zp),Y"> <span id="hcount"></span></div>
+    <div id="hlist"><table id="hset"></table></div>
+    <div class="src">Cycles: + is one more across a page, or when a branch is taken. zp: an address below $0100, abs: any address. *: point at it for a note.</div></details>
+</section>
+` : ''}<div class="grid">
 <section>
   <h3>Program</h3>
   <div class="row"><input id="daddr" size="16" placeholder="name, main.c:24, address"${caps.disassemble ? '' : ' disabled'}>
     <button data-cmd="disasm"${off(caps.disassemble, none('disassemble'))}>Show</button>
     <button data-cmd="disasmpc"${off(caps.disassemble, none('disassemble'))}>At the program counter</button>
     <button data-cmd="source" id="source" hidden>Open the source</button></div>
-  <pre id="dis"></pre>
+  <pre id="dis"></pre>${help ? `
+  <div id="why">Point at an instruction: what it does, its flags and cycles.</div>` : ''}
 </section>
 <section>
   <h3>Watch</h3>
@@ -226,6 +239,8 @@ function html({ name, machine, caps, typed, keyTool, joyTool, investigate, goto,
     const b = e.target.closest('button[data-cmd]');
     if (!b || b.disabled) return;
     const m = { cmd: b.dataset.cmd };
+    if (m.cmd === 'help' && !$('help').hidden) { $('help').hidden = true; return; }
+    if (m.cmd === 'look') { $('addr').value = b.dataset.addr; $('addr').scrollIntoView({ block: 'center' }); m.cmd = 'memory'; m.addr = b.dataset.addr; m.length = parseInt($('len').value, 10) || 128; vscode.postMessage(m); return; }
     if (m.cmd === 'key') m.key = b.dataset.key;
     if (m.cmd === 'keyfield') { m.cmd = 'key'; m.key = $('key').value.trim(); if (!m.key) return; }
     if (m.cmd === 'joy') m.args = JSON.parse(b.dataset.args);
@@ -263,6 +278,22 @@ function html({ name, machine, caps, typed, keyTool, joyTool, investigate, goto,
   }
   const goto = (id) => { const s = $(id); if (s) { s.scrollIntoView({ block: 'start' }); const f = s.querySelector('select, input, button'); if (f) f.focus({ preventScroll: true }); } };${goto ? `
   goto(${JSON.stringify(goto)});` : ''}${bigview.script('#screenimg')}
+  if ($('help')) {
+    $('helpoff').addEventListener('click', () => { $('help').hidden = true; });
+    $('hfind').addEventListener('input', () => {
+      const q = $('hfind').value.trim().toLowerCase(); let n = 0;
+      for (const tr of $('hset').rows) { tr.hidden = !!q && !tr.dataset.find.includes(q); if (!tr.hidden) n++; }
+      $('hcount').textContent = q ? n + ' found' : '';
+    });
+    const why = (e) => {
+      const l = e.target.closest && e.target.closest('#dis [data-why]'); if (!l) return;
+      const w = JSON.parse(l.dataset.why); $('why').textContent = '';
+      $('why').append(el('b', w.name), ' ' + w.does + '\\n' + w.facts + (w.where ? '\\n' + w.where : ''));
+    };
+    $('dis').addEventListener('mouseover', why); $('dis').addEventListener('focusin', why);
+    $('help').addEventListener('click', (e) => { const a = e.target.closest('a[data-book]'); if (a) { e.preventDefault(); vscode.postMessage({ cmd: 'book', book: a.dataset.book }); } });
+  }
+  const source = (s) => { const td = el('td', undefined, 'source'); if (s.book) { const a = el('a', s.text); a.href = '#'; a.dataset.book = s.book; a.title = 'opens the PDF'; td.append(a); } else td.textContent = s.text; return td; };
   const folded = {};       // the chips' groups that are closed
   const small = (label, cmd, data, title) => { const x = el('button', label); x.dataset.cmd = cmd; Object.assign(x.dataset, data); x.title = title; return x; };
   let wbusy = false;
@@ -280,6 +311,23 @@ function html({ name, machine, caps, typed, keyTool, joyTool, investigate, goto,
       $('screen').className = m.error ? 'err' : '';
       if (m.error) $('auto').checked = false;
     }
+    if (m.kind === 'help' && $('help')) {
+      const again = !$('help').hidden && !m.open;
+      for (const id of ['hover', 'hmap']) $(id).textContent = '';
+      for (const r of m.overview) { const tr = el('tr'); tr.append(el('td', r.what, 'label'), el('td', r.text), source(r.source)); $('hover').append(tr); }
+      for (const r of m.map) {
+        const tr = el('tr', undefined, r.yours ? 'yours' : ''), t = el('td', r.text), look = el('td');
+        if (r.yours) t.append(el('div', 'your program: ' + r.yours)); if (r.pc) t.append(el('div', 'the program counter: ' + r.pc, 'changed'));
+        if (r.kind !== 'io') look.append(small('Look', 'look', { addr: r.from }, 'the bytes there now'));
+        tr.append(el('td', r.from + '-' + r.to.slice(1), 'mono'), el('td', r.name, r.kind), t, look, source(r.source)); $('hmap').append(tr);
+      }
+      if (!$('hset').rows.length) for (const r of m.set) {
+        const tr = el('tr'); tr.dataset.find = (r.name + ' ' + r.does + ' ' + r.forms.map((f) => f.form + ' ' + f.op).join(' ')).toLowerCase();
+        const f = el('td', undefined, 'form'); for (const x of r.forms) { const d = el('div', x.op + ' ' + r.name + ' ' + x.form.padEnd(8) + ' ' + x.cycles + (x.note ? ' *' : '')); d.title = x.note; f.append(d); }
+        tr.append(el('td', r.name, 'label'), el('td', r.does + (r.isNew ? ' (not on a 6502)' : '')), el('td', r.flags || 'no flags', 'mono'), f); $('hset').append(tr);
+      }
+      $('help').hidden = false; if (!again) $('help').scrollIntoView({ block: 'start' });
+    }
     if (m.kind === 'memory') { $('memory').textContent = m.text; $('memory').className = m.error ? 'err' : ''; }
     if (m.kind === 'where') { $('where').textContent = m.text; $('cline').hidden = !m.line; $('cline').textContent = m.line ? m.line.name + '   ' + m.line.code : ''; $('source').hidden = !m.source; if (m.source) $('source').textContent = 'Open ' + m.source; }
     if (m.kind === 'regs') { $('regs').hidden = false; $('regs').textContent = m.text; $('regs').className = m.error ? 'err' : '';
@@ -296,6 +344,7 @@ function html({ name, machine, caps, typed, keyTool, joyTool, investigate, goto,
         const line = el('div', undefined, r.pc ? 'pc' : '');
         if ($('ihow') || m.go) { const g = el('span', undefined, m.go && $('ihow') ? 'gap two' : 'gap'); if (m.go) { const h = el('span', undefined, 'half'); g.append(h); if (!r.pc) h.append(small('Go here', 'gohere', { addr: r.address }, 'sets the program counter: the program goes on at this instruction, what is in between is left out once')); } if (r.disarm) g.append(small('Disarm', 'disarm', { addr: r.address }, 'in the memory only: ' + r.disarm + '; Undo is in the Investigator')); line.append(g); }
         line.append((r.pc ? '> ' : '  ') + r.address + '  ' + r.text);
+        if (r.why) { line.dataset.why = JSON.stringify(r.why); line.tabIndex = -1; }
         $('dis').append(line);
       }
     }

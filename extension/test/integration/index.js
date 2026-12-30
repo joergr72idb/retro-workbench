@@ -52,6 +52,7 @@ async function run() {
     });
     const inv = /^(investigate|freeze)(_c64)?$/.exec(process.env.RWB_INSPECT || '');
     if (process.env.RWB_INSPECT === 'updates') await require('./updates')(api, step);
+    else if (process.env.RWB_INSPECT === 'help') await require('./help')(api, step);
     else if (inv) await require(`./${inv[1]}`)(api, step, inv[2] ? 'c64' : 'atari-xl');
     else if (['chips', 'chips_amiga', 'chips_c64', 'chips_st'].includes(process.env.RWB_INSPECT)) await require(`./${process.env.RWB_INSPECT}`)(api, step);
     else if (/^chips_(apple2|pc|ql|zx)$/.test(process.env.RWB_INSPECT || '')) await require('./chips_four')(api, step, process.env.RWB_INSPECT.slice(6));

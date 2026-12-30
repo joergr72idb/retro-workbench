@@ -82,6 +82,13 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
   ended.
 - **Open the Investigator** (the magnifying glass of the Atari XL and the C64, 2026-12-30): the inspector,
   right at its Investigator. Without the emulator it says so, and goes there after **Start emulator**.
+- **The (?) page** (Atari XL, C64 and Apple II, 2026-12-30), a button in the inspector, also without an emulator: the
+  machine in short (CPU, picture, sound, interrupts), its memory map with the places your program takes and where the
+  program counter stands, and all instructions of its CPU with flags, opcodes and cycles; the field above the list finds
+  by name, word, opcode or addressing mode. **Look** shows the bytes of an area. Each line names a book and its page; with your
+  own PDFs in a folder (setting `retroWorkbench.libraryFolder`) a click opens the book.
+  **Point at an instruction** in the program listing, and the line under it says what it does, its flags and cycles, and
+  what lies at its address (`$D400 is in $D400-$D7FF: SID`).
 - **Open the inspector** (on a machine with an MCP server, or from the command palette): a panel
   per machine over the kit's MCP server (stdio). Start emulator (`make mcp` in a terminal) or
   Connect, then: the text screen (Refresh, or every second; machines without a text screen tool,
@@ -263,7 +270,7 @@ GitHub repository.
 
 ```sh
 python3 -I tools/package.py
-code --install-extension ../dist/retro-workbench-0.1.20.vsix
+code --install-extension ../dist/retro-workbench-0.1.21.vsix
 ```
 
 Raise `version` in `package.json` for a new release: VS Code installs a .vsix over an older
@@ -388,10 +395,10 @@ New project, step by step: where it goes, the machines, the result (the project 
 ```sh
 tools/test.sh      # unit tests: kits, project file, command filling, runner, MCP client, panel
 tools/itest.sh     # in a real VS Code: 4 machines built and shot, MCP against a running C64 emulator
-RWB_INSPECT=chips tools/itest.sh   # the Chips panel and changed registers (also: chips_amiga, chips_c64, chips_st, chips_apple2, chips_pc, chips_ql, chips_zx, investigate, freeze)
+RWB_INSPECT=chips tools/itest.sh   # the Chips panel and changed registers (also: chips_amiga, chips_c64, chips_st, chips_apple2, chips_pc, chips_ql, chips_zx, investigate, freeze, help)
 RWB_INSPECT=updates tools/itest.sh # old kits and an old workbench go to newer versions (clones of its own; needs the network)
 RWB_PROJECT=../../my-game tools/itest.sh   # a real project: every target built and shot
-RWB_VSIX=../dist/retro-workbench-0.1.20.vsix tools/itest.sh   # the same on the installed package
+RWB_VSIX=../dist/retro-workbench-0.1.21.vsix tools/itest.sh   # the same on the installed package
 tools/tour.sh ../docs/images/new   # the docs' screenshots, from real runs (see below)
 ```
 
@@ -419,7 +426,7 @@ project, three hidden emulators at a time (about a minute); its `core/main.c` ha
 
 ## Status
 
-Version 0.1.20 (2026-12-30). Everything above works on Linux with all nine kits; macOS (Apple Silicon)
+Version 0.1.21 (2026-12-30). Everything above works on Linux with all nine kits; macOS (Apple Silicon)
 was tested with earlier versions, Windows (WSL2) in part: install, Get kits and the kits' setups. The upload to the
 M4 card runs on a real CPC 6128 (2026-12-29). What is new and what is still open:
 [docs/FEATURES.md](../docs/FEATURES.md).

@@ -18,6 +18,8 @@ const symbols = require('./symbols');
 const nextline = require('./nextline');
 const investigate = require('./investigate');
 const updates = require('./updates');
+const cpu6502 = require('./cpu6502');
+const machinehelp = require('./machinehelp');
 const freezes = require('./freezes');
 const clines = require('./lines');
 const relocate = require('./relocate');
@@ -1487,6 +1489,28 @@ function canInvestigate(machine, tools) {
   return !!investigate.MACHINES[machine] && caps.memory && caps.write;
 }
 
+/** Is there a (?) page: the machine's overview and map, and its CPU's instructions. */
+function hasHelp(machine) { const kit = kitOf(machine); return !!kit && machinehelp.knows(machine) && cpu6502.knows(kit.desc.cpu); }
+
+/** What one line of the listing does, for the line under it: { name, does, facts, where }, or null. */
+function explain(machine, text) {
+  const b = /^((?:[0-9A-F]{2}\s)+)/i.exec(`${text} `), x = b && cpu6502.describe(kitOf(machine).desc.cpu, investigate.parseBytes(b[1]));
+  if (!x) return null;
+  const at = x.address !== null && x.address !== undefined ? machinehelp.where(machine, x.address) : null;
+  return { name: x.name ? `${x.name} ${x.form}`.trim() : b[1].trim(), does: x.does,
+    facts: [x.name && (x.flags ? `flags: ${x.flags}` : 'no flags'), x.cycles, x.note].filter(Boolean).join(' · '),
+    where: at ? `${symbols.hex(x.address)} is in ${symbols.hex(at.from)}-${symbols.hex(at.to)}: ${at.name}${at.kind === 'rom' && x.writes ? ' (a write goes to the RAM under a ROM, if there is one)' : ''}` : '' };
+}
+
+/** The (?) page's content: with the program's places and the program counter as they are now. */
+function helpPage(machine, pc) {
+  const kit = kitOf(machine), t = targetOf(machine), mem = kit.desc.memory || {};
+  let segments = [];
+  if (t && mem.read === 'cc65-map') try { const f = memory.locate(mem, { program: t.program, dir: t.dir, map: t.map }).file; if (f) segments = memory.cc65Segments(fs.readFileSync(f, 'utf8')); } catch { /* no map: no places */ }
+  const files = machinehelp.library(vscode.workspace.getConfiguration('retroWorkbench').get('libraryFolder', ''));
+  return { kind: 'help', ...machinehelp.help(machine, { segments, pc, files }), set: cpu6502.list(kit.desc.cpu) };
+}
+
 async function renderInspector(machine) {
   const insp = inspectors.get(machine);
   if (!insp) return;
@@ -1496,6 +1520,7 @@ async function renderInspector(machine) {
     name: kitOf(machine).desc.name, machine, caps: inspector.capabilities(insp.tools),
     typed: inspector.startText((kitOf(machine).desc.mcp || {}).type, (targetOf(machine) || {}).program),
     keyTool: by('press_key'), joyTool: by('joystick'), investigate: canInvestigate(machine, insp.tools), goto: insp.goto,
+    help: hasHelp(machine) ? kitOf(machine).desc.cpu : null,
     nonce: crypto.randomBytes(16).toString('base64'), cspSource: insp.panel.webview.cspSource,
   });
   if (canInvestigate(machine, insp.tools)) insp.goto = null;       // shown: the next start stays at the top
@@ -1720,6 +1745,7 @@ async function openInspector(machine, goto) {
         for (const x of open) if (investigate.parseBytes(/^((?:[0-9A-F]{2}\s)+)/i.exec(`${x.text} `)[1]).some((b, i) => b !== ram[x.addr - from + i])) delete x.disarm;
       }
     }
+    if (hasHelp(machine)) for (const x of rows) x.why = explain(machine, x.text);
     for (const x of rows) { const l = lineOf(n, x.addr); if (l && l.name !== last) x.source = `${l.name}  ${l.code}`; last = l && l.name; }
     const { setRegister, registers } = inspector.capabilities(insp.tools);
     post(rows.length ? { kind: 'dis', rows, go: !!(setRegister && registers) } : { kind: 'dis', error: true, text: got.r.text || 'nothing disassembled' });
@@ -1836,6 +1862,18 @@ async function openInspector(machine, goto) {
       if (m.cmd === 'ready') { status(); post({ kind: 'watch', rows: insp.watch.map((w) => ({ expr: w.expr, address: '', hex: '', dec: '' })), names: programNames(machine, insp).why }); showChanges(); showFreezes(); return; }
       if (m.cmd === 'start') { insp.stopped = false; insp.search = null; insp.chips = null; insp.changes.forget(); showChanges(); await mcpStart(machine); await renderInspector(machine); return; }
       if (m.cmd === 'connect') { await renderInspector(machine); return; }
+      if (m.cmd === 'help') {
+        // the program counter only while the machine stands still: a running one is somewhere else already
+        let pc = null;
+        if (insp.stopped && caps.registers) try { const r = await call(caps.registers); if (!r.isError) pc = debugtext.pcOf(r.text); } catch { /* no emulator: the page works without */ }
+        post({ ...helpPage(machine, pc), open: true });
+        return;
+      }
+      if (m.cmd === 'book') {
+        const file = machinehelp.library(vscode.workspace.getConfiguration('retroWorkbench').get('libraryFolder', ''))[m.book];
+        if (file) await vscode.env.openExternal(vscode.Uri.file(file));
+        return;
+      }
       if (m.cmd === 'screen' || m.cmd === 'screenshot') {
         const tool = m.cmd === 'screenshot' ? 'screenshot' : caps.screen;
         const r = await call(tool);
