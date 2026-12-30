@@ -1,6 +1,6 @@
 // The (?) page of the inspector: a machine in short (CPU, picture, sound, ...) and its memory map, each line with the book
 // and page it comes from. Own words; the books are not part of the workbench. Books' own page numbers, "PDF" where the scan
-// counts differently. The other machines follow when their CPU's help is there (cpuhelp.js). No VS Code in here.
+// counts differently. The PC follows when its CPU's help is there (cpuhelp.js). No VS Code in here.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -20,11 +20,22 @@ const BOOKS = {
   ula: { title: 'The ZX Spectrum ULA', find: /zx spectrum ula/i },
   zxrom: { title: 'The Complete Spectrum ROM Disassembly', find: /spectrum rom disassembly/i },
   next: { title: 'ZX Spectrum Next Assembler Developer Guide', find: /spectrum next assembler/i },
+  amiga: { title: 'Amiga Hardware Reference Manual', find: /amiga hardware reference/i },
+  amigakit: { title: 'amiga_mcp.py, in the kit', find: null },
+  amigaram: { title: "retrokit.json, the kit's A500", find: null },
+  sthardware: { title: 'Engineering Hardware Specification of the Atari ST', find: /engineering hardware spec/i },
+  concise: { title: "The Concise Atari ST 68000 Programmer's Reference Guide", find: /concise atari st/i },
+  lexikon: { title: 'Programmierlexikon für den Atari ST', find: /programmierlexikon.*atari st/i },
+  gemdos: { title: 'Atari GEMDOS Reference Manual', find: /gemdos reference manual/i },
+  blitter: { title: 'User Manual for the Atari ST BLiTTER', find: /atari st.*blitter/i },
+  qlguide: { title: 'QL Technical Guide', find: /ql technical guide/i },
+  qlservice: { title: 'QL Service Manual', find: /ql service manual/i },
+  qlkit: { title: "tools/sqlux-ini.sh, in the kit", find: null },
   spectranet: { title: "Fuse's spectranet.c, in the kit", find: null },
 };
 const at = (book, page = null, pdf = page) => ({ book, page, pdf });
 
-// ports (Z80): [name, what is there, title, source, does a port number (IN A,(n)) belong to it]; restarts (Z80): what RST calls, by address
+// ports (Z80): [name, what is there, title, source, does a port number (IN A,(n)) belong to it]; restarts (Z80): what RST calls, by address; traps (68000): what TRAP calls, by name
 // overview: [what, text, source]; areas: [from, to, name, what is there, source, kind (io, rom: a ROM or RAM, system)]
 const MACHINES = {
   'atari-xl': {
@@ -198,6 +209,106 @@ const MACHINES = {
     },
     restartBook: 'zxrom',
   },
+  'atari-st': {
+    overview: [
+      ['CPU', '68000 at 8 MHz. The picture is read between its accesses: it does not slow the CPU', at('sthardware', '4-5', '6-7')],
+      ['Picture', '320 x 200 points in 16 colours, 640 x 200 in 4, of a palette of 512; or 640 x 400 in black and white. 32000 bytes, planes word by word', at('sthardware', '7-8', '9-10')],
+      ['Moving objects', 'none in the hardware. Line-A draws a sprite of 16 x 16 points', at('lexikon', '203', '204')],
+      ['Sound', 'YM-2149: 3 channels, noise, one envelope', at('sthardware', '10', '12')],
+      ['Joysticks', 'the keyboard processor reads them and sends their state through the ACIA at $FFFC00', at('sthardware', '12-14', '14-16')],
+      ['Interrupts', 'level 2 horizontal blank, 4 vertical blank, 6 the MFP: 200 Hz timer, keyboard and MIDI, serial line', at('lexikon', '86-88', '87-89')],
+      ['User mode', 'the first 2 KB and the chips are only for supervisor mode, else a bus error: GEMDOS Super() or XBIOS Supexec()', at('sthardware', '25', '27')],
+      ['Programs', 'lie behind a basepage of 256 bytes: text, data, BSS. The place changes with what is loaded before', at('gemdos', null, 9)],
+    ],
+    areas: [
+      [0x000000, 0x000007, 'Reset', 'a copy of the first ROM words: stack and start', at('sthardware', '25-26', '27-28'), 'rom'],
+      [0x000008, 0x0003FF, 'Vectors', 'exceptions; TRAPs from $0080, the MFP from $0100', at('concise', '2.7', '59'), 'system'],
+      [0x000400, 0x0007FF, 'System variables', 'of TOS: $0462 counts the vertical blanks, $04BA the 200 Hz timer', at('concise', '2.6-2.7', '58-59'), 'system'],
+      [0x000800, 0x0F7FFF, 'RAM', "TOS's own memory first, then the programs", at('sthardware', '26', '28')],
+      [0x0F8000, 0x0FFFFF, 'Screen', 'with 1 MB: the last 32 KB of the RAM. XBIOS Physbase() and $FF8201 say where it is', at('sthardware', '7', '9')],
+      [0x100000, 0x3FFFFF, 'More RAM', 'up to 4 MB; without it a bus error', at('concise', '2.6', '58')],
+      [0xFA0000, 0xFBFFFF, 'Cartridge', '128 KB of ROM', at('sthardware', '24', '26'), 'rom'],
+      [0xFC0000, 0xFEFFFF, 'System ROM', '192 KB: TOS, or EmuTOS', at('sthardware', '26', '28'), 'rom'],
+      [0xFF8000, 0xFF81FF, 'Memory controller', 'size of the RAM: not for programs', at('sthardware', '27', '29'), 'io'],
+      [0xFF8200, 0xFF82FF, 'Video', '$FF8201/03 screen address, $FF8240 the 16 colours, $FF8260 resolution', at('sthardware', '27-28', '29-30'), 'io'],
+      [0xFF8600, 0xFF87FF, 'Disks', 'DMA chip and floppy controller', at('sthardware', '28-29', '30-31'), 'io'],
+      [0xFF8800, 0xFF89FF, 'Sound', 'YM-2149: register number to $FF8800, value to $FF8802; its port A also selects the drives', at('sthardware', '29', '31'), 'io'],
+      [0xFF8A00, 0xFF8BFF, 'Blitter', 'copies blocks; not in every ST', at('blitter'), 'io'],
+      [0xFFFA00, 0xFFFBFF, 'MFP 68901', 'interrupts, 4 timers, serial line', at('sthardware', '29-30', '31-32'), 'io'],
+      [0xFFFC00, 0xFFFDFF, 'ACIAs', '$FFFC00 keyboard, mouse and joysticks, $FFFC04 MIDI', at('sthardware', '30', '32'), 'io'],
+    ],
+    traps: {
+      'TRAP #1': ['GEMDOS: files, memory, programs. The number of the function is the last word on the stack', '87', '88'],
+      'TRAP #2': ['GEM: AES when D0 is 200, VDI when it is 115', '87', '88'],
+      'TRAP #13': ['BIOS: characters, disk sectors. The number of the function is the last word on the stack', '87', '88'],
+      'TRAP #14': ['XBIOS: screen, colours, sound, serial line. The number of the function is the last word on the stack', '87-88', '88-89'],
+      'LINE-A': ["line-A: fast graphics of the system, the opcode's last digit is the function", '86', '87'],
+    },
+    restartBook: 'lexikon',
+  },
+  amiga: {
+    overview: [
+      ['CPU', '68000 at 7.16 MHz (NTSC), 7.09 MHz (PAL). Only in chip RAM the chips can stop it: many colours, the blitter, the copper', at('amiga', '2, 4', '20, 22')],
+      ['Picture', '320 x 200 points in 32 colours, 640 x 200 in 16, of 4096; twice the lines interlaced; 56 lines more with PAL. Planes, each at its own address', at('amiga', '3', '21')],
+      ['Copper', 'a small processor beside the 68000: waits for a line of the picture, then writes registers of the chips', at('amiga', '7-8', '25-26')],
+      ['Moving objects', '8 sprites, 16 points wide, as high as you like, 3 colours, two together 15; the blitter draws larger ones', at('amiga', '3-4', '21-22')],
+      ['Sound', '4 channels play samples from chip RAM: 0 and 3 left, 1 and 2 right', at('amiga', '4', '22')],
+      ['Joysticks', 'JOY0DAT $DFF00A and JOY1DAT $DFF00C; fire: bits 6 and 7 of $BFE001, 0 = pressed', at('amiga', '219-220', '237-238')],
+      ['Interrupts', 'level 2 keyboard and timers (CIA A), 3 vertical blank, copper, blitter, 4 sound, 6 CIA B. INTENA $DFF09A: bit 15 says set or clear', at('amiga', '208-210', '226-228')],
+      ['System', "exec's base is at $0004. A library's functions lie below its base: JSR -n(A6)", at('amigakit')],
+      ['Programs', 'come in pieces (hunks), each where there was room: code, data and BSS can lie apart', at('amigakit')],
+    ],
+    areas: [
+      [0x000000, 0x0003FF, 'Vectors', "exceptions and interrupts; $0004 is exec's base", at('amigakit'), 'system'],
+      [0x000400, 0x07FFFF, 'Chip RAM', 'the only memory the chips can read: pictures, sprites, samples, copper lists', at('amiga', 'D-2, 4', '286, 22')],
+      [0x200000, 0x9FFFFF, 'Fast RAM', 'only with an expansion: the CPU alone, at full speed', at('amiga', 'D-2, 2', '286, 20')],
+      [0xBFD000, 0xBFDFFF, 'CIA B', 'disk drive, serial lines, timers; only the even addresses', at('amiga', 'D-2', '286'), 'io'],
+      [0xBFE000, 0xBFEFFF, 'CIA A', 'fire buttons, keyboard, printer port, timers; only the odd addresses, from $BFE001', at('amiga', 'D-2', '286'), 'io'],
+      [0xC00000, 0xC7FFFF, 'Slow RAM', "512 KB of the kit's A500: the chips cannot read it, but it is as slow as chip RAM", at('amigaram')],
+      [0xDFF000, 0xDFF03F, 'Chips: read, disk', '$002-$01E are for reading: state, beam, joysticks, interrupts; $020-$036 disk, serial line, pots', at('amiga', null, '266-274'), 'io'],
+      [0xDFF040, 0xDFF07F, 'Blitter', 'copies and combines up to 3 sources, draws lines, fills', at('amiga', null, '266-274'), 'io'],
+      [0xDFF080, 0xDFF08D, 'Copper', 'addresses of its two lists; COPJMP1 $DFF088 starts the first', at('amiga', null, '266-274'), 'io'],
+      [0xDFF08E, 0xDFF095, 'Window', 'which part of the screen shows the picture', at('amiga', null, '266-274'), 'io'],
+      [0xDFF096, 0xDFF09F, 'Control', 'DMACON, collisions, INTENA, INTREQ, ADKCON', at('amiga', null, '266-274'), 'io'],
+      [0xDFF0A0, 0xDFF0DF, 'Sound', '4 channels of 16 bytes: address, length, period, volume', at('amiga', null, '266-274'), 'io'],
+      [0xDFF0E0, 0xDFF11F, 'Bit planes', 'addresses of the 6 planes, BPLCON0-2, modulos for scrolling', at('amiga', null, '266-274'), 'io'],
+      [0xDFF120, 0xDFF17F, 'Sprites', 'addresses, then position and picture of the 8', at('amiga', null, '266-274'), 'io'],
+      [0xDFF180, 0xDFF1BF, 'Colours', 'COLOR00 to COLOR31, 4 bits each of red, green, blue', at('amiga', null, '266-274'), 'io'],
+      [0xE80000, 0xEFFFFF, 'Expansion', 'cards say here what they are', at('amiga', 'D-2', '286'), 'io'],
+      [0xF80000, 0xFFFFFF, 'System ROM', 'Kickstart, or AROS', at('amiga', 'D-2', '286'), 'rom'],
+    ],
+  },
+  ql: {
+    overview: [
+      ['CPU', '68008 at 7.5 MHz: a 68000 with 8 data lines, so every word takes two accesses. The ZX8301 goes first at the inner 128 KB: code there is slower', at('qlservice', null, '12-13')],
+      ['Picture', '512 points a line in 4 colours, or 256 in 8, which can flash; 32 KB from $20000', at('qlguide', '57-58', '63-64')],
+      ['Moving objects', 'none in the hardware: the program draws them', at('qlguide', '57-58', '63-64')],
+      ['Sound', 'a loudspeaker, played by the second processor (8049): MT.IPCOM', at('qlguide', '58-59', '64-65')],
+      ['Joysticks', 'they are keys of the keyboard; more than one key at a time: MT.IPCOM', at('qlguide', '59', '65')],
+      ['Interrupts', 'level 2, with every picture: the system shares the time between the jobs', at('qlservice', null, '13')],
+      ['Calls', 'the number goes to D0, values to D1-D3 and A0-A3; D0 comes back as the error, 0 = none. Test it with TST.L D0: the flags may be wrong', at('qlguide', '11', '13')],
+      ['Programs', 'are jobs, each where there was room: code that works at any address', at('qlguide', '10', '12')],
+    ],
+    areas: [
+      [0x00000, 0x0BFFF, 'System ROM', 'QDOS and SuperBASIC (Minerva in the kit)', at('qlguide', '56', '62'), 'rom'],
+      [0x0C000, 0x0FFFF, 'ROM port', 'a cartridge of 16 KB', at('qlguide', '56', '62'), 'rom'],
+      [0x10000, 0x1FFFF, 'Chips', '$18000 clock, $18020-$18023 microdrives, serial line, interrupts, $18063 picture mode. Better through the system', at('qlguide', '57-58', '63-64'), 'io'],
+      [0x20000, 0x27FFF, 'Screen', '128 bytes a line: a byte of green, a byte of red', at('qlguide', '56, 58', '62, 64')],
+      [0x28000, 0x2FFFF, 'System', "QDOS's variables, tables and stack; then the common heap grows up. MT.INF says where the variables are", at('qlguide', '7-8', '9-10'), 'system'],
+      [0x30000, 0x3FFFF, 'RAM', 'heap, buffers of files, SuperBASIC; programs lie at the top of the RAM', at('qlguide', '7-10', '9-12')],
+      [0x40000, 0xBFFFF, 'More RAM', 'up to 512 KB with an expansion, at full speed', at('qlguide', '56', '62')],
+      [0xC0000, 0xDFFFF, 'Cards or RAM', "8 slots of 16 KB; in the kit's emulator RAM too", at('qlguide', '56', '62')],
+      [0xE0000, 0xFFFFF, 'More ROM', 'of cards', at('qlguide', '56', '62'), 'rom'],
+    ],
+    traps: {
+      'TRAP #0': ['supervisor mode: no other job runs until it ends', '13', '16'],
+      'TRAP #1': ['manager: jobs, memory, clock, sound, picture mode. D0 = number', '11', '13'],
+      'TRAP #2': ['opens and closes channels, formats, deletes. D0 = number', '11', '13'],
+      'TRAP #3': ['input and output on a channel: A0 = channel, D3 = how long to wait. D0 = number', '11', '13'],
+      'TRAP #4': ["for SuperBASIC's own routines: addresses count from A6", '11', '13'],
+    },
+    restartBook: 'qlguide',
+  },
 };
 
 const knows = (machine) => Object.hasOwn(MACHINES, machine);
@@ -214,9 +325,9 @@ function port(machine, n) {
   return i >= 0 ? `port ${m.ports[i][0]}: ${m.ports[i][1]}, ${m.ports[i][2]}` : '';
 }
 
-/** What RST calls there, in words of the machine, or ''. */
+/** What RST calls there, or TRAP ("TRAP #1"), in words of the machine, or ''. */
 function restart(machine, addr) {
-  const r = knows(machine) && (MACHINES[machine].restarts || {})[addr];
+  const r = knows(machine) && (MACHINES[machine].restarts || MACHINES[machine].traps || {})[addr];
   return r ? r[0] : '';
 }
 
@@ -231,7 +342,8 @@ function help(machine, { segments = [], pc = null, files = {} } = {}) {
   return {
     overview: MACHINES[machine].overview.map(([what, text, s]) => ({ what, text, source: source(s) })),
     ports: [...(MACHINES[machine].ports || []).map(([ports, name, text, s]) => ({ ports, name, text, source: source(s) }))],
-    restarts: Object.entries(MACHINES[machine].restarts || {}).map(([a, [text, ...p]]) => ({ name: `RST $${Number(a).toString(16).toUpperCase().padStart(2, '0')}`, text, source: source(at(MACHINES[machine].restartBook, ...p)) })),
+    calls: MACHINES[machine].traps ? 'Traps' : 'Restarts',
+    restarts: Object.entries(MACHINES[machine].restarts || MACHINES[machine].traps || {}).map(([a, [text, ...p]]) => ({ name: MACHINES[machine].traps ? a : `RST $${Number(a).toString(16).toUpperCase().padStart(2, '0')}`, text, source: source(at(MACHINES[machine].restartBook, ...p)) })),
     map: MACHINES[machine].areas.map(([from, to, name, text, s, kind]) => {
       const in_ = segments.filter((x) => x.start <= to && x.end >= from);
       const a = Math.max(from, Math.min(...in_.map((x) => x.start))), b = Math.min(to, Math.max(...in_.map((x) => x.end)));

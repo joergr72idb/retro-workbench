@@ -1493,26 +1493,31 @@ function canInvestigate(machine, tools) {
 function hasHelp(machine) { const kit = kitOf(machine); return !!kit && machinehelp.knows(machine) && cpuhelp.knows(kit.desc.cpu); }
 
 /** What one line of the listing does, for the line under it: { name, does, facts, where }, or null. bytes: from its address, when the line has none. */
-function explain(machine, text, bytes) {
-  const own = cpuhelp.lineBytes(text), b = own.length ? own : bytes || [], x = b.length ? cpuhelp.describe(kitOf(machine).desc.cpu, b, machine) : null;
+function explain(machine, text, bytes, addr) {
+  const cpu = kitOf(machine).desc.cpu, own = cpuhelp.fromMemory(cpu) ? [] : cpuhelp.lineBytes(text), b = own.length ? own : bytes || [], x = b.length ? cpuhelp.describe(cpu, b, machine, addr) : null;
   if (!x) return null;
-  if (!own.length && x.name && !new RegExp(`^\\s*${x.name}\\b`, 'i').test(text)) return null;    // the memory there is another one now (a bank): say nothing
+  if (!own.length && x.name && !cpuhelp.same(cpu, x.name, text)) return null;    // the memory there is another one now (a bank): say nothing
   if (x.port !== null && x.port !== undefined && machinehelp.port(machine, x.port)) return { name: `${x.name} ${x.form}`, does: x.does, facts: [x.flags ? `flags: ${x.flags}` : 'no flags', x.cycles, x.note].filter(Boolean).join(' · '), where: machinehelp.port(machine, x.port) };
   const rst = x.restart !== null && x.restart !== undefined ? machinehelp.restart(machine, x.restart) : '';
   if (rst) x.does += `: ${rst}`;
-  const at = !rst && x.address !== null && x.address !== undefined ? machinehelp.where(machine, x.address) : null;
+  let at = !rst && x.address !== null && x.address !== undefined ? machinehelp.where(machine, x.address) : null;
+  if (at && at.name === 'RAM' && cpuhelp.fromMemory(cpu)) at = null;                              // nothing new: most of what a program uses
   return { name: x.name ? `${x.name} ${x.form}`.trim() : own.map((v) => v.toString(16).toUpperCase().padStart(2, '0')).join(' '), does: x.does,
     facts: [x.name && (x.flags ? `flags: ${x.flags}` : 'no flags'), x.cycles, x.note].filter(Boolean).join(' · '),
     where: at ? `${symbols.hex(x.address)} is in ${symbols.hex(at.from)}-${symbols.hex(at.to)}: ${at.name}${at.kind === 'rom' && x.writes ? ' (a write goes to the RAM under a ROM, if there is one)' : ''}` : '' };
 }
 
-/** The (?) page's content: with the program's places and the program counter as they are now. */
-function helpPage(machine, pc) {
+/** The (?) page's content: with the program's places and the program counter as they are now. names: placedNames, on the machines without fixed places. */
+function helpPage(machine, pc, names) {
   const kit = kitOf(machine), t = targetOf(machine), mem = kit.desc.memory || {};
-  let segments = [];
-  if (t) try { const f = memory.locate(mem, { program: t.program, dir: t.dir, map: t.map }).file; if (f) segments = memory.segments(mem, fs.readFileSync(f, 'utf8')); } catch { /* no map: no places */ }
+  let segments = [], place = '';
+  if (t && relocate.moves(mem.read)) {
+    if (names && names.image && names.bases) segments = relocate.segments(names.image, names.bases);
+    else place = 'Programs have no fixed place on this machine: start yours, then press ? again to see where it is.';
+  } else
+    if (t) try { const f = memory.locate(mem, { program: t.program, dir: t.dir, map: t.map }).file; if (f) segments = memory.segments(mem, fs.readFileSync(f, 'utf8')); } catch { /* no map: no places */ }
   const files = machinehelp.library(vscode.workspace.getConfiguration('retroWorkbench').get('libraryFolder', ''));
-  return { kind: 'help', ...machinehelp.help(machine, { segments, pc, files }), set: cpuhelp.list(kit.desc.cpu, machine) };
+  return { kind: 'help', ...machinehelp.help(machine, { segments, pc, files }), place, set: cpuhelp.list(kit.desc.cpu, machine) };
 }
 
 async function renderInspector(machine) {
@@ -1750,11 +1755,12 @@ async function openInspector(machine, goto) {
       }
     }
     if (hasHelp(machine) && rows.length) {
-      // Fuse prints no bytes: read them
+      // Fuse and the 68000's servers print no bytes: read them
+      const cpu = kit.desc.cpu, most = cpuhelp.longest(cpu), words = cpuhelp.fromMemory(cpu);
       let ram = null;
-      const from = Math.min(...rows.map((x) => x.addr)), to = Math.min(Math.max(...rows.map((x) => x.addr)) + 4, 0x10000);
-      if (rows.some((x) => !cpuhelp.lineBytes(x.text).length) && to - from <= 256) ram = await readBytes(from, to - from).catch(() => null);
-      for (const x of rows) x.why = explain(machine, x.text, ram && ram.slice(x.addr - from, x.addr - from + 4));
+      const from = Math.min(...rows.map((x) => x.addr)), to = Math.min(Math.max(...rows.map((x) => x.addr)) + most, words ? 0x1000000 : 0x10000);
+      if ((words || rows.some((x) => !cpuhelp.lineBytes(x.text).length)) && to - from <= 256) ram = await readBytes(from, to - from).catch(() => null);
+      for (const x of rows) x.why = explain(machine, x.text, ram && ram.slice(x.addr - from, x.addr - from + most), x.addr);
     }
     for (const x of rows) { const l = lineOf(n, x.addr); if (l && l.name !== last) x.source = `${l.name}  ${l.code}`; last = l && l.name; }
     const { setRegister, registers } = inspector.capabilities(insp.tools);
@@ -1876,7 +1882,9 @@ async function openInspector(machine, goto) {
         // the program counter only while the machine stands still: a running one is somewhere else already
         let pc = null;
         if (insp.stopped && caps.registers) try { const r = await call(caps.registers); if (!r.isError) pc = debugtext.pcOf(r.text); } catch { /* no emulator: the page works without */ }
-        post({ ...helpPage(machine, pc), open: true });
+        let names = null;
+        if (insp.tools.length && relocate.moves((kit.desc.memory || {}).read)) try { names = await placed(); } catch { /* no emulator */ }
+        post({ ...helpPage(machine, pc, names), open: true });
         return;
       }
       if (m.cmd === 'book') {

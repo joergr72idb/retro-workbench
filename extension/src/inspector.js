@@ -151,7 +151,7 @@ ${help ? `<section id="help" hidden>
   <table id="hover"></table>
   <details open id="hmapbox"><summary>Memory map</summary><table id="hmap"></table></details>
   <details id="hportbox" hidden><summary>Ports</summary><table id="hport"></table></details>
-  <details id="hrstbox" hidden><summary>Restarts</summary><table id="hrst"></table></details>
+  <details id="hrstbox" hidden><summary id="hrsthead">Restarts</summary><table id="hrst"></table></details>
   <details open><summary>Instructions of the ${esc(help.cpu)}</summary>
     <div class="row"><input id="hfind" size="24" placeholder="${esc(help.find)}"> <span id="hcount"></span></div>
     <div id="hlist"><table id="hset"></table></div>
@@ -323,12 +323,14 @@ ${help ? `<section id="help" hidden>
         if (r.kind !== 'io') look.append(small('Look', 'look', { addr: r.from }, 'the bytes there now'));
         tr.append(el('td', r.from + '-' + r.to.slice(1), 'mono'), el('td', r.name, r.kind), t, look, source(r.source)); $('hmap').append(tr);
       }
+      if (m.place) { const tr = el('tr'), td = el('td', m.place); td.colSpan = 5; tr.append(td); $('hmap').append(tr); }
+      $('hrsthead').textContent = m.calls || 'Restarts';
       for (const r of m.ports || []) { const tr = el('tr'); tr.append(el('td', r.ports, 'mono'), el('td', r.name, 'io'), el('td', r.text), source(r.source)); $('hport').append(tr); }
       for (const r of m.restarts || []) { const tr = el('tr'); tr.append(el('td', r.name, 'mono'), el('td', r.text), source(r.source)); $('hrst').append(tr); }
       $('hportbox').hidden = !$('hport').rows.length; $('hrstbox').hidden = !$('hrst').rows.length;
       if (!$('hset').rows.length) for (const r of m.set) {
         const tr = el('tr'); tr.dataset.find = (r.name + ' ' + r.does + ' ' + r.forms.map((f) => f.form + ' ' + (f.all || f.op)).join(' ')).toLowerCase();
-        const f = el('td', undefined, 'form'); for (const x of r.forms) { const d = el('div', x.op + ' ' + r.name + ' ' + x.form.padEnd(8) + ' ' + x.cycles + (x.note ? ' *' : '')); d.title = [x.all, x.note].filter(Boolean).join('\\n'); f.append(d); }
+        const f = el('td', undefined, 'form'); for (const x of r.forms) { const d = el('div', x.op + ' ' + r.name + (x.form[0] === '.' ? '' : ' ') + x.form.padEnd(8) + ' ' + x.cycles + (x.note ? ' *' : '')); d.title = [x.all, x.note].filter(Boolean).join('\\n'); f.append(d); }
         tr.append(el('td', r.name, 'label'), el('td', r.does + (r.isNew ? ' (not on a 6502)' : '')), el('td', r.flags || 'no flags', 'mono'), f); $('hset').append(tr);
       }
       $('help').hidden = false; if (!again) $('help').scrollIntoView({ block: 'start' });

@@ -7,6 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const { HUNK, hunks, hex } = require('./symbols');
 const { bytes, json } = require('./debugtext');
+const { tosHeader, qdosXtcc } = require('./memory');
 
 const SAMPLE = 48;
 
@@ -17,7 +18,7 @@ const KINDS = {
     read(program) {
       const b = fs.readFileSync(program);
       if (b.length < 28 || b.readUInt16BE(0) !== 0x601A) return null;
-      return { code: b.subarray(28), codeEnd: b.readUInt32BE(2) };
+      return { code: b.subarray(28), codeEnd: b.readUInt32BE(2), size: tosHeader(b).total };
     },
     async places(io) {
       const sys = await io.long(0x4F2);
@@ -31,7 +32,7 @@ const KINDS = {
   },
   // QDOS: the job table, from the server's jobs tool; code and data are one piece
   'qdos-xtcc': {
-    read: (program) => ({ code: fs.readFileSync(program) }),
+    read(program) { const b = fs.readFileSync(program); let size = b.length; try { size = qdosXtcc(b).total; } catch { /* no dataspace known */ } return { code: b, size }; },
     async places(io) { return [...(await io.text('jobs', {})).matchAll(/\bcode \$([0-9A-F]+)/g)].map((m) => [parseInt(m[1], 16)]); },
   },
   // DOS: the owners of the memory blocks; a program's code starts 100h after its PSP
@@ -123,4 +124,10 @@ function place(names, bases) {
   return out;
 }
 
-module.exports = { moves, image, samples, find, place };
+/** What the program takes there, as memory.segments: one piece, or the Amiga's hunks. */
+function segments(img, bases) {
+  const list = img.hunks ? img.hunks.map((h, i) => ({ name: `hunk ${i}`, start: bases[i], size: h.size })) : [{ name: 'program', start: bases[0], size: img.size || 0 }];
+  return list.filter((x) => x.start !== undefined && x.size > 0).map(({ name, start, size }) => ({ name, start, end: start + size - 1 }));
+}
+
+module.exports = { moves, image, samples, find, place, segments };
