@@ -12,10 +12,11 @@
 #   RWB_INSPECT=chips_c64 tools/itest.sh     and on the C64: the SID, a sprite, what only VICE knows
 #   RWB_INSPECT=chips_apple2 (chips_pc, chips_ql, chips_zx) tools/itest.sh   and on the other four, with one program for all
 #   RWB_INSPECT=chips_st tools/itest.sh      and on the Atari ST: colours, the sound chip, the timers' start values
+#   RWB_INSPECT=updates tools/itest.sh      old kits and an old workbench go to their newest versions (needs the network)
 #   RWB_VSIX=../dist/retro-workbench-0.1.12.vsix tools/itest.sh   the same tests on the installed package
 set -e
 case "$1" in
-    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
     -*) echo "itest: unknown option $1 (the only argument is a work folder)" >&2; exit 2 ;;
 esac
 EXT=$(cd "$(dirname "$0")/.." && pwd)
@@ -74,6 +75,34 @@ if [ -n "$M" ] && [ -z "$RWB_PROJECT" ]; then
     mkdir -p "$RWB_PROJECT/.vscode"
     printf '{ "retroWorkbench.kitFolders": ["%s"], "retroWorkbench.searchNearProject": false }\n' "$FAMILY" > "$RWB_PROJECT/.vscode/settings.json"
 fi
+if [ "$RWB_INSPECT" = updates ]; then
+    RWB_PROJECT=$W/updates
+    rm -rf "$W/updates" "$W/workbench"
+    mkdir -p "$W/updates/kits" "$W/updates/.vscode" "$W/updates/workbench/repo"
+    for x in zx-spectrum-and-spectranet:v1.11 amiga-and-fujinet:v1.10; do
+        d=$W/updates/kits/development-kit-${x%:*}
+        git clone -q "$FAMILY/development-kit-${x%:*}" "$d"
+        git -C "$d" -c advice.detachedHead=false checkout -q "${x#*:}"
+    done
+    git -C "$W/updates/kits/development-kit-zx-spectrum-and-spectranet" remote set-url origin https://github.com/joergr72idb/development-kit-zx-spectrum-and-spectranet.git
+    # a workbench 0.1.999: a repository with that tag, and the package with that number
+    U=$W/updates/workbench
+    git -C "$U/repo" init -q
+    git -C "$U/repo" -c user.name=itest -c user.email=itest@example.com commit -q --allow-empty -m test
+    git -C "$U/repo" tag v0.1.999
+    python3 -I - "$(ls -t "$EXT"/dist/*.vsix "$EXT"/../dist/*.vsix 2>/dev/null | head -1)" "$U/retro-workbench-0.1.999.vsix" <<'PY'
+import re, sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as a, zipfile.ZipFile(sys.argv[2], "w", zipfile.ZIP_DEFLATED) as b:
+    for n in a.namelist():
+        d = a.read(n)
+        if n == "extension/package.json": d = re.sub(rb'"version": "[^"]+"', b'"version": "0.1.999"', d, count=1)
+        if n == "extension.vsixmanifest": d = re.sub(rb'(<Identity[^>]*Version=")[^"]+', rb'\g<1>0.1.999', d)
+        b.writestr(n, d)
+PY
+    python3 -I -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest() + "  retro-workbench-0.1.999.vsix")' "$U/retro-workbench-0.1.999.vsix" > "$U/SHA256SUMS"
+    printf '{ "retroworkbench": "0.1", "name": "Update test", "machines": {} }\n' > "$RWB_PROJECT/retroworkbench.json"
+    printf '{ "retroWorkbench.kitFolders": ["%s"], "retroWorkbench.searchNearProject": false, "retroWorkbench.checkForUpdates": false }\n' "$W/updates/kits" > "$RWB_PROJECT/.vscode/settings.json"
+fi
 if [ -n "$RWB_PROJECT" ]; then
     # a real project (RWB_PROJECT=folder): kits found as in daily use, every target built and shot
     PROJECT=$(cd "$RWB_PROJECT" && pwd)
@@ -127,7 +156,7 @@ close_window() {
 }
 trap close_window INT TERM
 RWB_SCREENSHOT_MODE=${RWB_SCREENSHOT:+1} RWB_READY_FILE="$W/ready" RWB_DONE_FILE="$W/done" \
-RWB_INSPECT=$RWB_INSPECT RWB_INSTALLED=${RWB_VSIX:+$W/extensions} RWB_PROJECT_MODE=${RWB_PROJECT:+1} RESULT_FILE="$W/result.json" "$CODE" $SHOTARGS --wait --new-window --disable-workspace-trust --skip-welcome --skip-release-notes \
+RWB_EXTENSIONS="$W/extensions" RWB_INSPECT=$RWB_INSPECT RWB_INSTALLED=${RWB_VSIX:+$W/extensions} RWB_PROJECT_MODE=${RWB_PROJECT:+1} RESULT_FILE="$W/result.json" "$CODE" $SHOTARGS --wait --new-window --disable-workspace-trust --skip-welcome --skip-release-notes \
   --user-data-dir "$W/user" --extensions-dir "$W/extensions" \
   --extensionDevelopmentPath="$DEV" --extensionTestsPath="$EXT/test/integration/index.js" "$PROJECT" \
   > "$W/vscode.log" 2>&1 &

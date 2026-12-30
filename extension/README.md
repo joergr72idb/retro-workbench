@@ -43,7 +43,17 @@ folder of the settings, or into a chosen folder, which is then added to
 `retroWorkbench.kitFolders`. A folder of that name that is there already is left alone.
 Each kit comes at its **newest version tag** (`v1.0`, ...: a tested set - the setup pins every
 tool, the tag's message lists them); a kit without tags comes at its newest state. The kit is
-then on no branch; `git fetch --tags && git checkout v1.1` in its folder takes a newer set.
+then on no branch; an update (below) takes it to a newer set.
+
+**Updates** (2026-12-30): the first line of the view shows the workbench's version, each kit's row its
+own (`v1.11`; `v1.11+2`: two commits later). Once a day the workbench asks GitHub for the list of
+versions (`git ls-remote`; nothing about you or your project is sent; setting
+`retroWorkbench.checkForUpdates` switches it off, **Check for updates** in the `...` menu asks now).
+Newer ones stand on top of the view: a click takes a kit to its newest version tag, or downloads the
+workbench's new package, checks it against the release's `SHA256SUMS` and installs it. A kit with
+files you have changed, or commits of your own, is left alone and the notice says so. What a kit has
+built stays; when a new version needs a tool built again, the notice says that and **Build again**
+runs only that part of the setup in a terminal. **What is new** shows the versions' own notes.
 **Set up** (a not-ready machine's button, its menu, or for several kits from the `...` menu) runs
 each kit's `setup.linux` / `setup.macos` script from its `retrokit.json`, one after another in a
 terminal: they build the tools into the kit and never use sudo, a missing system package comes as
@@ -65,6 +75,13 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
   for MCP** (`make mcp` in a terminal, then the extension connects to the kit's MCP server over stdio)
   and **Call an MCP tool** (pick a tool, give its arguments as JSON; text goes to the output
   "Retro Workbench", screenshots to the panel).
+- **A picture big** (2026-12-30): a click on a picture in the shots panel or the inspector shows it as
+  large as the page; the arrow keys go to the next machine, **Whole window** puts the page over all
+  editors, Esc goes back. **Run** on a card (and in the big view) opens the emulator in its own
+  window. The program starts from its beginning there: the picture came from a hidden run that has
+  ended.
+- **Open the Investigator** (the magnifying glass of the Atari XL and the C64, 2026-12-30): the inspector,
+  right at its Investigator. Without the emulator it says so, and goes there after **Start emulator**.
 - **Open the inspector** (on a machine with an MCP server, or from the command palette): a panel
   per machine over the kit's MCP server (stdio). Start emulator (`make mcp` in a terminal) or
   Connect, then: the text screen (Refresh, or every second; machines without a text screen tool,
@@ -187,7 +204,7 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
   blinking cursor raises no alarm; another size counts as changed) and the text screen line by line
   (trailing blanks ignored). The card says "same picture; same text", or what changed with the
   first lines gone (`-`) and new (`+`), and shows the good shot under it. **Verify** names the
-  machines whose screen changed. The panel's only script is these buttons (a nonce in its
+  machines whose screen changed. The panel runs only its own script (a nonce in its
   content security policy).
 - **Compiler messages in the Problems view**: after each build the workbench reads the output of
   cc65, ca65, SDCC (with its assembler sdasz80), GCC, vbcc and vasm (Amiga), Open Watcom (PC),
@@ -246,7 +263,7 @@ GitHub repository.
 
 ```sh
 python3 -I tools/package.py
-code --install-extension ../dist/retro-workbench-0.1.19.vsix
+code --install-extension ../dist/retro-workbench-0.1.20.vsix
 ```
 
 Raise `version` in `package.json` for a new release: VS Code installs a .vsix over an older
@@ -372,8 +389,9 @@ New project, step by step: where it goes, the machines, the result (the project 
 tools/test.sh      # unit tests: kits, project file, command filling, runner, MCP client, panel
 tools/itest.sh     # in a real VS Code: 4 machines built and shot, MCP against a running C64 emulator
 RWB_INSPECT=chips tools/itest.sh   # the Chips panel and changed registers (also: chips_amiga, chips_c64, chips_st, chips_apple2, chips_pc, chips_ql, chips_zx, investigate, freeze)
+RWB_INSPECT=updates tools/itest.sh # old kits and an old workbench go to newer versions (clones of its own; needs the network)
 RWB_PROJECT=../../my-game tools/itest.sh   # a real project: every target built and shot
-RWB_VSIX=../dist/retro-workbench-0.1.19.vsix tools/itest.sh   # the same on the installed package
+RWB_VSIX=../dist/retro-workbench-0.1.20.vsix tools/itest.sh   # the same on the installed package
 tools/tour.sh ../docs/images/new   # the docs' screenshots, from real runs (see below)
 ```
 
@@ -401,7 +419,7 @@ project, three hidden emulators at a time (about a minute); its `core/main.c` ha
 
 ## Status
 
-Version 0.1.19 (2026-12-30). Everything above works on Linux with all nine kits; macOS (Apple Silicon)
+Version 0.1.20 (2026-12-30). Everything above works on Linux with all nine kits; macOS (Apple Silicon)
 was tested with earlier versions, Windows (WSL2) in part: install, Get kits and the kits' setups. The upload to the
 M4 card runs on a real CPC 6128 (2026-12-29). What is new and what is still open:
 [docs/FEATURES.md](../docs/FEATURES.md).

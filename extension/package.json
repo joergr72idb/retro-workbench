@@ -2,7 +2,7 @@
   "name": "retro-workbench",
   "displayName": "Retro Workbench",
   "description": "One dashboard for the retro development kits: check, build, run and screenshot a program on several 8-bit and 16-bit machines, and drive a running emulator through the kit's MCP server.",
-  "version": "0.1.19",
+  "version": "0.1.20",
   "publisher": "joergr72idb",
   "license": "GPL-3.0-or-later",
   "repository": { "type": "git", "url": "https://github.com/joergr72idb/retro-workbench" },
@@ -71,6 +71,9 @@
       { "command": "retroWorkbench.mcpStart", "title": "Start the emulator for MCP (make mcp)", "category": "Retro Workbench", "icon": "$(debug-alt)" },
       { "command": "retroWorkbench.mcpCall", "title": "Call an MCP tool", "category": "Retro Workbench", "icon": "$(symbol-method)" },
       { "command": "retroWorkbench.inspect", "title": "Open the inspector (screen, keys, memory, breakpoints)", "category": "Retro Workbench", "icon": "$(inspect)" },
+      { "command": "retroWorkbench.investigate", "title": "Open the Investigator (search values, change memory, freeze)", "category": "Retro Workbench", "icon": "$(search)" },
+      { "command": "retroWorkbench.checkUpdates", "title": "Check for updates (kits and workbench)", "category": "Retro Workbench", "icon": "$(cloud)" },
+      { "command": "retroWorkbench.update", "title": "Update", "category": "Retro Workbench", "icon": "$(cloud-download)" },
       { "command": "retroWorkbench.mcpDisconnect", "title": "Disconnect MCP", "category": "Retro Workbench", "icon": "$(debug-disconnect)" },
       { "command": "retroWorkbench.stop", "title": "Stop (make stop)", "category": "Retro Workbench", "icon": "$(debug-stop)" },
       { "command": "retroWorkbench.newProject", "title": "New project (the kits' make new: one program for the machines you pick)", "category": "Retro Workbench", "icon": "$(add)" },
@@ -123,6 +126,7 @@
         { "command": "retroWorkbench.keepAllGood", "when": "view == retroWorkbench.machines", "group": "project@3" },
         { "command": "retroWorkbench.getKits", "when": "view == retroWorkbench.machines", "group": "kits@1" },
         { "command": "retroWorkbench.setupKit", "when": "view == retroWorkbench.machines", "group": "kits@2" },
+        { "command": "retroWorkbench.checkUpdates", "when": "view == retroWorkbench.machines", "group": "kits@3" },
         { "command": "retroWorkbench.generateMcp", "when": "view == retroWorkbench.machines", "group": "agents@1" },
         { "command": "retroWorkbench.syncAgents", "when": "view == retroWorkbench.machines", "group": "agents@2" },
         { "command": "retroWorkbench.report", "when": "view == retroWorkbench.machines", "group": "help@1" }
@@ -149,6 +153,10 @@
         { "command": "retroWorkbench.stop", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "1_run@4" },
         { "command": "retroWorkbench.mcpStart", "when": "view == retroWorkbench.machines && viewItem =~ /^machine.*-mcp/", "group": "2_mcp@1" },
         { "command": "retroWorkbench.inspect", "when": "view == retroWorkbench.machines && viewItem =~ /^machine.*-mcp/", "group": "2_mcp@0" },
+        { "command": "retroWorkbench.investigate", "when": "view == retroWorkbench.machines && viewItem =~ /^machine.*-investigate/", "group": "inline@5" },
+        { "command": "retroWorkbench.investigate", "when": "view == retroWorkbench.machines && viewItem =~ /^machine.*-investigate/", "group": "2_mcp@0" },
+        { "command": "retroWorkbench.update", "when": "view == retroWorkbench.machines && viewItem =~ /^machine.*-update/", "group": "3_kit@0" },
+        { "command": "retroWorkbench.update", "when": "view == retroWorkbench.machines && viewItem == update", "group": "inline" },
         { "command": "retroWorkbench.mcpCall", "when": "view == retroWorkbench.machines && viewItem =~ /^machine.*-mcp/", "group": "2_mcp@2" },
         { "command": "retroWorkbench.mcpDisconnect", "when": "view == retroWorkbench.machines && viewItem =~ /^machine.*-connected/", "group": "2_mcp@3" },
         { "command": "retroWorkbench.checkPorts", "when": "view == retroWorkbench.machines && viewItem =~ /^machine/", "group": "1_run@5" },
@@ -186,6 +194,11 @@
         "retroWorkbench.shotMs": {
           "type": "integer", "default": 8000, "minimum": 1,
           "description": "How long a shot runs, in milliseconds, when the project file says nothing."
+        },
+        "retroWorkbench.checkForUpdates": {
+          "type": "boolean",
+          "default": true,
+          "description": "Look once a day for newer versions of the kits and of the workbench (git asks GitHub for the list of versions; nothing about you or your project is sent). Nothing is installed without your click."
         },
         "retroWorkbench.realMachines": {
           "type": "object", "default": {}, "scope": "machine", "additionalProperties": { "type": "string" },

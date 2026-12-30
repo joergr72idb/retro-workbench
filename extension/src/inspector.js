@@ -4,6 +4,7 @@
 'use strict';
 const { esc } = require('./panel');
 const { HOWS } = require('./investigate');
+const bigview = require('./bigview');
 
 /** The tools a server offers, by what the inspector needs: { screen, type, key, ... } (null = none). */
 function capabilities(tools) {
@@ -83,7 +84,7 @@ function startText(type, program) {
   return type.replace(/\{file\}/g, () => file).replace(/\{NAME\}/g, () => file.replace(/\.[^.]*$/, '').toUpperCase());
 }
 
-function html({ name, machine, caps, typed, keyTool, joyTool, investigate, nonce, cspSource }) {
+function html({ name, machine, caps, typed, keyTool, joyTool, investigate, goto, nonce, cspSource }) {
   const off = (ok, why) => (ok ? '' : ` disabled title="${esc(why)}"`);
   const none = (tool) => `this kit's MCP server has no ${tool}`;
   const keyBtn = (which, label) => {
@@ -118,7 +119,7 @@ function html({ name, machine, caps, typed, keyTool, joyTool, investigate, nonce
   .label { color: var(--vscode-symbolIcon-functionForeground, #b180d7); font-weight: bold; } .pc { background: var(--vscode-editor-stackFrameHighlightBackground, #ffff0033); }
   table { border-collapse: collapse; font-family: var(--vscode-editor-font-family, monospace); font-size: 12px; } td { padding: 2px 10px 2px 0; } .changed { color: var(--vscode-charts-orange, #d18616); font-weight: bold; }
   .wide { grid-column: 1 / -1; } .gap { display: inline-block; width: 5em; } .gap button, #chips button { padding: 0 5px; font-size: 11px; } .two { width: 10.5em; } #chips summary { cursor: pointer; margin: 8px 0 2px; font-weight: 600; } #chips .writer { opacity: .75; white-space: nowrap; } .swatch { display: inline-block; width: 1em; height: 1em; margin-right: 5px; vertical-align: -2px; border: 1px solid #888; } #chips td { vertical-align: top; padding-right: 8px; } #chips td:nth-child(-n+3) { white-space: nowrap; } #chips { columns: 330px; column-gap: 16px; } #chips.broad { columns: 540px; } #chips:not(.broad) > details { break-inside: avoid-column; } #chips button { white-space: nowrap; visibility: hidden; } #chips tr:hover button, #chips button:focus { visibility: visible; } #chips tr:hover { background: #8882; } .half { display: inline-block; width: 5.2em; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 10px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 10px; }${bigview.css()}
 </style></head>
 <body>
 <section>
@@ -135,7 +136,8 @@ function html({ name, machine, caps, typed, keyTool, joyTool, investigate, nonce
     <button data-cmd="out"${off(caps.out, none('step out'))} title="run to the end of this subroutine">Step out</button>
     <button data-cmd="registers"${off(caps.registers, none('registers'))}>Registers</button>
   </div>
-  <div id="where"></div>
+  <div id="where"></div>${goto === 'investigator' && !investigate ? `
+  <div id="later">${esc(caps.memory ? 'The Investigator needs a newer kit: Check for updates finds it.' : 'The Investigator needs the running emulator: press Start emulator.')}</div>` : ''}
   <pre id="cline" hidden></pre>
   <pre id="regs" hidden></pre>
   <div class="row" id="setrow" hidden><select id="rname" title="register or flag"></select> <input id="rvalue" size="10" title="$05, 5, or for the program counter also a name or main.c:24">
@@ -193,7 +195,7 @@ function html({ name, machine, caps, typed, keyTool, joyTool, investigate, nonce
     <button data-cmd="bpclear"${off(bp && bp.clear, none('breakpoint clear'))}>Clear</button></div>
   <pre id="out"></pre>
 </section>${investigate ? `
-<section class="wide">
+<section class="wide" id="investigator">
   <h3 title="for any program, without its source">Investigator</h3>
   <div class="row">The value
     <select id="ihow">${Object.entries(HOWS).map(([k, h]) => `<option value="${k}">${esc(h.label)}</option>`).join('')}</select>
@@ -259,6 +261,8 @@ function html({ name, machine, caps, typed, keyTool, joyTool, investigate, nonce
     $('cbytes').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.querySelector('[data-cmd=change]').click(); });
     $('caddr').addEventListener('input', () => { delete document.querySelector('[data-cmd=change]').dataset.size; });
   }
+  const goto = (id) => { const s = $(id); if (s) { s.scrollIntoView({ block: 'start' }); const f = s.querySelector('select, input, button'); if (f) f.focus({ preventScroll: true }); } };${goto ? `
+  goto(${JSON.stringify(goto)});` : ''}${bigview.script('#screenimg')}
   const folded = {};       // the chips' groups that are closed
   const small = (label, cmd, data, title) => { const x = el('button', label); x.dataset.cmd = cmd; Object.assign(x.dataset, data); x.title = title; return x; };
   let wbusy = false;
@@ -268,6 +272,7 @@ function html({ name, machine, caps, typed, keyTool, joyTool, investigate, nonce
   window.addEventListener('message', (e) => {
     const m = e.data;
     if (m.kind === 'status') { $('status').textContent = m.text; $('status').className = m.error ? 'err' : ''; }
+    if (m.kind === 'goto') goto(m.id);
     if (m.kind === 'screen') {
       busy = false;
       if (m.image) { $('screenimg').src = m.image; $('screenimg').style.display = 'block'; }

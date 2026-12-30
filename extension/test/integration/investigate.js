@@ -13,7 +13,7 @@ module.exports = async function investigate(api, step, m) {
     const kit = api.kitOf(m), t = api.targetOf(m), log = [], ac = new AbortController();
     const emu = sh(`make mcp MCP_HIDDEN=1 PROGRAM='${t.program}'`, kit.dir, { signal: ac.signal });
     try {
-      const insp = await api.openInspector(m);
+      const insp = await api.openInvestigator(m);              // the view's button, before the emulator is up
       insp.watch.length = 0;
       const last = (kind) => [...insp.posted].reverse().find((x) => x.kind === kind);
       const ask = async (x, kind) => {
@@ -32,6 +32,8 @@ module.exports = async function investigate(api, step, m) {
       }
       assert.ok(e > 0, 'the game did not start');
       assert.match(insp.panel.webview.html, /<h3[^>]*>Investigator<\/h3>/);
+      assert.match(insp.panel.webview.html, /goto\("investigator"\)/);
+      assert.ok(!insp.goto, 'only the first page goes there');
       assert.ok((await ask({ cmd: 'search', fresh: false, how: 'is', value: '3' }, 'hits')).error, 'nothing to search on in');
       assert.ok((await ask({ cmd: 'search', fresh: true, how: 'is', value: '300', size: 1 }, 'hits')).error, 'a value that does not fit');
 

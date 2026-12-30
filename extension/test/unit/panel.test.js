@@ -50,3 +50,13 @@ test('every kit here names a vendor with a sign, and credits with name, role and
     }
   }
 });
+
+test('panel: Run and the big view, only with a script', () => {
+  const s = [{ machine: 'c64', name: 'C64', state: 'ok', png: '/s/shot.png' }];
+  const h = html(s, { nonce: 'n0' });
+  assert.match(h, /<button data-go="c64"/);
+  assert.match(h, /<section [^>]*data-run="c64"/);
+  assert.match(h, /big\.id = 'big'/);
+  assert.doesNotMatch(html(s), /data-go|data-run|#big|<script/);
+  assert.doesNotThrow(() => new Function(h.match(/<script nonce="n0">([\s\S]*?)<\/script>/)[1]));     // the page's code is code
+});

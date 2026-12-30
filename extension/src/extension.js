@@ -17,6 +17,7 @@ const inspector = require('./inspector');
 const symbols = require('./symbols');
 const nextline = require('./nextline');
 const investigate = require('./investigate');
+const updates = require('./updates');
 const freezes = require('./freezes');
 const clines = require('./lines');
 const relocate = require('./relocate');
@@ -51,6 +52,7 @@ const state = {
   disks: new Map(),    // machine -> { ok, image, when } or { ok: false, image, error } of its last disk image
   web: new Map(),      // 'machine:i' -> true while the web link's port answers (pollWeb)
   versions: new Map(), // machine -> [{ name, version }] from the kit's make versions (after a good make check)
+  at: new Map(),       // machine -> { tag, ahead } the kit's version, or { reason } (updates.local)
   notes: new Map(),    // machine -> the note lines of its make check (e.g. another SDCC than the tested one)
 };
 let serverOut = null;   // the server's own output channel, made at its first start
@@ -109,7 +111,11 @@ async function refresh() {
   state.otherKits = m.otherKits;
   for (const k of state.found.kits) state.status.set(k.desc.machine, 'checking');
   tree.changed();
+  // the first line of the view; none without kits: the view's welcome text stands there then
+  treeView.message = state.found.kits.length ? `Retro Workbench ${ctx.extension.packageJSON.version} · ${state.found.kits.length} kit${state.found.kits.length === 1 ? '' : 's'}` : undefined;
   await Promise.all(state.found.kits.map(async (k) => {
+    state.at.set(k.desc.machine, await updates.local(k.dir, run));
+    tree.changed();
     const r = await run(k.desc.commands.check, k.dir);
     state.status.set(k.desc.machine, r.code === 0 ? 'ready' : 'not ready');
     if (r.code !== 0) out.appendLine(`[${k.desc.machine}] make check: not ready\n${r.output.trim()}`);
@@ -144,6 +150,10 @@ class Tree {
   getChildren(node) {
     if (!node) {
       const groups = [];
+      const news = updateList();
+      if (news.length) groups.push({ kind: 'group', id: 'updates', label: news.length === 1 ? 'Update' : `${news.length} updates`, items: news.map((u) => ({ kind: 'detail', label: `${u.name} ${u.to}`, description: `you have ${u.from}`, icon: 'cloud-download', contextValue: 'update', machine: u.machine, workbench: !u.machine,
+        tooltip: u.machine ? `click: brings the kit to ${u.to}\n${kitOf(u.machine).dir}\nfiles you have changed stay as they are` : `click: downloads and installs ${u.to}`,
+        command: { command: 'retroWorkbench.update', title: 'Update', arguments: [u.machine ? { machine: u.machine } : { workbench: true }] } })) });
       if (state.project) groups.push({ kind: 'group', id: 'targets', label: state.project.name, items: [...(state.server ? [{ kind: 'server' }] : []), ...state.targets.map((t) => machineNode(t.machine))] });
       const others = state.project ? state.otherKits : state.found.kits;
       if (others.length) groups.push({ kind: 'group', id: 'kits', label: state.project ? 'Other kits' : 'Kits', items: others.map((k) => machineNode(k.desc.machine)) });
@@ -165,6 +175,7 @@ class Tree {
       it.id = `group:${node.id}`;
       it.contextValue = `group-${node.id}`;
       if (node.id === 'targets') it.iconPath = new vscode.ThemeIcon('project');
+      if (node.id === 'updates') it.iconPath = new vscode.ThemeIcon('cloud-download');
       if (node.id === 'problems') it.iconPath = new vscode.ThemeIcon('warning');
       return it;
     }
@@ -181,7 +192,8 @@ class Tree {
       }
       const st = state.busy.get(node.machine) || state.status.get(node.machine) || '';
       const connected = state.mcp.has(node.machine);
-      it.description = st + (connected ? ' · MCP' : '');
+      const at = state.at.get(node.machine), to = updateList().find((u) => u.machine === node.machine);
+      it.description = [st, at && at.tag && `${at.tag}${at.ahead ? `+${at.ahead}` : ''}${to ? ` (${to.to} is out)` : ''}`, connected && 'MCP'].filter(Boolean).join(' · ');
       // the vendor's sign; while busy the spinner, a kit that is not ready its error mark
       const sign = vendorIcon(kit.desc);
       it.iconPath = state.busy.has(node.machine) || st === 'checking' ? new vscode.ThemeIcon('loading~spin')
@@ -191,7 +203,8 @@ class Tree {
         `**${kit.desc.name}** (${kit.desc.machine})\n\n${kit.dir}\n\n` +
         (st === 'not ready' ? 'make check says the kit is not ready: **Set up** runs its setup script.' : ''));
       it.contextValue = 'machine' + (kit.desc.mcp ? '-mcp' : '') + (connected ? '-connected' : '') + (st === 'not ready' ? '-notready' : '')
-        + (state.project && !state.targets.some((t) => t.machine === node.machine) && newproject.newKits([kit]).length ? '-spare' : '');
+        + (state.project && !state.targets.some((t) => t.machine === node.machine) && newproject.newKits([kit]).length ? '-spare' : '')
+        + (kit.desc.mcp && investigate.MACHINES[node.machine] ? '-investigate' : '') + (to ? '-update' : '');
       return it;
     }
     const it = new vscode.TreeItem(node.label, vscode.TreeItemCollapsibleState.None);
@@ -1088,6 +1101,11 @@ async function setupKits(machines, opts = {}) {
   }
   if (skipped.length) vscode.window.showWarningMessage(skipped.join('\n'));
   if (!items.length) return null;
+  return setupTerminal(items, opts);
+}
+
+/** Runs these setup commands ([{ name, dir, command }]) one after another in a terminal; the kits are checked when it closes. */
+function setupTerminal(items, opts = {}) {
   const script = getkits.setupShell(items);
   if (opts.dry) return script;
   const term = vscode.window.createTerminal({ name: `Retro Workbench: setup (${items.length === 1 ? items[0].name : items.length + ' kits'})`, shellPath: '/bin/sh', shellArgs: ['-c', script], cwd: items[0].dir });
@@ -1098,6 +1116,122 @@ async function setupKits(machines, opts = {}) {
     refresh();
   });
   return term;
+}
+
+// ---- updates of the kits and of the workbench itself (updates.js) -------------------------
+/** What is newer than here, from the last look: [{ machine (none: the workbench), name, from, to }]. */
+function updateList() {
+  const seen = (ctx && ctx.globalState.get('updates')) || {};
+  const list = [], own = ctx ? ctx.extension.packageJSON.version : '';
+  if (updates.newer(seen.workbench, own)) list.push({ name: 'Retro Workbench', from: own, to: seen.workbench });
+  for (const k of state.found.kits) {
+    const m = k.desc.machine, at = state.at.get(m), to = (seen.kits || {})[m];
+    if (at && updates.newer(to, at.tag)) list.push({ machine: m, name: k.desc.name, from: at.tag, to });
+  }
+  return list;
+}
+
+/** Asks GitHub (git ls-remote: only the list of versions) and remembers the answer. show: say it when all is new too. */
+async function checkUpdates({ show = false, workbenchUrl } = {}) {
+  const old = ctx.globalState.get('updates') || {};
+  const found = { at: Date.now(), kits: { ...old.kits }, workbench: old.workbench, told: old.told };
+  let answers = 0;
+  const look = async () => Promise.all([
+    updates.workbench(run, ctx.extensionPath, { url: workbenchUrl }).then((v) => { if (v) { found.workbench = v; answers++; } }),
+    ...state.found.kits.filter((k) => (state.at.get(k.desc.machine) || {}).tag).map(async (k) => {
+      const t = await updates.remote(k.dir, run);
+      if (t) { found.kits[k.desc.machine] = t; answers++; }
+    })]);
+  if (show) await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: 'Looking for updates' }, look); else await look();
+  if (!answers) {                                            // no network: try again at the next start
+    out.appendLine('updates: no answer from GitHub');
+    if (show) vscode.window.showWarningMessage('Check for updates: no answer from GitHub. Is there a network?');
+    return updateList();
+  }
+  await ctx.globalState.update('updates', found);
+  const list = updateList(), text = list.map((u) => `${u.name} ${u.to}`).join(', ');
+  out.appendLine(`updates: ${text || 'everything is up to date'}`);
+  tree.changed();
+  // one notice for the same set of versions, the rows in the view stay
+  if (list.length && (show || found.told !== text)) {
+    await ctx.globalState.update('updates', { ...found, told: text });
+    vscode.window.showInformationMessage(`${list.length === 1 ? 'An update is' : `${list.length} updates are`} available: ${text}.`, list.length === 1 ? 'Update' : 'Choose...', 'Later')
+      .then((a) => { if (a && a !== 'Later') vscode.commands.executeCommand('retroWorkbench.update', list.length === 1 ? { machine: list[0].machine, workbench: !list[0].machine } : undefined); });
+  } else if (show) {
+    const no = state.found.kits.filter((k) => (state.at.get(k.desc.machine) || {}).reason);
+    vscode.window.showInformationMessage(`Everything is up to date: Retro Workbench ${ctx.extension.packageJSON.version}${no.length ? `. Not checked: ${no.map((k) => `${k.desc.name} (${state.at.get(k.desc.machine).reason})`).join('; ')}` : ` and ${state.found.kits.length} kits`}.`);
+  }
+  return list;
+}
+
+/** Once a day after the kits are found, unless the setting is off. */
+function autoCheck() {
+  if (!vscode.workspace.isTrusted || !vscode.workspace.getConfiguration('retroWorkbench').get('checkForUpdates', true)) return;
+  if (updates.due((ctx.globalState.get('updates') || {}).at)) checkUpdates().catch((e) => out.appendLine(`updates: ${e.message}`));
+}
+
+/** The update command: { machine }, { workbench: true }, or a choice of all. opts (tests): { quiet } no questions afterwards. */
+async function updateNow(arg, opts = {}) {
+  let list = updateList();
+  if (arg && arg.workbench) list = list.filter((u) => !u.machine);
+  else if (machineArg(arg)) list = list.filter((u) => u.machine === machineArg(arg));
+  else if (list.length > 1) {
+    const p = await vscode.window.showQuickPick(list.map((u) => ({ label: `${u.name} ${u.to}`, description: `you have ${u.from}`, picked: true, u })), { canPickMany: true, title: 'Update', placeHolder: 'Files you have changed stay as they are' });
+    list = (p || []).map((x) => x.u);
+    if (!list.length) return [];
+  }
+  if (!list.length) return checkUpdates({ show: true });
+  const kitsToo = list.filter((u) => u.machine), results = [];
+  for (const u of kitsToo) {
+    const kit = kitOf(u.machine);
+    if (state.busy.has(u.machine)) { results.push({ ...u, ok: false, reason: `busy (${state.busy.get(u.machine)}): try again afterwards` }); continue; }
+    const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Updating ${u.name}` }, () => updates.update(kit.dir, run, { log: (l) => out.appendLine(`[${u.machine}] ${l}`) }));
+    out.appendLine(`[${u.machine}] ${r.ok ? `${r.from} -> ${r.to}${r.rebuild.length ? `, to build again: ${r.rebuild.join(' ') || 'the whole setup'}` : ''}` : `not updated: ${r.reason}`}`);
+    if (r.ok) { state.mcp.get(u.machine)?.stop(); state.mcp.delete(u.machine); }     // the next call starts the new server
+    results.push({ ...u, ...r });
+  }
+  if (kitsToo.length) await refresh();
+  if (!opts.quiet) {
+    const bad = results.filter((r) => !r.ok), good = results.filter((r) => r.ok), again = good.filter((r) => r.rebuild.length);
+    if (bad.length) vscode.window.showWarningMessage(`Not updated: ${bad.map((r) => `${r.name}: ${r.reason}`).join('; ')}`);
+    if (good.length) vscode.window.showInformationMessage(`Updated: ${good.map((r) => `${r.name} ${r.to}`).join(', ')}. ${again.length ? `Parts of ${again.map((r) => r.name).join(', ')} have to be built again: close the emulator first, it runs in a terminal.` : 'Nothing has to be built again.'}`,
+      ...(again.length ? ['Build again'] : []), 'What is new').then(async (a) => {
+      if (a === 'Build again') buildAgain(again);
+      if (a === 'What is new') vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'markdown',
+        content: good.map((r) => `# ${r.name} ${r.from} -> ${r.to}\n\n${r.news.map((n) => `- **${n.tag}** ${n.text}`).join('\n')}\n`).join('\n') }));
+    });
+  }
+  if (list.some((u) => !u.machine)) results.push(await updateWorkbench(list.find((u) => !u.machine), opts));
+  return results;
+}
+
+/** Builds the parts again that the new versions name, in a terminal, then checks the kits. */
+function buildAgain(results) {
+  const items = [];
+  for (const r of results) {
+    const kit = kitOf(r.machine), c = updates.rebuildCommand(kit.desc, kit.dir, r.rebuild);
+    if (c.reason) vscode.window.showWarningMessage(c.reason); else items.push({ name: r.name, dir: kit.dir, command: c.command });
+  }
+  return items.length ? setupTerminal(items) : null;
+}
+
+async function updateWorkbench(u, opts = {}) {
+  try {
+    const file = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Retro Workbench ${u.to}` }, async () => {
+      const f = await updates.download(u.to, path.join(ctx.globalStorageUri.fsPath, 'download'), opts.download);
+      await vscode.commands.executeCommand('workbench.extensions.installExtension', vscode.Uri.file(f));
+      return f;
+    });
+    fs.unlinkSync(file);
+  } catch (e) {
+    out.appendLine(`Retro Workbench ${u.to}: ${e.stack || e.message}`);
+    vscode.window.showErrorMessage(`Retro Workbench ${u.to} was not installed: ${e.message}`, 'Open the release').then((a) => { if (a) vscode.env.openExternal(vscode.Uri.parse(`${updates.WORKBENCH}/releases/tag/v${u.to}`)); });
+    return { ...u, ok: false, reason: e.message };
+  }
+  out.appendLine(`Retro Workbench ${u.to} installed`);
+  if (!opts.quiet) vscode.window.showInformationMessage(`Retro Workbench ${u.to} is installed. It runs after a reload of this window; an emulator started from here stops then.`, 'Reload now', 'Later')
+    .then((a) => { if (a === 'Reload now') vscode.commands.executeCommand('workbench.action.reloadWindow'); });
+  return { ...u, ok: true };
 }
 
 // ---- web links (retrokit.json "web") ------------------------------------------------------
@@ -1205,7 +1339,9 @@ function showPanel() {
   shotPanel.onDidDispose(() => { shotPanel = null; watchWeb(); });
   // the page's only script: the "Keep as good" buttons
   shotPanel.webview.onDidReceiveMessage((m) => {
+    if (m && m.cmd === 'wide') vscode.commands.executeCommand('workbench.action.toggleMaximizeEditorGroup');
     if (!m || !kitOf(m.machine)) return;
+    if (m.cmd === 'run') vscode.commands.executeCommand('retroWorkbench.run', { machine: m.machine });
     if (m.cmd === 'keepGood') keepGood(m.machine);
     if (m.cmd === 'openWeb') openWeb(m.machine, m.web);
   });
@@ -1359,9 +1495,10 @@ async function renderInspector(machine) {
   insp.panel.webview.html = inspector.html({
     name: kitOf(machine).desc.name, machine, caps: inspector.capabilities(insp.tools),
     typed: inspector.startText((kitOf(machine).desc.mcp || {}).type, (targetOf(machine) || {}).program),
-    keyTool: by('press_key'), joyTool: by('joystick'), investigate: canInvestigate(machine, insp.tools),
+    keyTool: by('press_key'), joyTool: by('joystick'), investigate: canInvestigate(machine, insp.tools), goto: insp.goto,
     nonce: crypto.randomBytes(16).toString('base64'), cspSource: insp.panel.webview.cspSource,
   });
+  if (canInvestigate(machine, insp.tools)) insp.goto = null;       // shown: the next start stays at the top
 }
 
 /** The names of the machine's program, read again after a build: { names, why, file } (names null: none known, or not placed yet). */
@@ -1405,13 +1542,24 @@ async function placedNames(machine, insp, call, auto) {
   return Object.assign(n, { bases, why: `${n.count} names from ${from}, the program is at ${symbols.hex(bases[0], insp.sign)}` });
 }
 
-async function openInspector(machine) {
+/** The inspector, at its Investigator (the button in the view): without the emulator it says so, and goes there after Start emulator. */
+async function openInvestigator(machine) {
+  if (!investigate.MACHINES[machine]) { vscode.window.showInformationMessage(`The Investigator knows the ${Object.keys(investigate.MACHINES).map((m) => kitOf(m)?.desc.name || m).join(' and the ')} so far.`); return null; }
+  const open = inspectors.get(machine);
+  if (!open) return openInspector(machine, 'investigator');
+  open.panel.reveal();
+  if (canInvestigate(machine, open.tools)) open.panel.webview.postMessage({ kind: 'goto', id: 'investigator' });
+  else { open.goto = 'investigator'; await renderInspector(machine); }
+  return open;
+}
+
+async function openInspector(machine, goto) {
   let insp = inspectors.get(machine);
   if (insp) { insp.panel.reveal(); return insp; }
   const kit = kitOf(machine);
   const panel = vscode.window.createWebviewPanel('retroWorkbench.inspector', `Inspector: ${kit.desc.name}`,
     { viewColumn: vscode.ViewColumn.Beside, preserveFocus: false }, { enableScripts: true, retainContextWhenHidden: true });
-  insp = { panel, tools: [], posted: [] };   // posted: the last messages to the page (for tests)
+  insp = { panel, goto, tools: [], posted: [] };   // posted: the last messages to the page (for tests)
   inspectors.set(machine, insp);
   insp.watch = ctx.workspaceState.get(`watch:${machine}`, []).map((w) => ({ expr: w.expr, size: w.size }));
   // the line the machine stands in, marked in the editors that show its file
@@ -1809,7 +1957,7 @@ async function openInspector(machine) {
     }
     status();
   };
-  panel.webview.onDidReceiveMessage((m) => insp.handle(m));
+  panel.webview.onDidReceiveMessage((m) => (m.cmd === 'wide' ? vscode.commands.executeCommand('workbench.action.toggleMaximizeEditorGroup') : insp.handle(m)));
   await renderInspector(machine);
   return insp;
 }
@@ -2118,7 +2266,18 @@ function activate(context) {
   }, 'Stop which machine?'));
   reg('retroWorkbench.mcpStart', onMachine(mcpStart, 'Start which emulator for MCP?'));
   reg('retroWorkbench.mcpCall', onMachine(mcpCall, 'MCP tool on which machine?'));
-  reg('retroWorkbench.inspect', onMachine(openInspector, 'Inspect which machine?'));
+  reg('retroWorkbench.inspect', onMachine((m) => openInspector(m), 'Inspect which machine?'));
+  reg('retroWorkbench.investigate', guard(async (arg) => {
+    const have = Object.keys(investigate.MACHINES).filter(kitOf);
+    const m = machineArg(arg) || (have.length < 2 ? have[0] : (await vscode.window.showQuickPick(have.map((x) => ({ label: kitOf(x).desc.name, machine: x })), { placeHolder: 'The Investigator on which machine?' }))?.machine);
+    if (!m) { if (!have.length) vscode.window.showInformationMessage('The Investigator needs the kit for the Atari XL or the C64: Get kits.'); return null; }
+    return openInvestigator(m);
+  }));
+  reg('retroWorkbench.checkUpdates', guard(async () => {
+    const list = await checkUpdates({ show: true });
+    return list;
+  }));
+  reg('retroWorkbench.update', guard((arg) => updateNow(arg)));
   reg('retroWorkbench.compare', compareCommand);
   reg('retroWorkbench.makeDisk', onMachine(makeDisk, 'Disk image of which machine?'));
   reg('retroWorkbench.report', guard(reportProblem));
@@ -2145,7 +2304,7 @@ function activate(context) {
     vscode.workspace.onDidChangeWorkspaceFolders(() => refresh()),
     vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration('retroWorkbench')) refresh(); }));
 
-  const start = () => refresh().then(() => { try { loadSavedShots(); updatePanel(); } catch (e) { out.appendLine(`saved shots: ${e.message}`); } watchWeb(); });
+  const start = () => refresh().then(() => { try { loadSavedShots(); updatePanel(); } catch (e) { out.appendLine(`saved shots: ${e.message}`); } watchWeb(); autoCheck(); });
   ensureStarted = () => (started = started || start());
   // in Restricted Mode refresh() finds nothing; trusting the folder starts the workbench, no reload
   context.subscriptions.push(vscode.workspace.onDidGrantWorkspaceTrust(() => { started = start(); }));
@@ -2161,8 +2320,9 @@ function activate(context) {
     const once = treeView.onDidChangeVisibility((e) => { if (e.visible) { once.dispose(); ensureStarted(); } });
     context.subscriptions.push(once);
   }
+  out.appendLine(`Retro Workbench ${ctx.extension.packageJSON.version}`);
   // for the integration test and for other extensions
-  return { ready, refresh, state, webLinks, pollWeb, pollKits, openWeb, newProject, addMachine, portCheck, keepGood, goodDir, getKits, setupKits, diagnostics: () => diagnostics, checkMemory, sizeOverview, startServer, stopServer, openInspector, inspectors, compareShots: compareCommand, makeDisk, diskRun, sendReal, makeReport, build, shot, shotAll, verify, runTests, generateMcp, syncAgents, mcpConnect, kitOf, targetOf, shotStore };
+  return { ready, refresh, state, webLinks, pollWeb, pollKits, openWeb, newProject, addMachine, portCheck, keepGood, goodDir, getKits, setupKits, updateList, checkUpdates, updateNow, openInvestigator, diagnostics: () => diagnostics, checkMemory, sizeOverview, startServer, stopServer, openInspector, inspectors, compareShots: compareCommand, makeDisk, diskRun, sendReal, makeReport, build, shot, shotAll, verify, runTests, generateMcp, syncAgents, mcpConnect, kitOf, targetOf, shotStore };
 }
 
 // the walkthrough of package.json (contributes.walkthroughs), as VS Code's Help > Welcome shows it

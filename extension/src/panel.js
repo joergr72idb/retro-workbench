@@ -2,6 +2,7 @@
 // here: the caller passes imageUri() to turn a file path into a webview URI.
 'use strict';
 const { COLUMNS } = require('./memory');
+const bigview = require('./bigview');
 
 function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -38,7 +39,8 @@ ${rows.map((r) => `<tr class="${esc(r.level)}" title="${esc(r.note)}">${COLUMNS.
  *   comparison with the machine's good shot (good.js), good.png the good screenshot's path.
  * overview: memory.overview's rows, shown as a table above the cards (none: no table).
  * nonce: with one, ok cards get a "Keep as good" button and the page a script (that nonce only)
- * that posts { cmd: 'keepGood', machine } to the extension; without, the page has no script.
+ * that posts { cmd: 'keepGood', machine } to the extension; without, the page has no script. Then
+ * a click on a picture shows it big (bigview.js), and Run posts { cmd: 'run', machine }.
  * web: the kit's web links (web.js): with a nonce they post { cmd: 'openWeb', machine, web: i }
  * (the extension opens only the kit's own links, in the system's browser), without: plain text.
  */
@@ -57,6 +59,7 @@ function html(shots, { cspSource = '', imageUri = (p) => p, title = 'Shots', non
       `<div class="test">${t.ok ? '\u2713' : '\u2717'} ${esc(t.name)}${t.ok || !t.text ? '' : `<div class="why">${esc(t.text)}</div>`}${
         !t.ok && (t.png || t.txt) ? `<details><summary>its screen</summary>${t.png ? `<img src="${esc(imageUri(t.png))}" alt="${esc(s.name)}, ${esc(t.name)}">` : ''}${t.txt ? `<pre>${esc(t.txt)}</pre>` : ''}</details>` : ''}</div>`).join('')}</div>` : '';
     const keep = nonce && s.state === 'ok' && (s.png || s.txt != null) ? `<button data-keep="${esc(s.machine)}" title="this shot becomes the one later shots are compared with">Keep as good</button>` : '';
+    const go = nonce ? `<button data-go="${esc(s.machine)}" title="opens the emulator in its own window; the program starts from its beginning">Run</button>` : '';
     const tc = s.toolchain;
     const tools = tc && (tc.emulator || tc.tools.length) ? `<div class="tools">${tc.emulator ? `<div>Emulator: ${esc(tc.emulator)}</div>` : ''}${tc.tools.map((t) => `<div>${esc(t)}</div>`).join('')}</div>` : '';
     const credits = tc && tc.credits.length ? `<details class="credits"><summary>Built on the work of others: ${esc(tc.credits.map((c) => c.name).join(', '))} - thank you!</summary><ul>${tc.credits.map((c) =>
@@ -70,8 +73,8 @@ function html(shots, { cspSource = '', imageUri = (p) => p, title = 'Shots', non
     const notes = (Array.isArray(s.notes) ? s.notes : []).map((n) => `<div class="note">${esc(n)}</div>`).join('');
     const vs = Array.isArray(s.versions) ? s.versions : [];
     const versions = vs.length ? `<details class="versions"><summary>Versions on this computer</summary><pre>${vs.map((v) => `${esc(v.name)}: ${esc(v.version)}`).join('\n')}</pre></details>` : '';
-    return `<section class="card ${esc(s.state)}" data-machine="${esc(s.machine)}">
-  <h2>${esc(s.name)} <span class="state">${esc(s.state)}</span> ${when} ${keep}</h2>
+    return `<section class="card ${esc(s.state)}" data-machine="${esc(s.machine)}"${nonce ? ` data-run="${esc(s.machine)}"` : ''}>
+  <h2>${esc(s.name)} <span class="state">${esc(s.state)}</span> ${when} ${go}${keep}</h2>
   ${img}${txt}${tests}${good}${cmp}${detail}${links}${notes}${tools}${versions}${credits}
 </section>`;
   }).join('\n');
@@ -120,7 +123,7 @@ function html(shots, { cspSource = '', imageUri = (p) => p, title = 'Shots', non
   .sizes .error { color: var(--vscode-errorForeground, #c33); }
   .sizes .none { opacity: .7; }
   .versions pre { font-size: 10px; }
-  h2 button { float: right; font-size: .8em; padding: 1px 6px; color: var(--vscode-button-secondaryForeground); background: var(--vscode-button-secondaryBackground); border: none; border-radius: 2px; cursor: pointer; }
+  h2 button { float: right; font-size: .8em; padding: 1px 6px; color: var(--vscode-button-secondaryForeground); background: var(--vscode-button-secondaryBackground); border: none; border-radius: 2px; cursor: pointer; margin-left: 4px; }${nonce ? bigview.css() : ''}
 </style></head>
 <body>
 ${overviewTable(overview)}
@@ -130,9 +133,11 @@ ${nonce ? `<script nonce="${esc(nonce)}">
   document.addEventListener('click', (e) => {
     const m = e.target.closest('button[data-keep]');
     if (m) vscode.postMessage({ cmd: 'keepGood', machine: m.dataset.keep });
+    const g = e.target.closest('button[data-go]');
+    if (g) vscode.postMessage({ cmd: 'run', machine: g.dataset.go });
     const w = e.target.closest('a[data-web]');
     if (w) { e.preventDefault(); vscode.postMessage({ cmd: 'openWeb', machine: w.dataset.machine, web: Number(w.dataset.web) }); }
-  });
+  });${bigview.script('.card img')}
 </script>` : ''}
 </body></html>`;
 }

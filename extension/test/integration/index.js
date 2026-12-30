@@ -43,7 +43,7 @@ async function run() {
     await stop();
   } else if (api && process.env.RWB_PROJECT_MODE) {
     const s = api.state;
-    await step('project read, every target has a ready kit', async () => {
+    if (process.env.RWB_INSPECT !== 'updates') await step('project read, every target has a ready kit', async () => {
       assert.ok(s.project, 'project file read');
       assert.deepStrictEqual(s.project.problems, []);
       const t = s.targets.map((x) => `${x.machine}:${x.kit ? s.status.get(x.machine) : 'no kit'}`);
@@ -51,7 +51,8 @@ async function run() {
       return `${s.project.name}: ${t.join(' ')}\nkits from: ${[...new Set(s.targets.map((x) => require('path').dirname(x.kit.dir)))].join(', ')}`;
     });
     const inv = /^(investigate|freeze)(_c64)?$/.exec(process.env.RWB_INSPECT || '');
-    if (inv) await require(`./${inv[1]}`)(api, step, inv[2] ? 'c64' : 'atari-xl');
+    if (process.env.RWB_INSPECT === 'updates') await require('./updates')(api, step);
+    else if (inv) await require(`./${inv[1]}`)(api, step, inv[2] ? 'c64' : 'atari-xl');
     else if (['chips', 'chips_amiga', 'chips_c64', 'chips_st'].includes(process.env.RWB_INSPECT)) await require(`./${process.env.RWB_INSPECT}`)(api, step);
     else if (/^chips_(apple2|pc|ql|zx)$/.test(process.env.RWB_INSPECT || '')) await require('./chips_four')(api, step, process.env.RWB_INSPECT.slice(6));
     else if (process.env.RWB_INSPECT) await require('./inspect')(api, step, process.env.RWB_INSPECT);
@@ -100,6 +101,17 @@ async function run() {
       for (const c of ['refresh', 'build', 'run', 'shot', 'shotAll', 'showShots', 'mcpStart', 'mcpCall', 'initProject', 'newProject', 'checkPorts', 'keepGood', 'keepAllGood', 'getKits', 'setupKit', 'addMachine', 'openWeb', 'copyVersions', 'test'])
         assert.ok(cmds.includes(`retroWorkbench.${c}`), c);
       assert.ok(s.otherKits.length >= 1);
+    });
+    await step('the Investigator button: without the emulator it says what to do', async () => {
+      const c = s.found.kits.map((k) => k.desc.machine);
+      assert.ok(c.includes('c64') && s.at.get('c64').tag, JSON.stringify(s.at.get('c64')));
+      const insp = await vscode.commands.executeCommand('retroWorkbench.investigate', { machine: 'c64' });
+      const h = insp.panel.webview.html;
+      assert.ok(/id="investigator"/.test(h) || /needs the running emulator: press Start emulator/.test(h));
+      const has = /id="investigator"/.test(h);
+      insp.panel.dispose();
+      assert.strictEqual(await vscode.commands.executeCommand('retroWorkbench.investigate', { machine: 'ql' }), null);
+      return has ? 'the Investigator is there' : 'press Start emulator';
     });
     await step('build and shot all', async () => {
       const r = await api.shotAll();
