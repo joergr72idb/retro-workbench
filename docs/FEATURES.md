@@ -10,7 +10,7 @@ works on its own, without the workbench.
 ## Where it stands (2026-12-26, evening)
 
 - **Public** since 2026-12-26, with [retro-getting-started](https://github.com/joergr72idb/retro-getting-started)
-  as the way in. **Release `v0.1.16`** is the newest; `get-workbench.sh` takes it with plain `curl`.
+  as the way in. **Release `v0.1.17`** is the newest; `get-workbench.sh` takes it with plain `curl`.
 - **Tested:** Linux and macOS (Apple Silicon) - the workbench and all nine kits. Windows (WSL2) in part:
   install, Get kits and the setups of seven kits (on a Windows 11 Insider build); New project, Verify, Run and the web links still to do.
 - **Kits:** all nine tagged (the newest tag of each is what Get kits clones); every setup script and both get scripts refuse to run as root. Atari XL `v1.2`
@@ -49,7 +49,11 @@ works on its own, without the workbench.
 - **Chips on the C64** (release 0.1.15): VIC-II, sprites, SID, processor port and CIAs, registers and Go here too, without a change to VICE. Tested with a program that writes 22
   values: all as written, among them a sprite's ninth bit, the raster interrupt's line and a timer's start value; **Who writes?** watches both halves of a
   pitch; a changed A arrives in the SID (`RWB_INSPECT=chips_c64 tools/itest.sh`).
-- Not yet: the Investigator on other machines, holding a value, changing a chip's register, the chips of the other six.
+- **The Investigator with Freeze and Restore on the C64** (release 0.1.17, kit `v1.11`), without a change to VICE: the same test game, there with two sprites. Energy found
+  after four searches of 0.1 s, the `DEC` and the `LDA $D01E` disarmed and brought back; frozen in 0.03 s, restored in 0.1 s, also in a VICE started later. 40 steps after a
+  restore, done twice, are the same to the cycle; the disk drive goes on working. It searches the RAM under the ROMs too, and has no **Disarm** in the ROM
+  (`RWB_INSPECT=investigate_c64` and `freeze_c64 tools/itest.sh`).
+- Not yet: the Investigator on the other seven machines, holding a value, changing a chip's register, the chips of the other six.
 
 ## Next line (2026-12-29, release 0.1.9)
 
@@ -211,6 +215,7 @@ on the C64 stopped only on the way into the loop. Found while writing the course
 - **The guide's first start** (2026-12-26): step 7 now says what a first-time VS Code user meets - the
   "Do you trust the authors" question, the robot head in the column of icons on the left, what the
   Retro Workbench view shows and which button helps when no kit is listed. A WSL tester asked where to click.
+- **Release `v0.1.17`** (2026-12-30): the Investigator with Freeze and Restore on the C64, kit `v1.11`. 180 unit tests.
 - **Release `v0.1.16`** (2026-12-30): Next line goes on after an interrupt; the QL kit `v1.11` keeps a paused QL still. 179 unit tests.
 - **Release `v0.1.15`** (2026-12-30): Chips panel, changed registers and Go here on the C64. 177 unit tests.
 - **Release `v0.1.14`** (2026-12-30): Chips panel with who wrote what, changed registers and Go here on the Amiga. 177 unit tests.

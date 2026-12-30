@@ -88,7 +88,7 @@ function disassembly(text) {
 
 /** The addresses of the last instructions, oldest first (the Atari XL's list: "255  93 2601: E6 82  INC $82"). */
 function history(text) {
-  return [...String(text).matchAll(/^\s*\d+\s+\d+\s+([0-9A-F]{4}): /gm)].map((m) => parseInt(m[1], 16));
+  return [...String(text).matchAll(/^(?:\s*\d+\s+\d+\s+([0-9A-F]{4}): |\.C:([0-9a-f]{4})  )/gm)].map((m) => parseInt(m[1] || m[2], 16));
 }
 
 /** A line's text with the program's name for the address it uses: "JSR $08A5" -> "... ; rp_print". */

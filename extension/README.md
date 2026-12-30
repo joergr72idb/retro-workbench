@@ -95,7 +95,7 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
   builds into its caller has its lines there too. A breakpoint on a line is set at every separate piece of its code: in both places then, and
   for a loop in front of it and in every round (a `for` line can stop twice a round). No lines in the ROM,
   in libraries and with vbcc on the Amiga; the Amiga has breakpoints and steps with its kit from `v1.9` on (FS-UAE has to be built again: `tools/setup-linux.sh fs-uae`).
-  **The Investigator** (Atari XL, 2026-12-29) is for programs without a source, as the Turbo Freezer once was. Search for a value
+  **The Investigator** (Atari XL 2026-12-29, C64 2026-12-30 with its kit from `v1.11` on) is for programs without a source, as the Turbo Freezer once was. Search for a value
   you see on the screen (3 lives), lose one, **Search on** for 2, until a few places are left; a value the screen does not show
   (an energy bar) begins with *unknown* and goes on with *went down*, *stayed the same* and so on. **Change** writes `=9` (a value) or `A9 00 EA`
   (bytes); if the screen does not follow, it was a copy: **Undo**, and try the next place. **Who writes?** stops the machine at the
@@ -105,6 +105,8 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
   **Freeze** saves the whole machine under a name (*before the boss*), **Restore** brings it back, also tomorrow in an emulator that was
   started again: memory, registers, screen, and the list of changes with its Undo. It stays running or stopped as it was. The freezes are in
   `.retroworkbench/freezes/`, out of Git (they contain the game). Not in them: what is on the disk, and the FujiNet's connections.
+  On the **C64** the collision register of the sprites is `read:$D01E`. VICE stops behind the instruction that did it and the inspector says which one it was: **Disarm** is on
+  that line, just above the marked one. RAM under the ROMs is searched and changed too; an instruction in the ROM cannot be disarmed, the one that calls it can.
   Needs the Atari XL kit from `v1.11` on.
   **Chips** (Atari XL, kit from `v1.12` on, 2026-12-29) shows what the program has written into ANTIC, GTIA, POKEY and PIA, with its meaning
   (`COLPM0 $D012 $46: colour 4, brightness 6 of 14`). Most of these registers cannot be read: a hex dump of `$D012` shows something else. It is
@@ -236,7 +238,7 @@ GitHub repository.
 
 ```sh
 python3 -I tools/package.py
-code --install-extension ../dist/retro-workbench-0.1.16.vsix
+code --install-extension ../dist/retro-workbench-0.1.17.vsix
 ```
 
 Raise `version` in `package.json` for a new release: VS Code installs a .vsix over an older
@@ -363,7 +365,7 @@ tools/test.sh      # unit tests: kits, project file, command filling, runner, MC
 tools/itest.sh     # in a real VS Code: 4 machines built and shot, MCP against a running C64 emulator
 RWB_INSPECT=chips tools/itest.sh   # the Chips panel and changed registers (also: chips_amiga, chips_c64, investigate, freeze)
 RWB_PROJECT=../../my-game tools/itest.sh   # a real project: every target built and shot
-RWB_VSIX=../dist/retro-workbench-0.1.16.vsix tools/itest.sh   # the same on the installed package
+RWB_VSIX=../dist/retro-workbench-0.1.17.vsix tools/itest.sh   # the same on the installed package
 tools/tour.sh ../docs/images/new   # the docs' screenshots, from real runs (see below)
 ```
 
@@ -391,7 +393,7 @@ project, three hidden emulators at a time (about a minute); its `core/main.c` ha
 
 ## Status
 
-Version 0.1.16 (2026-12-30). Everything above works on Linux with all nine kits; macOS (Apple Silicon)
+Version 0.1.17 (2026-12-30). Everything above works on Linux with all nine kits; macOS (Apple Silicon)
 was tested with earlier versions, Windows (WSL2) in part: install, Get kits and the kits' setups. The upload to the
 M4 card runs on a real CPC 6128 (2026-12-29). What is new and what is still open:
 [docs/FEATURES.md](../docs/FEATURES.md).

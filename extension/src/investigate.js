@@ -4,9 +4,11 @@
 'use strict';
 
 // where programs keep their values, per machine; hardware registers are no memory: what is read there is not what was
-// written. The other machines follow when they are tested.
+// written. bank: the kit's name for the RAM where a ROM can lie over it: searches and changes go to the RAM, and an
+// instruction in the ROM cannot be disarmed. The other machines follow when they are tested.
 const MACHINES = {
   'atari-xl': { ram: [[0x0000, 0xBFFF]], hardware: [[0xD000, 0xD7FF]], cpu: '6502', block: 4096 },
+  c64: { ram: [[0x0002, 0xCFFF], [0xE000, 0xFFFF]], hardware: [[0x0000, 0x0001], [0xD000, 0xDFFF]], cpu: '6502', block: 4096, bank: 'ram' },
 };
 
 /** How the value moved since the last search. */

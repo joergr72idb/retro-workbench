@@ -6,7 +6,7 @@
 #   RWB_INSPECT=1 RWB_PROJECT=... tools/itest.sh   the inspector on all its machines (or RWB_INSPECT=c64,cpc);
 #                      its core/main.c must be test/integration/inspect_core.c
 #   RWB_INSPECT=investigate tools/itest.sh   the Investigator on the Atari XL, with its own little game
-#   RWB_INSPECT=freeze tools/itest.sh        its freeze and restore
+#   RWB_INSPECT=freeze tools/itest.sh        its freeze and restore (both also with _c64: investigate_c64, freeze_c64)
 #   RWB_INSPECT=chips tools/itest.sh         the Chips panel and changed registers
 #   RWB_INSPECT=chips_amiga tools/itest.sh   the same panel on the Amiga: known values, the copper, who wrote what
 #   RWB_INSPECT=chips_c64 tools/itest.sh     and on the C64: the SID, a sprite, what only VICE knows
@@ -36,13 +36,18 @@ if [ -n "$RWB_VSIX" ]; then
     mkdir -p "$DEV"
     printf '{ "name": "rwb-itest-host", "publisher": "itest", "version": "0.0.0", "engines": { "vscode": "*" } }\n' > "$DEV/package.json"
 fi
-if { [ "$RWB_INSPECT" = investigate ] || [ "$RWB_INSPECT" = freeze ] || [ "$RWB_INSPECT" = chips ]; } && [ -z "$RWB_PROJECT" ]; then
+case "$RWB_INSPECT" in
+    investigate|freeze|chips) M=atari-xl; T=atari; KIT=development-kit-atari-xl-and-fujinet; P=GAME.xex ;;
+    investigate_c64|freeze_c64) M=c64; T=c64; KIT=development-kit-c64-and-fujinet; P=game.prg ;;
+    *) M= ;;
+esac
+if [ -n "$M" ] && [ -z "$RWB_PROJECT" ]; then
     # a finished program without its source: the test's game, compiled here
-    RWB_PROJECT=$W/game; XL=$FAMILY/development-kit-atari-xl-and-fujinet
+    RWB_PROJECT=$W/game
     mkdir -p "$RWB_PROJECT/.vscode"
     cp "$EXT/test/integration/investigate_game.c" "$W/game.c"
-    CC65_HOME=$XL/opt/cc65/share/cc65 "$XL/opt/cc65/bin/cl65" -t atari -O -o "$RWB_PROJECT/GAME.xex" "$W/game.c"
-    printf '{ "retroworkbench": "0.1", "name": "Investigator test", "machines": { "atari-xl": { "program": "GAME.xex" } } }\n' > "$RWB_PROJECT/retroworkbench.json"
+    CC65_HOME=$FAMILY/$KIT/opt/cc65/share/cc65 "$FAMILY/$KIT/opt/cc65/bin/cl65" -t $T -O -o "$RWB_PROJECT/$P" "$W/game.c"
+    printf '{ "retroworkbench": "0.1", "name": "Investigator test", "machines": { "%s": { "program": "%s" } } }\n' $M $P > "$RWB_PROJECT/retroworkbench.json"
     printf '{ "retroWorkbench.kitFolders": ["%s"], "retroWorkbench.searchNearProject": false }\n' "$FAMILY" > "$RWB_PROJECT/.vscode/settings.json"
 fi
 case "$RWB_INSPECT" in

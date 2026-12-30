@@ -50,7 +50,9 @@ async function run() {
       assert.ok(s.targets.every((x) => x.kit && s.status.get(x.machine) === 'ready'), t.join(' '));
       return `${s.project.name}: ${t.join(' ')}\nkits from: ${[...new Set(s.targets.map((x) => require('path').dirname(x.kit.dir)))].join(', ')}`;
     });
-    if (['investigate', 'freeze', 'chips', 'chips_amiga', 'chips_c64'].includes(process.env.RWB_INSPECT)) await require(`./${process.env.RWB_INSPECT}`)(api, step);
+    const inv = /^(investigate|freeze)(_c64)?$/.exec(process.env.RWB_INSPECT || '');
+    if (inv) await require(`./${inv[1]}`)(api, step, inv[2] ? 'c64' : 'atari-xl');
+    else if (['chips', 'chips_amiga', 'chips_c64'].includes(process.env.RWB_INSPECT)) await require(`./${process.env.RWB_INSPECT}`)(api, step);
     else if (process.env.RWB_INSPECT) await require('./inspect')(api, step, process.env.RWB_INSPECT);
     else await step('build and shot all', async () => {
       const r = await api.shotAll();

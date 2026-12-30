@@ -1483,14 +1483,15 @@ async function openInspector(machine) {
     for (let i = list.length - 1, n = 0; i >= 0 && n < 5 && list[i] < from && from - list[i] <= 4; i--, n++) from = list[i];
     return from === pc ? null : from;
   };
-  /** The Investigator's way to the memory. */
-  const readBytes = async (addr, n) => {
-    const r = await call('read_memory', { addr: symbols.hex(addr, insp.sign), length: n });
+  /** The Investigator's way to the memory: the RAM, also where a ROM lies over it (seen: what the processor sees there). */
+  const bank = (investigate.MACHINES[machine] || {}).bank, inBank = bank ? { bank } : {};
+  const readBytes = async (addr, n, seen = false) => {
+    const r = await call('read_memory', { addr: symbols.hex(addr, insp.sign), length: n, ...(seen ? {} : inBank) });
     if (r.isError) throw new Error(r.text.split('\n')[0]);
     return debugtext.bytes(r.text, n);
   };
   const writeBytes = async (addr, b) => {
-    const r = await call('write_memory', { addr: symbols.hex(addr, insp.sign), data: investigate.bytesText(b) });
+    const r = await call('write_memory', { addr: symbols.hex(addr, insp.sign), data: investigate.bytesText(b), ...inBank });
     if (r.isError) throw new Error(r.text.split('\n')[0]);
   };
   insp.changes = new investigate.Changes();
@@ -1540,6 +1541,7 @@ async function openInspector(machine) {
     const no = investigate.refuse(machine, addr, bytes.length);
     if (no) throw new Error(no);
     const c = await insp.changes.apply(addr, bytes, readBytes, writeBytes, note);
+    if (bank && !note) { const now = await readBytes(addr, bytes.length, true); if (now && now.some((b, i) => b !== bytes[i])) c.note = note = 'in the RAM under the ROM'; }
     showChanges();
     post({ kind: 'out', text: `changed: ${investigate.hex(c.addr)} ${investigate.bytesText(c.old)} -> ${investigate.bytesText(c.bytes)}${note ? ` (${note})` : ''}` });
     if (insp.watch.length) await showWatch();
@@ -1562,6 +1564,12 @@ async function openInspector(machine) {
       for (const x of rows) {
         const b = /^((?:[0-9A-F]{2}\s)+)/i.exec(`${x.text} `), d = b && !investigate.refuse(machine, x.addr, 1) && investigate.disarm(investigate.parseBytes(b[1]));
         if (d) x.disarm = d.what;
+      }
+      // what the processor sees there is a ROM: nothing to disarm
+      const open = bank ? rows.filter((x) => x.disarm) : [];
+      if (open.length) {
+        const from = open[0].addr, ram = await readBytes(from, Math.min(open.at(-1).addr + 3, 0x10000) - from);
+        for (const x of open) if (investigate.parseBytes(/^((?:[0-9A-F]{2}\s)+)/i.exec(`${x.text} `)[1]).some((b, i) => b !== ram[x.addr - from + i])) delete x.disarm;
       }
     }
     for (const x of rows) { const l = lineOf(n, x.addr); if (l && l.name !== last) x.source = `${l.name}  ${l.code}`; last = l && l.name; }
@@ -1723,7 +1731,8 @@ async function openInspector(machine) {
         return;
       }
       if (m.cmd === 'disarm') {
-        const a = investigate.parseAddress(m.addr), d = investigate.disarm(await readBytes(a, 3));
+        const a = investigate.parseAddress(m.addr), b = await readBytes(a, 3, true), d = investigate.disarm(b);
+        if (d && bank && (await readBytes(a, 3)).slice(0, d.bytes.length).some((x, i) => x !== b[i])) throw new Error(`${m.addr} is in the ROM: disarm the instruction that calls it`);
         if (!d) throw new Error(`nothing to disarm at ${m.addr}`);
         await change(a, d.bytes, `disarmed: ${d.what}`);
         await showCode(symbols.hex(a, insp.sign), null);

@@ -1,16 +1,42 @@
-/* The game of the Investigator's test (investigate.js), for the Atari XL only: player 0 moves over player 1 again and again.
- * Every time they touch (GTIA's collision register P0PL) a life is lost. The test finds the lives and the collision check
- * without this source. */
-#include <atari.h>
+/* The game of the Investigator's test (investigate.js, freeze.js), for the Atari XL and the C64: player 0 moves over player 1 again
+ * and again. Every time they touch (the chip's collision register) a life is lost. The test finds the lives and the collision
+ * check without this source. */
 #include <conio.h>
 #include <peekpoke.h>
+
+#ifdef __C64__
+#define CLOCK   0xA2                            /* the KERNAL counts 60 times a second */
+#define TOUCH() (PEEK(0xD01E) & 1)              /* SPSPCL, cleared by reading */
+#define MOVE(x) POKE(0xD000, x)
+
+static void players(void)
+{
+    unsigned char i;
+    for (i = 0; i < 63; ++i) POKE(0x0340 + i, i % 3 ? 0 : 0xFF);        /* a bar */
+    POKE(0x07F8, 13); POKE(0x07F9, 13);
+    POKE(0xD027, 2); POKE(0xD028, 5);
+    POKE(0xD002, 120); POKE(0xD003, 140); POKE(0xD001, 140);
+    POKE(0xD010, 0); POKE(0xD015, 3);
+}
+#else
+#define CLOCK   20
+#define TOUCH() (PEEK(0xD00C) & 2)              /* P0PL: player 0 touches player 1 */
+#define MOVE(x) do { POKE(0xD000, x); POKE(0xD01E, 0); } while (0)      /* HPOSP0, HITCLR */
+
+static void players(void)
+{
+    POKE(0xD00D, 0xFF); POKE(0xD00E, 0xFF);     /* GRAFP0, GRAFP1: two bars, no DMA */
+    POKE(704, 0x46); POKE(705, 0xC8);           /* their colours */
+    POKE(0xD001, 120);                          /* HPOSP1 */
+}
+#endif
 
 static unsigned char energy = 99;
 
 static void frame(void)
 {
-    unsigned char t = PEEK(20);
-    while (PEEK(20) == t) ;
+    unsigned char t = PEEK(CLOCK);
+    while (PEEK(CLOCK) == t) ;
 }
 
 int main(void)
@@ -18,16 +44,13 @@ int main(void)
     unsigned char x = 48, touched = 0;
 
     clrscr();
-    POKE(0xD00D, 0xFF); POKE(0xD00E, 0xFF);     /* GRAFP0, GRAFP1: two bars, no DMA */
-    POKE(704, 0x46); POKE(705, 0xC8);           /* their colours */
-    POKE(0xD001, 120);                          /* HPOSP1 */
+    players();
     for (;;) {
         gotoxy(2, 2);
         cprintf("ENERGY %u ", energy);
-        POKE(0xD000, x);                        /* HPOSP0 */
-        POKE(0xD01E, 0);                        /* HITCLR */
+        MOVE(x);
         frame(); frame();
-        if (PEEK(0xD00C) & 2) {                 /* P0PL: player 0 touches player 1 */
+        if (TOUCH()) {
             if (!touched) { touched = 1; if (energy) --energy; }
         } else touched = 0;
         x += 4;

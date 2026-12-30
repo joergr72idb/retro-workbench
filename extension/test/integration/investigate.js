@@ -1,4 +1,4 @@
-// RWB_INSPECT=investigate (tools/itest.sh): the Investigator against a program it knows nothing about, on the Atari XL.
+// RWB_INSPECT=investigate (tools/itest.sh): the Investigator against a program it knows nothing about, on the Atari XL and the C64.
 // The project has the finished program only (investigate_game.c, compiled by itest.sh): find the energy, change it, find
 // who takes it away, disarm that, then the collision check, and take everything back.
 'use strict';
@@ -7,9 +7,10 @@ const { run: sh } = require('../../src/runner');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-module.exports = async function investigate(api, step) {
-  await step('investigator: atari-xl', async () => {
-    const m = 'atari-xl', kit = api.kitOf(m), t = api.targetOf(m), log = [], ac = new AbortController();
+module.exports = async function investigate(api, step, m) {
+  await step(`investigator: ${m}`, async () => {
+    const collision = m === 'c64' ? '$D01E' : '$D00C';        // where the chip says that two players or sprites touch
+    const kit = api.kitOf(m), t = api.targetOf(m), log = [], ac = new AbortController();
     const emu = sh(`make mcp MCP_HIDDEN=1 PROGRAM='${t.program}'`, kit.dir, { signal: ac.signal });
     try {
       const insp = await api.openInspector(m);
@@ -22,7 +23,7 @@ module.exports = async function investigate(api, step) {
         assert.ok(r, `${x.cmd}: no ${kind}: ${JSON.stringify(insp.posted).slice(0, 300)}`);
         return r;
       };
-      const energy = async () => Number((/ENERGY (\d+)/.exec((await ask({ cmd: 'screen' }, 'screen')).text || '') || [])[1]);
+      const energy = async () => Number((/ENERGY (\d+)/i.exec((await ask({ cmd: 'screen' }, 'screen')).text || '') || [])[1]);
       let e = NaN;
       for (let i = 0; i < 40 && !(e > 0); i++) {
         if (!insp.tools.length) await insp.handle({ cmd: 'connect' });
@@ -74,8 +75,9 @@ module.exports = async function investigate(api, step) {
         for (let i = 0; i < 40 && !w; i++) { await sleep(200); w = insp.posted.find((x) => x.kind === 'where' && /^breakpoint/.test(x.text)); }
         assert.ok(w, `${watch}: no stop: ${JSON.stringify(insp.posted).slice(0, 400)}`);
         for (let i = 0; i < 20 && !last('dis'); i++) await sleep(100);
-        const rows = last('dis').rows, here = rows.find((r) => r.pc);
-        assert.ok(here, 'the program counter is in the code view');
+        const by = /by the instruction at (\$[0-9A-F]{4})/.exec(w.text);      // the C64 stops behind it, and says which one it was
+        const rows = last('dis').rows, here = rows.find((r) => (by ? r.address === by[1] : r.pc));
+        assert.ok(here && !(m === 'c64' && !by), `the instruction is in the code view: ${w.text}`);
         await insp.handle({ cmd: 'bpclear' });
         log.push(`${watch}: ${here.address} ${here.text.trim()} [${here.disarm}], ${rows.indexOf(here)} lines before it`);
         return here;
@@ -89,7 +91,7 @@ module.exports = async function investigate(api, step) {
         assert.strictEqual(a === b, want, `${why}: ${a} -> ${b}`);
         log.push(`${why}: ${a} -> ${b}`);
       };
-      for (const watch of [`write:${where}`, 'read:$D00C']) {
+      for (const watch of [`write:${where}`, `read:${collision}`]) {
         const here = await stopAt(watch);
         assert.ok(here.disarm, `can be disarmed: ${here.text}`);
         c = await ask({ cmd: 'disarm', addr: here.address }, 'changes');
@@ -99,7 +101,21 @@ module.exports = async function investigate(api, step) {
         assert.strictEqual(c.rows.length, 1, 'only the energy is left in the list');
         await steady(false, 'taken back, it goes down again');
       }
-      const no = await ask({ cmd: 'change', addr: '$D00C', bytes: '00', size: 1 }, 'out');
+      if (m === 'c64') {
+        // the KERNAL lies over RAM: a change goes under it, code in it cannot be disarmed
+        await insp.handle({ cmd: 'pause' });
+        c = await ask({ cmd: 'change', addr: '$E010', bytes: '12 34', size: 1 }, 'changes');
+        assert.deepStrictEqual([c.rows.at(-1).now, c.rows.at(-1).note], ['12 34', 'in the RAM under the ROM']);
+        await ask({ cmd: 'undo', id: c.rows.at(-1).id }, 'changes');
+        const rom = await ask({ cmd: 'disarm', addr: '$FFD8' }, 'out');
+        assert.ok(rom.error && /in the ROM|nothing to disarm/.test(rom.text), rom.text);
+        const d = await ask({ cmd: 'disasm', addr: '$E000' }, 'dis');
+        assert.ok(d.rows.length > 5 && d.rows.every((r) => !r.disarm), `no Disarm in the ROM: ${JSON.stringify(d.rows.slice(0, 3))}`);
+        const e000 = await ask({ cmd: 'disarm', addr: '$E000' }, 'out');
+        assert.ok(e000.error && /in the ROM/.test(e000.text), e000.text);
+        log.push(`$E010: ${c.rows.at(-1).note}; ${e000.text}`);
+      }
+      const no = await ask({ cmd: 'change', addr: collision, bytes: '00', size: 1 }, 'out');
       assert.ok(no.error && /instruction that reads/.test(no.text), no.text);
       return log.join('\n');
     } finally {

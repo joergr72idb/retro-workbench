@@ -71,6 +71,7 @@ test('history: the addresses of the Atari\'s list; the section is there only whe
   const { history } = require('../../src/debugtext');
   assert.deepStrictEqual(history('H\n255 101 2607: 60        RTS\n255 107 20CF: AD 0C D0  LDA $D00C   ;P0PL\n'), [0x2607, 0x20CF]);
   assert.deepStrictEqual(history('no list'), []);
+  assert.deepStrictEqual(history('.C:092c  F0 F1       BEQ $091F      A:01 X:01 Y:01 SP:f4 ..-...ZC     12068772\n.C:091f  20 E6 0B    JSR $0BE6      A:01 X:01 Y:01 SP:f4 ..-...ZC     12068775'), [0x092C, 0x091F]);
   const { html, capabilities } = require('../../src/inspector');
   const caps = capabilities([{ name: 'read_memory' }, { name: 'write_memory' }, { name: 'breakpoint', inputSchema: { properties: { watch: {} } } }]);
   assert.ok(caps.write && caps.watchpoint);
@@ -91,4 +92,16 @@ test('changes: made, taken back in any order that is safe', async () => {
   assert.deepStrictEqual(c.rows(), []);
   await assert.rejects(c.apply(0xE000, [1], x.read, async () => {}), /did not take/);
   assert.deepStrictEqual(c.rows(), [], 'a change that failed is not in the list');
+});
+
+test('the C64: the RAM under the ROMs is searched, the chips and the processor port are not', async () => {
+  const x = machine(), blocks = [];
+  x.m[0xE100] = 9; x.m[0xD020] = 9; x.m[0x0001] = 9; x.m[0x0002] = 9;
+  const s = await I.snapshot('c64', async (a, n) => { blocks.push(n); return x.read(a, n); });
+  assert.deepStrictEqual(I.search(null, s, 'is', 9, 1).hits, [0x0002, 0xE100]);
+  assert.ok(Math.max(...blocks) <= 4096);
+  assert.match(I.refuse('c64', 0xD01E, 1), /instruction that reads/);
+  assert.match(I.refuse('c64', 0x0001, 1), /hardware/);
+  assert.strictEqual(I.refuse('c64', 0x0002, 1), null);
+  assert.strictEqual(I.refuse('c64', 0xE000, 3), null);
 });

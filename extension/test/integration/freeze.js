@@ -1,4 +1,4 @@
-// RWB_INSPECT=freeze (tools/itest.sh): freeze and restore in the Investigator, on the Atari XL, with the same little game
+// RWB_INSPECT=freeze (tools/itest.sh): freeze and restore in the Investigator, on the Atari XL and the C64, with the same little game
 // as investigate.js: while it runs, at a breakpoint with a changed program, and in an emulator that was started again.
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
@@ -6,9 +6,10 @@ const { run: sh } = require('../../src/runner');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-module.exports = async function freeze(api, step) {
-  await step('investigator, freeze and restore: atari-xl', async () => {
-    const m = 'atari-xl', kit = api.kitOf(m), t = api.targetOf(m), log = [];
+module.exports = async function freeze(api, step, m) {
+  await step(`investigator, freeze and restore: ${m}`, async () => {
+    const collision = m === 'c64' ? '$D01E' : '$D00C';        // where the chip says that two players or sprites touch
+    const kit = api.kitOf(m), t = api.targetOf(m), log = [];
     const dir = path.join(api.state.project.root, '.retroworkbench', 'freezes', m);
     let insp, emu, ac;
     const last = (kind) => [...insp.posted].reverse().find((x) => x.kind === kind);
@@ -19,7 +20,7 @@ module.exports = async function freeze(api, step) {
       assert.ok(r, `${x.cmd}: no ${kind}: ${JSON.stringify(insp.posted).slice(0, 300)}`);
       return r;
     };
-    const energy = async () => Number((/ENERGY (\d+)/.exec((await ask({ cmd: 'screen' }, 'screen')).text || '') || [])[1]);
+    const energy = async () => Number((/ENERGY (\d+)/i.exec((await ask({ cmd: 'screen' }, 'screen')).text || '') || [])[1]);
     const start = async () => {
       ac = new AbortController();
       emu = sh(`make mcp MCP_HIDDEN=1 PROGRAM='${t.program}'`, kit.dir, { signal: ac.signal });
@@ -61,12 +62,13 @@ module.exports = async function freeze(api, step) {
       log.push(`played on to ${later}, restored in ${took} ms: ${back}, runs on: ${on}`);
 
       // at a breakpoint, with the collision check disarmed
-      await insp.handle({ cmd: 'bpadd', addr: 'read:$D00C' });
+      await insp.handle({ cmd: 'bpadd', addr: `read:${collision}` });
       let w = null;
       for (let i = 0; i < 40 && !w; i++) { await sleep(200); w = insp.posted.find((x) => x.kind === 'where' && /^breakpoint/.test(x.text)); }
       assert.ok(w, 'no stop');
       for (let i = 0; i < 20 && !last('dis'); i++) await sleep(100);
-      const here = last('dis').rows.find((r) => r.pc);
+      const by = /by the instruction at (\$[0-9A-F]{4})/.exec(w.text), at = last('dis').rows.find((r) => r.pc);
+      const here = by ? last('dis').rows.find((r) => r.address === by[1]) : at;
       await insp.handle({ cmd: 'bpclear' });
       let c = await ask({ cmd: 'disarm', addr: here.address }, 'changes');
       assert.strictEqual(c.rows.length, 1);
@@ -78,7 +80,7 @@ module.exports = async function freeze(api, step) {
       c = await ask({ cmd: 'restore', id: second }, 'changes');
       assert.strictEqual(c.rows.length, 1, 'the changes come back with it');
       w = last('where');
-      assert.ok(w && w.text.startsWith(`restored: stopped at ${here.address}`), JSON.stringify(w));
+      assert.ok(w && w.text.startsWith(`restored: stopped at ${at.address}`), JSON.stringify(w));
       log.push(`${w.text}, with ${c.rows[0].old} -> ${c.rows[0].now}`);
 
       // a damaged one is refused and harms nothing

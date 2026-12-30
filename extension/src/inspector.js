@@ -206,8 +206,8 @@ function html({ name, machine, caps, typed, keyTool, joyTool, investigate, nonce
   <div class="row"><input id="caddr" size="12" placeholder="name or address"><input id="cbytes" size="14" placeholder="=9 or A9 00 EA">
     <button data-cmd="change" title="writes into the memory; Undo brings the old bytes back">Change</button></div>
   <table id="changes"></table>
-  <div class="row"><input id="fname" size="28" maxlength="60" placeholder="a name, like: before the boss"${off(caps.freeze, 'needs a newer kit: git pull in its folder')}>
-    <button data-cmd="freeze"${off(caps.freeze, 'needs a newer kit: git pull in its folder')} title="saves the whole machine as it is now; Restore brings it back, tomorrow too">Freeze</button></div>
+  <div class="row"><input id="fname" size="28" maxlength="60" placeholder="a name, like: before the boss"${off(caps.freeze, 'needs a newer kit: get-kits.sh fetches it')}>
+    <button data-cmd="freeze"${off(caps.freeze, 'needs a newer kit: get-kits.sh fetches it')} title="saves the whole machine as it is now; Restore brings it back, tomorrow too">Freeze</button></div>
   <table id="freezes"></table>
 </section>` : ''}${caps.chips ? `
 <section class="wide">
