@@ -1,18 +1,22 @@
 // RWB_INSPECT=help (tools/itest.sh): the (?) page without an emulator, then the listing's explanations against the running
-// machine, on the Atari XL, the C64 and the Apple II: the listing, stepped, does what the explanation says about the next address.
+// machine, on the machines with a 6502 or a Z80: the listing, stepped, does what the explanation says about the next address.
 'use strict';
 const assert = require('assert');
 const path = require('path');
 const vscode = require('vscode');
 const { run: sh } = require('../../src/runner');
 const cpu = require('../../src/cpu6502');
+const debugtext = require('../../src/debugtext');
+const z80 = require('../../src/cpuz80');
+const cpuhelp = require('../../src/cpuhelp');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 module.exports = async function help(api, step) {
   const cfg = vscode.workspace.getConfiguration('retroWorkbench');
   await cfg.update('libraryFolder', path.join(process.env.RWB_EXTENSIONS, '..', 'library'), vscode.ConfigurationTarget.Global);
-  await Promise.all([['atari-xl', 151, /\$2000|\$2E00/], ['c64', 151, /^\$0801/], ['apple2', 178, /\$2000/]].map(([m, opcodes, start]) => step(`help: ${m}`, async () => {
+  const two = process.env.RWB_HELP === 'z80' ? [['cpc', 628, /^\$4000/], ['zx-spectrum', 628, /^\$8000/]] : null;
+  await Promise.all((two || [['atari-xl', 151, /\$2000|\$2E00/], ['c64', 151, /^\$0801/], ['apple2', 178, /\$2000/]]).map(([m, opcodes, start]) => step(`help: ${m}`, async () => {
     const kit = api.kitOf(m), t = api.targetOf(m), log = [], ac = new AbortController();
     const insp = await api.openInspector(m);
     const last = (kind) => [...insp.posted].reverse().find((x) => x.kind === kind);
@@ -26,7 +30,8 @@ module.exports = async function help(api, step) {
     // without an emulator
     assert.match(insp.panel.webview.html, /id="helpon"/);
     let h = await ask({ cmd: 'help' }, 'help');
-    assert.strictEqual(h.set.reduce((n, x) => n + x.forms.length, 0), opcodes);
+    assert.strictEqual(h.set.reduce((n, x) => n + x.forms.reduce((k, f) => k + (f.all ? f.all.split(', ').length : 1), 0), 0), opcodes);
+    if (two) assert.ok(h.ports.length >= 3 && h.restarts.length === 8);
     const mine = h.map.filter((r) => r.yours);
     assert.ok(mine.some((r) => start.test(r.yours)), JSON.stringify(mine.map((r) => r.yours)));
     assert.ok(h.map.every((r) => !r.pc));
@@ -37,6 +42,16 @@ module.exports = async function help(api, step) {
       let dis = null, seenText = '';
       for (let i = 0; i < 80 && !dis; i++) {
         if (!insp.tools.length || i % 8 === 7) await insp.handle({ cmd: 'connect' });
+        if (m === 'cpc') {                                   // waits at BASIC's prompt; its screen is a picture
+          if (!insp.tools.length) { await sleep(500); continue; }
+          await sleep(1000);
+          const there = await ask({ cmd: 'memory', addr: 'main', length: 8 }, 'memory');
+          seenText = there.text;
+          if (there.error || !(debugtext.bytes(there.text, 8) || []).some((x) => x)) { if (i > 40) break; if (i % 10 === 3) await insp.handle({ cmd: 'runprogram' }); continue; }
+          await sleep(1000);
+          insp.posted.length = 0; await insp.handle({ cmd: 'pause' }); dis = last('dis');
+          break;
+        }
         const scr = await ask({ cmd: 'screen' }, 'screen').catch(() => null);
         seenText = scr ? scr.text : seenText;
         if (scr && !scr.error && /help|hello|press/i.test(scr.text || '')) { insp.posted.length = 0; await insp.handle({ cmd: 'pause' }); dis = last('dis'); }
@@ -48,6 +63,19 @@ module.exports = async function help(api, step) {
       const seen = new Set();
       for (; steps < 60; steps++) {
         assert.ok(dis.rows.every((r) => r.why && r.why.does && r.why.facts), JSON.stringify(dis.rows.find((r) => !r.why)));
+        if (two) {
+          const now = dis.rows.find((r) => r.pc), own = cpuhelp.lineBytes(now.text);
+          const b = own.length ? own : (await ask({ cmd: 'memory', addr: `$${now.addr.toString(16)}`, length: 4 }, 'memory')).text.match(/^\S+\s+((?:[0-9A-F]{2}\s+){4})/i)[1].trim().split(/\s+/).map((x) => parseInt(x, 16));
+          const op = z80.decode([...b, 0, 0, 0].slice(0, 4));
+          assert.ok(now.why.name.startsWith(op.name) && now.text.toUpperCase().includes(op.name), `${now.text}: ${op.name}`);
+          if (own.length) assert.strictEqual(b.length, op.size, now.text);
+          seen.add(op.name);
+          dis = await ask({ cmd: 'step' }, 'dis');
+          const pc = dis.rows.find((r) => r.pc).addr, can = [now.addr + op.size, op.jump === undefined ? -1 : now.addr + op.jump, /^(JP|CALL|RST)$/.test(op.name) ? op.address : -1, op.repeats || op.name === 'HALT' ? now.addr : -1];
+          if (op.jump !== undefined) branches++;
+          assert.ok(can.includes(pc) || /^RET/.test(op.name) || /^\((HL|IX|IY)\)/.test(op.form) || pc === 0x38, `${now.text} at ${now.addr.toString(16)} went to ${pc.toString(16)}`);     // $38: an interrupt
+          continue;
+        }
         const now = dis.rows.find((r) => r.pc), b = now.text.match(/^((?:[0-9A-F]{2}\s)+)/i)[1].trim().split(/\s+/).map((x) => parseInt(x, 16));
         const op = cpu.table(kit.desc.cpu).get(b[0]);
         assert.ok(now.text.toUpperCase().includes(op.name), `${now.text}: ${op.name}`);
@@ -67,6 +95,11 @@ module.exports = async function help(api, step) {
       const here = h.map.filter((r) => r.pc);
       assert.strictEqual(here.length, 1);
       log.push(`the program counter is in: ${here[0].name} ${here[0].pc}`);
+      if (two) {                                             // the program's own code: every line is explained
+        const own = await ask({ cmd: 'disasm', addr: 'main' }, 'dis');
+        assert.ok(own.rows && own.rows.length > 10 && own.rows.every((r) => r.why && r.why.does), JSON.stringify(own).slice(0, 400));
+        log.push(own.rows.slice(0, 6).map((r) => `${r.text.trim()} -> ${r.why.name}: ${r.why.does}`).join('\n'));
+      }
       await insp.handle({ cmd: 'continue' });
     } finally { ac.abort(); await emu; insp.panel.dispose(); }
     return log.join('\n');

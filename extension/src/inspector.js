@@ -121,8 +121,8 @@ function html({ name, machine, caps, typed, keyTool, joyTool, investigate, goto,
   .wide { grid-column: 1 / -1; } .gap { display: inline-block; width: 5em; } .gap button, #chips button { padding: 0 5px; font-size: 11px; } .two { width: 10.5em; } #chips summary { cursor: pointer; margin: 8px 0 2px; font-weight: 600; } #chips .writer { opacity: .75; white-space: nowrap; } .swatch { display: inline-block; width: 1em; height: 1em; margin-right: 5px; vertical-align: -2px; border: 1px solid #888; } #chips td { vertical-align: top; padding-right: 8px; } #chips td:nth-child(-n+3) { white-space: nowrap; } #chips { columns: 330px; column-gap: 16px; } #chips.broad { columns: 540px; } #chips:not(.broad) > details { break-inside: avoid-column; } #chips button { white-space: nowrap; visibility: hidden; } #chips tr:hover button, #chips button:focus { visibility: visible; } #chips tr:hover { background: #8882; } .half { display: inline-block; width: 5.2em; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 10px; }${bigview.css()}
   #why { min-height: 4.2em; font-size: .85em; margin-top: 4px; white-space: pre-line; } #why b { font-family: var(--vscode-editor-font-family, monospace); } #helpon { float: right; } #help td { vertical-align: top; } #help summary { cursor: pointer; margin: 8px 0 4px; font-weight: 600; }
-  #hlist { max-height: 24em; overflow: auto; } #hover, #hmap, #hset { font-family: var(--vscode-font-family); } #hset .form { font-family: var(--vscode-editor-font-family, monospace); } #hset .form div { display: inline-block; width: 12.5em; white-space: pre; } .mono { font-family: var(--vscode-editor-font-family, monospace); white-space: nowrap; }
-  #help .source { opacity: .65; font-size: .9em; } #hmap tr.yours { background: var(--vscode-editor-stackFrameHighlightBackground, #ffff0033); } #hmap .io { color: var(--vscode-charts-orange, #d18616); } #hmap .rom { opacity: .75; } #help a { color: var(--vscode-textLink-foreground); }
+  #hlist { max-height: 24em; overflow: auto; } #hover, #hmap, #hset, #hport, #hrst { font-family: var(--vscode-font-family); } #hset .form { font-family: var(--vscode-editor-font-family, monospace); } #hset td.mono { white-space: normal; max-width: 9em; } #hset .form div { display: inline-block; min-width: 12.5em; padding-right: .8em; white-space: pre; } .mono { font-family: var(--vscode-editor-font-family, monospace); white-space: nowrap; }
+  #help .source { opacity: .65; font-size: .9em; } #hmap tr.yours { background: var(--vscode-editor-stackFrameHighlightBackground, #ffff0033); } #hmap .io, #hport .io { color: var(--vscode-charts-orange, #d18616); } #hmap .rom { opacity: .75; } #help a { color: var(--vscode-textLink-foreground); }
 </style></head>
 <body>
 <section>
@@ -150,10 +150,12 @@ ${help ? `<section id="help" hidden>
   <h3>${esc(name)} in short <button id="helpoff">Close</button></h3>
   <table id="hover"></table>
   <details open id="hmapbox"><summary>Memory map</summary><table id="hmap"></table></details>
-  <details open><summary>Instructions of the ${esc(help)}</summary>
-    <div class="row"><input id="hfind" size="24" placeholder="LDA, carry, stack, $A9, (zp),Y"> <span id="hcount"></span></div>
+  <details id="hportbox" hidden><summary>Ports</summary><table id="hport"></table></details>
+  <details id="hrstbox" hidden><summary>Restarts</summary><table id="hrst"></table></details>
+  <details open><summary>Instructions of the ${esc(help.cpu)}</summary>
+    <div class="row"><input id="hfind" size="24" placeholder="${esc(help.find)}"> <span id="hcount"></span></div>
     <div id="hlist"><table id="hset"></table></div>
-    <div class="src">Cycles: + is one more across a page, or when a branch is taken. zp: an address below $0100, abs: any address. *: point at it for a note.</div></details>
+    <div class="src">${esc(help.legend)}</div></details>
 </section>
 ` : ''}<div class="grid">
 <section>
@@ -313,7 +315,7 @@ ${help ? `<section id="help" hidden>
     }
     if (m.kind === 'help' && $('help')) {
       const again = !$('help').hidden && !m.open;
-      for (const id of ['hover', 'hmap']) $(id).textContent = '';
+      for (const id of ['hover', 'hmap', 'hport', 'hrst']) $(id).textContent = '';
       for (const r of m.overview) { const tr = el('tr'); tr.append(el('td', r.what, 'label'), el('td', r.text), source(r.source)); $('hover').append(tr); }
       for (const r of m.map) {
         const tr = el('tr', undefined, r.yours ? 'yours' : ''), t = el('td', r.text), look = el('td');
@@ -321,9 +323,12 @@ ${help ? `<section id="help" hidden>
         if (r.kind !== 'io') look.append(small('Look', 'look', { addr: r.from }, 'the bytes there now'));
         tr.append(el('td', r.from + '-' + r.to.slice(1), 'mono'), el('td', r.name, r.kind), t, look, source(r.source)); $('hmap').append(tr);
       }
+      for (const r of m.ports || []) { const tr = el('tr'); tr.append(el('td', r.ports, 'mono'), el('td', r.name, 'io'), el('td', r.text), source(r.source)); $('hport').append(tr); }
+      for (const r of m.restarts || []) { const tr = el('tr'); tr.append(el('td', r.name, 'mono'), el('td', r.text), source(r.source)); $('hrst').append(tr); }
+      $('hportbox').hidden = !$('hport').rows.length; $('hrstbox').hidden = !$('hrst').rows.length;
       if (!$('hset').rows.length) for (const r of m.set) {
-        const tr = el('tr'); tr.dataset.find = (r.name + ' ' + r.does + ' ' + r.forms.map((f) => f.form + ' ' + f.op).join(' ')).toLowerCase();
-        const f = el('td', undefined, 'form'); for (const x of r.forms) { const d = el('div', x.op + ' ' + r.name + ' ' + x.form.padEnd(8) + ' ' + x.cycles + (x.note ? ' *' : '')); d.title = x.note; f.append(d); }
+        const tr = el('tr'); tr.dataset.find = (r.name + ' ' + r.does + ' ' + r.forms.map((f) => f.form + ' ' + (f.all || f.op)).join(' ')).toLowerCase();
+        const f = el('td', undefined, 'form'); for (const x of r.forms) { const d = el('div', x.op + ' ' + r.name + ' ' + x.form.padEnd(8) + ' ' + x.cycles + (x.note ? ' *' : '')); d.title = [x.all, x.note].filter(Boolean).join('\\n'); f.append(d); }
         tr.append(el('td', r.name, 'label'), el('td', r.does + (r.isNew ? ' (not on a 6502)' : '')), el('td', r.flags || 'no flags', 'mono'), f); $('hset').append(tr);
       }
       $('help').hidden = false; if (!again) $('help').scrollIntoView({ block: 'start' });

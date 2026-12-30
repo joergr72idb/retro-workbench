@@ -142,4 +142,7 @@ function list(cpu) {
   return [...by.values()].sort((a, b) => (a.name < b.name ? -1 : 1));
 }
 
-module.exports = { knows, table, describe, list, MODES };
+const page = () => ({ find: 'LDA, carry, stack, $A9, (zp),Y',
+  legend: 'Cycles: + is one more across a page, or when a branch is taken. zp: an address below $0100, abs: any address. *: point at it for a note.' });
+
+module.exports = { knows, table, describe, list, page, MODES };

@@ -18,7 +18,7 @@ const symbols = require('./symbols');
 const nextline = require('./nextline');
 const investigate = require('./investigate');
 const updates = require('./updates');
-const cpu6502 = require('./cpu6502');
+const cpuhelp = require('./cpuhelp');
 const machinehelp = require('./machinehelp');
 const freezes = require('./freezes');
 const clines = require('./lines');
@@ -1490,14 +1490,18 @@ function canInvestigate(machine, tools) {
 }
 
 /** Is there a (?) page: the machine's overview and map, and its CPU's instructions. */
-function hasHelp(machine) { const kit = kitOf(machine); return !!kit && machinehelp.knows(machine) && cpu6502.knows(kit.desc.cpu); }
+function hasHelp(machine) { const kit = kitOf(machine); return !!kit && machinehelp.knows(machine) && cpuhelp.knows(kit.desc.cpu); }
 
-/** What one line of the listing does, for the line under it: { name, does, facts, where }, or null. */
-function explain(machine, text) {
-  const b = /^((?:[0-9A-F]{2}\s)+)/i.exec(`${text} `), x = b && cpu6502.describe(kitOf(machine).desc.cpu, investigate.parseBytes(b[1]));
+/** What one line of the listing does, for the line under it: { name, does, facts, where }, or null. bytes: from its address, when the line has none. */
+function explain(machine, text, bytes) {
+  const own = cpuhelp.lineBytes(text), b = own.length ? own : bytes || [], x = b.length ? cpuhelp.describe(kitOf(machine).desc.cpu, b, machine) : null;
   if (!x) return null;
-  const at = x.address !== null && x.address !== undefined ? machinehelp.where(machine, x.address) : null;
-  return { name: x.name ? `${x.name} ${x.form}`.trim() : b[1].trim(), does: x.does,
+  if (!own.length && x.name && !new RegExp(`^\\s*${x.name}\\b`, 'i').test(text)) return null;    // the memory there is another one now (a bank): say nothing
+  if (x.port !== null && x.port !== undefined && machinehelp.port(machine, x.port)) return { name: `${x.name} ${x.form}`, does: x.does, facts: [x.flags ? `flags: ${x.flags}` : 'no flags', x.cycles, x.note].filter(Boolean).join(' · '), where: machinehelp.port(machine, x.port) };
+  const rst = x.restart !== null && x.restart !== undefined ? machinehelp.restart(machine, x.restart) : '';
+  if (rst) x.does += `: ${rst}`;
+  const at = !rst && x.address !== null && x.address !== undefined ? machinehelp.where(machine, x.address) : null;
+  return { name: x.name ? `${x.name} ${x.form}`.trim() : own.map((v) => v.toString(16).toUpperCase().padStart(2, '0')).join(' '), does: x.does,
     facts: [x.name && (x.flags ? `flags: ${x.flags}` : 'no flags'), x.cycles, x.note].filter(Boolean).join(' · '),
     where: at ? `${symbols.hex(x.address)} is in ${symbols.hex(at.from)}-${symbols.hex(at.to)}: ${at.name}${at.kind === 'rom' && x.writes ? ' (a write goes to the RAM under a ROM, if there is one)' : ''}` : '' };
 }
@@ -1506,9 +1510,9 @@ function explain(machine, text) {
 function helpPage(machine, pc) {
   const kit = kitOf(machine), t = targetOf(machine), mem = kit.desc.memory || {};
   let segments = [];
-  if (t && mem.read === 'cc65-map') try { const f = memory.locate(mem, { program: t.program, dir: t.dir, map: t.map }).file; if (f) segments = memory.cc65Segments(fs.readFileSync(f, 'utf8')); } catch { /* no map: no places */ }
+  if (t) try { const f = memory.locate(mem, { program: t.program, dir: t.dir, map: t.map }).file; if (f) segments = memory.segments(mem, fs.readFileSync(f, 'utf8')); } catch { /* no map: no places */ }
   const files = machinehelp.library(vscode.workspace.getConfiguration('retroWorkbench').get('libraryFolder', ''));
-  return { kind: 'help', ...machinehelp.help(machine, { segments, pc, files }), set: cpu6502.list(kit.desc.cpu) };
+  return { kind: 'help', ...machinehelp.help(machine, { segments, pc, files }), set: cpuhelp.list(kit.desc.cpu, machine) };
 }
 
 async function renderInspector(machine) {
@@ -1520,7 +1524,7 @@ async function renderInspector(machine) {
     name: kitOf(machine).desc.name, machine, caps: inspector.capabilities(insp.tools),
     typed: inspector.startText((kitOf(machine).desc.mcp || {}).type, (targetOf(machine) || {}).program),
     keyTool: by('press_key'), joyTool: by('joystick'), investigate: canInvestigate(machine, insp.tools), goto: insp.goto,
-    help: hasHelp(machine) ? kitOf(machine).desc.cpu : null,
+    help: hasHelp(machine) ? cpuhelp.page(kitOf(machine).desc.cpu, machine) : null,
     nonce: crypto.randomBytes(16).toString('base64'), cspSource: insp.panel.webview.cspSource,
   });
   if (canInvestigate(machine, insp.tools)) insp.goto = null;       // shown: the next start stays at the top
@@ -1745,7 +1749,13 @@ async function openInspector(machine, goto) {
         for (const x of open) if (investigate.parseBytes(/^((?:[0-9A-F]{2}\s)+)/i.exec(`${x.text} `)[1]).some((b, i) => b !== ram[x.addr - from + i])) delete x.disarm;
       }
     }
-    if (hasHelp(machine)) for (const x of rows) x.why = explain(machine, x.text);
+    if (hasHelp(machine) && rows.length) {
+      // Fuse prints no bytes: read them
+      let ram = null;
+      const from = Math.min(...rows.map((x) => x.addr)), to = Math.min(Math.max(...rows.map((x) => x.addr)) + 4, 0x10000);
+      if (rows.some((x) => !cpuhelp.lineBytes(x.text).length) && to - from <= 256) ram = await readBytes(from, to - from).catch(() => null);
+      for (const x of rows) x.why = explain(machine, x.text, ram && ram.slice(x.addr - from, x.addr - from + 4));
+    }
     for (const x of rows) { const l = lineOf(n, x.addr); if (l && l.name !== last) x.source = `${l.name}  ${l.code}`; last = l && l.name; }
     const { setRegister, registers } = inspector.capabilities(insp.tools);
     post(rows.length ? { kind: 'dis', rows, go: !!(setRegister && registers) } : { kind: 'dis', error: true, text: got.r.text || 'nothing disassembled' });

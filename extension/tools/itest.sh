@@ -13,11 +13,12 @@
 #   RWB_INSPECT=chips_apple2 (chips_pc, chips_ql, chips_zx) tools/itest.sh   and on the other four, with one program for all
 #   RWB_INSPECT=chips_st tools/itest.sh      and on the Atari ST: colours, the sound chip, the timers' start values
 #   RWB_INSPECT=help tools/itest.sh         the (?) page and the explained instructions on the Atari XL, C64 and Apple II
+#   RWB_INSPECT=help RWB_HELP=z80 tools/itest.sh   the same on the CPC and the ZX Spectrum
 #   RWB_INSPECT=updates tools/itest.sh      old kits and an old workbench go to their newest versions (needs the network)
 #   RWB_VSIX=../dist/retro-workbench-0.1.12.vsix tools/itest.sh   the same tests on the installed package
 set -e
 case "$1" in
-    -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
     -*) echo "itest: unknown option $1 (the only argument is a work folder)" >&2; exit 2 ;;
 esac
 EXT=$(cd "$(dirname "$0")/.." && pwd)
@@ -78,9 +79,11 @@ if [ -n "$M" ] && [ -z "$RWB_PROJECT" ]; then
 fi
 if [ "$RWB_INSPECT" = help ] && [ -z "$RWB_PROJECT" ]; then
     RWB_PROJECT=$W/help-project; L=
+    SET="atari-xl:atari-xl-and-fujinet:help.xex c64:c64-and-fujinet:help.prg apple2:apple2-and-fujinet:help.po"
+    [ "$RWB_HELP" = z80 ] && SET="cpc:cpc-and-m4:HELP.BIN zx-spectrum:zx-spectrum-and-spectranet:help.tap"
     mkdir -p "$W/library/books" "$RWB_PROJECT/.vscode"
     printf '%%PDF-1.4\n' > "$W/library/books/Commodore 64 Programmer's Reference Guide.pdf"
-    for x in atari-xl:atari-xl-and-fujinet:help.xex c64:c64-and-fujinet:help.prg apple2:apple2-and-fujinet:help.po; do
+    for x in $SET; do
         m=${x%%:*}; k=${x#*:}; p=${k#*:}; k=$FAMILY/development-kit-${k%:*}
         [ -d "$RWB_PROJECT/platforms/$m" ] || make -s -C "$k" new DIR="$RWB_PROJECT" NAME=help >> "$W/new.log"
         make -s -C "$RWB_PROJECT/platforms/$m" DEV="$k" >> "$W/build.log" 2>&1 || { echo "itest: $m was not built"; cat "$W/build.log"; exit 1; }

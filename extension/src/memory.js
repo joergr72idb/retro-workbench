@@ -51,6 +51,29 @@ function cc65Segments(text) {
   return list.sort((a, b) => a.start - b.start);
 }
 
+/** The same for SDCC's map (sdldz80): its areas with a size; the stack too, which the C start-up of the CPC kit puts behind the data. */
+function sdccSegments(text) {
+  const sym = {};
+  for (const m of text.matchAll(/^\s*([0-9A-F]{8})\s+([sl]__\w+)/gm)) sym[m[2]] = parseInt(m[1], 16);
+  return Object.keys(sym).filter((k) => /^l__/.test(k) && sym[k] > 0 && sym[`s${k.slice(1)}`] && !/^l__HEADER/.test(k))
+    .map((k) => ({ name: k.slice(3), start: sym[`s${k.slice(1)}`], end: sym[`s${k.slice(1)}`] + sym[k] - 1 })).sort((a, b) => a.start - b.start);
+}
+
+/** The same for z88dk's map: one stretch from the code's start to __BSS_END_tail. */
+function z88dkSegments(text) {
+  const start = /^(?:CRT_ORG_CODE|__crt_org_code|__CODE_head)\s*=\s*\$([0-9A-F]+)/m.exec(text), end = /^__BSS_END_tail\s*=\s*\$([0-9A-F]+)/m.exec(text);
+  return start && end && parseInt(end[1], 16) > parseInt(start[1], 16) ? [{ name: 'program', start: parseInt(start[1], 16), end: parseInt(end[1], 16) - 1 }] : [];
+}
+
+/** The segments by the kit's memory description (retrokit.json "memory"); [] for the machines without fixed places. */
+const SEGMENTS = { 'cc65-map': cc65Segments, 'sdcc-map': sdccSegments, 'z88dk-map': z88dkSegments };
+function segments(mem, text) {
+  const list = Object.hasOwn(SEGMENTS, mem.read) ? SEGMENTS[mem.read](text) : [], start = num(((mem.areas || [])[0] || {}).start);
+  // the CPC kit's start-up code has its jump at the first address (.org &4000), SDCC's map does not name it
+  if (mem.read === 'sdcc-map' && list.length && list[0].start > start && list[0].start - start <= 16) list.unshift({ name: 'start', start, end: list[0].start - 1 });
+  return list;
+}
+
 /** SDCC (sdldz80 .map): the stack's end (s__STACK + l__STACK), else the highest area end. */
 function sdccMap(text) {
   const sym = {};
@@ -235,4 +258,4 @@ function overviewText(rows) {
   })].map((l) => l.trimEnd());
 }
 
-module.exports = { overview, overviewText, COLUMNS, WARN, READERS, num, validate, locate, check, mapsUnder, cc65Map, cc65Segments, sdccMap, z88dkMap, watcomMap, tosHeader, hunkHeader, qdosXtcc };
+module.exports = { overview, overviewText, COLUMNS, WARN, READERS, num, validate, locate, check, mapsUnder, cc65Map, cc65Segments, segments, sdccMap, z88dkMap, watcomMap, tosHeader, hunkHeader, qdosXtcc };
