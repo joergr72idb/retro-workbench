@@ -80,7 +80,7 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
   editors, Esc goes back. **Run** on a card (and in the big view) opens the emulator in its own
   window. The program starts from its beginning there: the picture came from a hidden run that has
   ended.
-- **Open the Investigator** (the magnifying glass of the Atari XL and the C64, 2026-12-30): the inspector,
+- **Open the Investigator** (the magnifying glass of the Atari XL, C64, ZX Spectrum and CPC, 2026-12-30): the inspector,
   right at its Investigator. Without the emulator it says so, and goes there after **Start emulator**.
 - **The (?) page** (all machines), a button in the inspector, also without an emulator: the
   machine in short (CPU, picture, sound, interrupts), its memory map with the places your program takes and where the
@@ -123,7 +123,7 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
   builds into its caller has its lines there too. A breakpoint on a line is set at every separate piece of its code: in both places then, and
   for a loop in front of it and in every round (a `for` line can stop twice a round). No lines in the ROM,
   in libraries and with vbcc on the Amiga; the Amiga has breakpoints and steps with its kit from `v1.9` on (FS-UAE has to be built again: `tools/setup-linux.sh fs-uae`).
-  **The Investigator** (Atari XL 2026-12-29, C64 2026-12-30 with its kit from `v1.11` on) is for programs without a source, as the Turbo Freezer once was. Search for a value
+  **The Investigator** (Atari XL 2026-12-29, C64 2026-12-30 with its kit from `v1.11` on, ZX Spectrum and CPC the same day) is for programs without a source, as the Turbo Freezer once was. Search for a value
   you see on the screen (3 lives), lose one, **Search on** for 2, until a few places are left; a value the screen does not show
   (an energy bar) begins with *unknown* and goes on with *went down*, *stayed the same* and so on. **Change** writes `=9` (a value) or `A9 00 EA`
   (bytes); if the screen does not follow, it was a copy: **Undo**, and try the next place. **Who writes?** stops the machine at the
@@ -136,6 +136,11 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
   On the **C64** the collision register of the sprites is `read:$D01E`. VICE stops behind the instruction that did it and the inspector says which one it was: **Disarm** is on
   that line, just above the marked one. RAM under the ROMs is searched and changed too; an instruction in the ROM cannot be disarmed, the one that calls it can.
   Needs the Atari XL kit from `v1.11` on.
+  On the **ZX Spectrum** (kit from `v1.13` on, its Fuse built again) and the **CPC** (kit from `v1.9` on, nothing to build) the processor is a Z80: a load of one byte (`LD A,(HL)`) has no room for
+  a 0, so it becomes `XOR A`, which changes the flags too, and the button says so; loads into other registers with one byte, `PUSH`/`POP`, `EX`, `RST`, `IN` and jumps have no **Disarm**. A subroutine that
+  takes its parameters off the stack itself must not be disarmed at its `CALL`: **Freeze** before you try. The Spectrum's ROM is not searched. On the CPC the ROMs lie over RAM and the
+  emulator shows only what the processor sees: when the ROM is on at the moment of the search, the panel says which part was not searched (places found there before stay in the list);
+  run on for a moment and pause again. The CPC has no **Freeze**: its emulator can load a snapshot over its interface, but not save one.
   **Chips** (Atari XL, kit from `v1.12` on, 2026-12-29) shows what the program has written into ANTIC, GTIA, POKEY and PIA, with its meaning
   (`COLPM0 $D012 $46: colour 4, brightness 6 of 14`). Most of these registers cannot be read: a hex dump of `$D012` shows something else. It is
   refreshed at every stop, what is new is in colour; at a line under the mouse, **Who writes?** stops at the next instruction that writes there
@@ -274,7 +279,7 @@ GitHub repository.
 
 ```sh
 python3 -I tools/package.py
-code --install-extension ../dist/retro-workbench-0.1.25.vsix
+code --install-extension ../dist/retro-workbench-0.1.26.vsix
 ```
 
 Raise `version` in `package.json` for a new release: VS Code installs a .vsix over an older
@@ -423,7 +428,7 @@ tools/itest.sh     # in a real VS Code: 4 machines built and shot, MCP against a
 RWB_INSPECT=chips tools/itest.sh   # the Chips panel and changed registers (also: chips_amiga, chips_c64, chips_st, chips_apple2, chips_pc, chips_ql, chips_zx, investigate, freeze, help)
 RWB_INSPECT=updates tools/itest.sh # old kits and an old workbench go to newer versions (clones of its own; needs the network)
 RWB_PROJECT=../../my-game tools/itest.sh   # a real project: every target built and shot
-RWB_VSIX=../dist/retro-workbench-0.1.25.vsix tools/itest.sh   # the same on the installed package
+RWB_VSIX=../dist/retro-workbench-0.1.26.vsix tools/itest.sh   # the same on the installed package
 tools/tour.sh ../docs/images/new   # the docs' screenshots, from real runs (see below)
 ```
 
@@ -451,7 +456,7 @@ project, three hidden emulators at a time (about a minute); its `core/main.c` ha
 
 ## Status
 
-Version 0.1.25 (2026-12-30). Everything above works on Linux with all nine kits; macOS (Apple Silicon)
+Version 0.1.26 (2026-12-30). Everything above works on Linux with all nine kits; macOS (Apple Silicon)
 was tested with earlier versions, Windows (WSL2) in part: install, Get kits and the kits' setups. The upload to the
 M4 card runs on a real CPC 6128 (2026-12-29). What is new and what is still open:
 [docs/FEATURES.md](../docs/FEATURES.md).

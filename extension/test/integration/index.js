@@ -50,10 +50,10 @@ async function run() {
       assert.ok(s.targets.every((x) => x.kit && s.status.get(x.machine) === 'ready'), t.join(' '));
       return `${s.project.name}: ${t.join(' ')}\nkits from: ${[...new Set(s.targets.map((x) => require('path').dirname(x.kit.dir)))].join(', ')}`;
     });
-    const inv = /^(investigate|freeze)(_c64)?$/.exec(process.env.RWB_INSPECT || '');
+    const inv = /^(investigate|freeze)(_c64|_zx|_cpc)?$/.exec(process.env.RWB_INSPECT || '');
     if (process.env.RWB_INSPECT === 'updates') await require('./updates')(api, step);
     else if (process.env.RWB_INSPECT === 'help') await require('./help')(api, step);
-    else if (inv) await require(`./${inv[1]}`)(api, step, inv[2] ? 'c64' : 'atari-xl');
+    else if (inv) await require(`./${inv[1]}`)(api, step, { _c64: 'c64', _zx: 'zx-spectrum', _cpc: 'cpc' }[inv[2]] || 'atari-xl');
     else if (['chips', 'chips_amiga', 'chips_c64', 'chips_st'].includes(process.env.RWB_INSPECT)) await require(`./${process.env.RWB_INSPECT}`)(api, step);
     else if (/^chips_(apple2|pc|ql|zx)$/.test(process.env.RWB_INSPECT || '')) await require('./chips_four')(api, step, process.env.RWB_INSPECT.slice(6));
     else if (process.env.RWB_INSPECT) await require('./inspect')(api, step, process.env.RWB_INSPECT);

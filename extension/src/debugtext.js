@@ -76,6 +76,9 @@ function isStopped(text) {
 /** What a stop's answer says about the watched place ("COLOR00 ($DFF180) is written: ..."), or ''. */
 function watchOf(text) {
   const o = json(text);
+  // the CPC's emulator: "Watchpoint: write &A000 <- &05 (instruction at &4123)"
+  const w = o && /^Watchpoint: (read|write) &([0-9A-F]{4}) .*\(instruction at &([0-9A-F]{4})\)/i.exec(o.reason || '');
+  if (w) return `$${w[2].toUpperCase()} is ${w[1] === 'read' ? 'read' : 'written'} by the instruction at $${w[3].toUpperCase()}`;
   return o && typeof o.watch === 'string' ? o.watch : '';
 }
 

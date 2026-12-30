@@ -21,10 +21,10 @@ where we get stuck.
   version 2 in `wsl -l -v`, so this is WSL2 (3.0.5 is the version of the WSL program). A preview
   Windows: a problem found here needs a second look on a normal Windows 11, which is not tested yet.
 
-## macOS, second round: 0.1.25
+## macOS, second round: 0.1.26
 
 For a Mac that has the kits from the first round. New since then: exact C lines and **Next line**, colours, sound and network in
-new projects, test scripts, the **Investigator** with Freeze (Atari XL, C64), the **Chips** panel (all but the CPC), changed registers and **Go here**, updates by a click, big pictures, the (?) page.
+new projects, test scripts, the **Investigator** with Freeze (Atari XL, C64, ZX Spectrum; CPC without Freeze), the **Chips** panel (all but the CPC), changed registers and **Go here**, updates by a click, big pictures, the (?) page.
 About an hour, most of it without you. Note for each step: OK / problem (exact message) / how long.
 
 Use one Terminal window for parts A to C. `R` is the folder with your kits:
@@ -43,17 +43,19 @@ changes of your own is left as it is, and the script says so.
 curl -O https://raw.githubusercontent.com/joergr72idb/retro-getting-started/main/get-kits.sh
 sh get-kits.sh $R
 [ -d $R/retro-workbench ] || git clone https://github.com/joergr72idb/retro-workbench.git $R/retro-workbench
-git -C $R/retro-workbench fetch --tags && git -C $R/retro-workbench checkout -q v0.1.25
+git -C $R/retro-workbench fetch --tags && git -C $R/retro-workbench checkout -q v0.1.26
 (cd $R/development-kit-amiga-and-fujinet && tools/setup-macos.sh fs-uae)
 (cd $R/development-kit-ql-and-fujinet && tools/setup-macos.sh xtc68 sqlux)
+(cd $R/development-kit-zx-spectrum-and-spectranet && tools/setup-macos.sh)
 for k in $R/development-kit-*; do echo "== $k"; make -s -C $k check | tail -1; done
 ```
 
 | # | Step | Expected |
 |---|---|---|
-| A1 | `get-kits.sh` | nine lines: Atari XL `v1.13`, C64 `v1.11`, Apple II `v1.8`, CPC `v1.8`, Atari ST `v1.11`, PC `v1.11`, QL `v1.12`, ZX Spectrum `v1.12`, Amiga `v1.11` (or newer) |
+| A1 | `get-kits.sh` | nine lines: Atari XL `v1.13`, C64 `v1.11`, Apple II `v1.8`, CPC `v1.9`, Atari ST `v1.11`, PC `v1.11`, QL `v1.12`, ZX Spectrum `v1.13`, Amiga `v1.11` (or newer) |
 | A2 | **FS-UAE** is built again | **the most important step of the evening:** the kit's patch is new, and the Mac's compiler (clang) is stricter than Linux's. It ends with the path of `fs-uae`. If not: keep `build/logs/fs-uae.log` |
 | A3 | xtc68 and sQLux are built again (the compiler's repair for `char` divisions; a paused QL stays put) | ends without an error, with the path of `sqlux` |
+| A3a | Fuse is built again for the ZX Spectrum (Freeze and Restore) | `build Fuse (gtk)`, `build Fuse (null)`, then `done` |
 | A4 | the last line | every kit is ready |
 
 The other kits need no new build.
@@ -65,11 +67,11 @@ They open VS Code windows and close them again: don't click into them. Your own 
 
 ```sh
 cd $R/retro-workbench/extension
-curl -LO --output-dir ../dist --create-dirs https://github.com/joergr72idb/retro-workbench/releases/download/v0.1.25/retro-workbench-0.1.25.vsix
-shasum -a 256 ../dist/retro-workbench-0.1.25.vsix
-export RWB_VSIX=../dist/retro-workbench-0.1.25.vsix
+curl -LO --output-dir ../dist --create-dirs https://github.com/joergr72idb/retro-workbench/releases/download/v0.1.26/retro-workbench-0.1.26.vsix
+shasum -a 256 ../dist/retro-workbench-0.1.26.vsix
+export RWB_VSIX=../dist/retro-workbench-0.1.26.vsix
 tools/test.sh | grep -E ' (pass|fail) '
-for t in chips_amiga chips_c64 chips_st chips_apple2 chips_pc chips_ql chips_zx chips investigate freeze investigate_c64 freeze_c64 updates help; do echo "== $t"; RWB_INSPECT=$t tools/itest.sh ~/rwb-$t; done
+for t in chips_amiga chips_c64 chips_st chips_apple2 chips_pc chips_ql chips_zx chips investigate freeze investigate_c64 freeze_c64 investigate_zx freeze_zx investigate_cpc updates help; do echo "== $t"; RWB_INSPECT=$t tools/itest.sh ~/rwb-$t; done
 ```
 
 Then the inspector on all nine machines. The first lines make a project with nine machines:
@@ -93,7 +95,7 @@ RWB_INSPECT=1 RWB_PROJECT=$P tools/itest.sh ~/rwb-inspect
 
 | # | Step | Expected |
 |---|---|---|
-| B1 | `shasum` | `1cf6fffd8a9d86ca8081f6ab130aa291de19cecdd7fe9c9995bb8eee51a94aed` |
+| B1 | `shasum` | `63b7dff7095b97d272598d1bc101845da1a0dab32d0c82314a8e46bb36bc994a` |
 | B2 | unit tests | 204 pass, 0 fail |
 | B3 | `chips_amiga` | PASS: 19 registers as written, stops by the program and by the copper, a changed register arrives in the chip |
 | B4 | `chips_c64`, `investigate_c64`, `freeze_c64` (C64); `chips_st` (Atari ST); `chips_apple2`, `chips_pc`, `chips_ql`, `chips_zx`; `chips`, `investigate`, `freeze` (Atari XL) | PASS, eleven times |
@@ -126,6 +128,7 @@ Open the folder `solder-bugs` in VS Code.
 | C4 | still stopped: note `d0`, **Set** it to `$1234`, then back to the old value; **Go here** on the next instruction; **Clear**, **Continue** | the register shows each value, and the game goes on |
 | C5 | open the folder `~/rwb-nine`, the C64's inspector, **Start emulator**, breakpoint `tick`, then **Next line** a few times | from C line to C line of `main.c`, in less than a second each |
 | C6 | Atari XL: inspector, **Pause**, the Investigator: value `3`, **New search**; **Freeze**, lose a life, **Restore** | the three lives are back |
+| C6a | ZX Spectrum: the same as C6 with a value you see on its screen (its Fuse was built again by the setup) | the value is found; after **Restore** the screen is as it was |
 | C7 | the windows of the emulators while they stand still | they don't "hang" (no spinning beach ball); after **Continue** they go on |
 | C8 | **Get kits**, **Set up**, **Add a machine** (in an empty test folder): their dialogs, cancel at the last step if you like | readable, nothing cut off, **Esc** cancels |
 | C8a | the top of the view; the magnifying glass at the Atari XL; a click on a picture in the shots panel, **Whole window**, **Esc**, **Run** | the workbench's version and nine kits, each kit with its version; the inspector asks for **Start emulator** and then shows the Investigator; the picture is big, and **Run** opens the emulator |
@@ -143,10 +146,10 @@ Bring back: the notes, the output of a failed test, and `make versions` of the k
 
 ## Bring along (for a computer without kits)
 
-- `retro-workbench-0.1.25.vsix`: from the release `v0.1.25` on GitHub (`get-workbench.sh` from
+- `retro-workbench-0.1.26.vsix`: from the release `v0.1.26` on GitHub (`get-workbench.sh` from
   retro-getting-started fetches and checks it), or on a USB stick. Check a copy:
-  `shasum -a 256 retro-workbench-0.1.25.vsix` (macOS) or `sha256sum ...` (WSL) must print
-  `1cf6fffd8a9d86ca8081f6ab130aa291de19cecdd7fe9c9995bb8eee51a94aed`.
+  `shasum -a 256 retro-workbench-0.1.26.vsix` (macOS) or `sha256sum ...` (WSL) must print
+  `63b7dff7095b97d272598d1bc101845da1a0dab32d0c82314a8e46bb36bc994a`.
 - This sheet. The kits come from GitHub through **Get kits** (public, at their newest tag).
 - Time: a kit's setup builds its tools from source - 10 to 60 minutes per kit. Start the setups
   first, test the rest while they run.
@@ -189,10 +192,10 @@ kits, `make` and the emulators. The window on Windows only shows it.
    opens with **WSL: Ubuntu** at the bottom left. Everything below happens in
    this window. (Do not use a folder under `/mnt/c/...`: slow, and file permissions break the
    setups.)
-4. **The .vsix into Linux:** copy it e.g. from Downloads: `cp /mnt/c/Users/<you>/Downloads/retro-workbench-0.1.25.vsix ~/`.
-   Then in the Ubuntu terminal `code --install-extension ~/retro-workbench-0.1.25.vsix` (inside WSL
+4. **The .vsix into Linux:** copy it e.g. from Downloads: `cp /mnt/c/Users/<you>/Downloads/retro-workbench-0.1.26.vsix ~/`.
+   Then in the Ubuntu terminal `code --install-extension ~/retro-workbench-0.1.26.vsix` (inside WSL
    this installs into the Ubuntu side), or in the WSL window: Extensions view, `...`, **Install from
-   VSIX...**, pick `~/retro-workbench-0.1.25.vsix` (the file picker shows the Linux files).
+   VSIX...**, pick `~/retro-workbench-0.1.26.vsix` (the file picker shows the Linux files).
    Expected: the Extensions view lists it under **WSL: Ubuntu - Installed**, the Retro Workbench
    icon is in the activity bar, Get Started opens.
 5. Continue with **Both systems** below.
@@ -223,7 +226,7 @@ sh get-workbench.sh ~/retro-test
 | # | Step | Expected |
 |---|---|---|
 | Q1 | macOS: the run above | "VS Code 1.x: downloading ...", "Workbench: ... checksum OK", "Ready", then a VS Code window with the workbench's **Get Started** page (VS Code may first show its own sign-in dialog: "Continue without Signing In") |
-| Q2 | macOS: `ls ~/retro-test/vscode/code-portable-data/extensions` | lists `joergr72idb.retro-workbench-0.1.25`: portable mode works |
+| Q2 | macOS: `ls ~/retro-test/vscode/code-portable-data/extensions` | lists `joergr72idb.retro-workbench-0.1.26`: portable mode works |
 | Q3 | macOS: your normal VS Code (if you have one), Extensions view | **no** Retro Workbench there: the copy is separate |
 | Q4 | the same command again | "VS Code 1.x: already there", no second download |
 | Q5 | macOS: `~/retro-test/start-workbench.sh` | the copy starts again on `~/retro-test/my-first-project` |

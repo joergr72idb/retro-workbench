@@ -10,7 +10,7 @@ works on its own, without the workbench.
 ## Where it stands (2026-12-26, evening)
 
 - **Public** since 2026-12-26, with [retro-getting-started](https://github.com/joergr72idb/retro-getting-started)
-  as the way in. **Release `v0.1.25`** is the newest; `get-workbench.sh` takes it with plain `curl`.
+  as the way in. **Release `v0.1.26`** is the newest; `get-workbench.sh` takes it with plain `curl`.
 - **Tested:** Linux and macOS (Apple Silicon) - the workbench and all nine kits. Windows (WSL2) in part:
   install, Get kits and the setups of seven kits (on a Windows 11 Insider build); New project, Verify, Run and the web links still to do.
 - **Kits:** all nine tagged (the newest tag of each is what Get kits clones); every setup script and both get scripts refuse to run as root. Atari XL `v1.2`
@@ -78,7 +78,12 @@ works on its own, without the workbench.
 - **The help for the PC** (release 0.1.24): overview, memory map with the program's place, ports, interrupts, and the instructions of the 8086 and 80286 as a list; no explanations in a listing, as the kit has no disassembler.
   What an 8088 lacks is marked. Compared: names and opcodes with GNU objdump, what is new on the 286 with the kit's assembler, the flags with a running processor, the times with 86Box's source (they are 86Box's times:
   no book in the library has them; far calls, jumps and interrupts from its table for the 286). Test: `RWB_INSPECT=help RWB_HELP=pc tools/itest.sh`. All nine machines have the help now.
-- Not yet: the Investigator on the other seven machines, holding a value, changing a chip's register, the CPC's chips, changing the ZX Spectrum's registers.
+- **The Investigator on the ZX Spectrum and the CPC** (release 0.1.26, kits ZX Spectrum `v1.13`, CPC `v1.9`): search, change and disarm with rules for the Z80, checked for every opcode: as long as before, and no jump or
+  stack instruction. A small game without a collision register: energy found after two searches, the instruction that lowers it and the one that reads the place disarmed and brought back.
+  **Freeze and Restore** on the Spectrum: Fuse writes the snapshot already, for the way back the kit's own patch got one command (`load`), Fuse itself is unchanged; 300 steps after a restore, done three times,
+  are the same, memory and registers; breakpoints stay. On the CPC the kit's bridge compares what it reads with the ROMs and says when one hides the RAM; no Freeze there, CPCSyntaxError cannot save a snapshot
+  over its interface (`RWB_INSPECT=investigate_zx`, `freeze_zx` and `investigate_cpc tools/itest.sh`).
+- Not yet: the Investigator on the other five machines, holding a value, changing a chip's register, the CPC's chips, changing the ZX Spectrum's registers.
 
 ## Next line (2026-12-29, release 0.1.9)
 
@@ -250,6 +255,7 @@ on the C64 stopped only on the way into the loop. Found while writing the course
 - **The guide's first start** (2026-12-26): step 7 now says what a first-time VS Code user meets - the
   "Do you trust the authors" question, the robot head in the column of icons on the left, what the
   Retro Workbench view shows and which button helps when no kit is listed. A WSL tester asked where to click.
+- **Release `v0.1.26`** (2026-12-30): the Investigator on the ZX Spectrum (with Freeze and Restore, kit `v1.13`) and the CPC (kit `v1.9`). 215 unit tests.
 - **Release `v0.1.25`** (2026-12-30): New project with a server (high score list, chat, turn-based game); `run` in the project file. Atari ST kit `v1.11`: a shot or test that presses keys works again. 212 unit tests.
 - **Release `v0.1.24`** (2026-12-30): the (?) page on the PC, with ports, interrupts and the program's place: all nine machines have it. No kit changed. 204 unit tests.
 - **Release `v0.1.23`** (2026-12-30): the (?) page and explained instructions on the Atari ST, Amiga and QL, with traps and the program's place. No kit changed. 202 unit tests.

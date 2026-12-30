@@ -2,14 +2,14 @@
 // The project has the finished program only (investigate_game.c, compiled by itest.sh): find the energy, change it, find
 // who takes it away, disarm that, then the collision check, and take everything back.
 'use strict';
-const assert = require('assert');
+const assert = require('assert'), fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const { run: sh } = require('../../src/runner');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 module.exports = async function investigate(api, step, m) {
   await step(`investigator: ${m}`, async () => {
-    const collision = m === 'c64' ? '$D01E' : '$D00C';        // where the chip says that two players or sprites touch
+    const collision = { c64: '$D01E', 'atari-xl': '$D00C', 'zx-spectrum': '$C800', cpc: '$9F00' }[m];   // where the game sees that two things touch
     const kit = api.kitOf(m), t = api.targetOf(m), log = [], ac = new AbortController();
     const emu = sh(`make mcp MCP_HIDDEN=1 PROGRAM='${t.program}'`, kit.dir, { signal: ac.signal });
     try {
@@ -23,14 +23,23 @@ module.exports = async function investigate(api, step, m) {
         assert.ok(r, `${x.cmd}: no ${kind}: ${JSON.stringify(insp.posted).slice(0, 300)}`);
         return r;
       };
-      const energy = async () => Number((/ENERGY (\d+)/i.exec((await ask({ cmd: 'screen' }, 'screen')).text || '') || [])[1]);
-      let e = NaN;
+      const energy = async () => {
+        if (m !== 'cpc') return Number((/ENERGY (\d+)/i.exec((await ask({ cmd: 'screen' }, 'screen')).text || '') || [])[1]);
+        // its emulator gives pictures only: read with the kit's own tool
+        const png = path.join(kit.dir, 'build', 'itest.png'), txt = path.join(kit.dir, 'build', 'itest.txt');
+        const r = await api.state.mcp.get(m).callTool('screenshot', { path: png }, 10000);
+        assert.ok(!r.isError, JSON.stringify(r).slice(0, 200));
+        execFileSync('python3', ['-I', path.join(kit.dir, 'tools', 'cpctext.py'), png, path.join(kit.dir, 'opt/cpcse/roms/Amstrad CPC 6128 OS (1985)(Amstrad).bin'), txt]);
+        return Number((/ENERGY (\d+)/i.exec(fs.readFileSync(txt, 'utf8')) || [])[1]);
+      };
+      let e = NaN, why = '';
       for (let i = 0; i < 40 && !(e > 0); i++) {
         if (!insp.tools.length) await insp.handle({ cmd: 'connect' });
-        e = await energy().catch(() => NaN);
+        if (m === 'cpc' && insp.tools.length && i % 12 === 3) await insp.handle({ cmd: 'runprogram' });
+        e = await energy().catch((x) => { why = x.message; return NaN; });
         await sleep(500);
       }
-      assert.ok(e > 0, 'the game did not start');
+      assert.ok(e > 0, `the game did not start ${why}`);
       assert.match(insp.panel.webview.html, /<h3[^>]*>Investigator<\/h3>/);
       assert.match(insp.panel.webview.html, /goto\("investigator"\)/);
       assert.ok(!insp.goto, 'only the first page goes there');
@@ -79,7 +88,7 @@ module.exports = async function investigate(api, step, m) {
         for (let i = 0; i < 20 && !last('dis'); i++) await sleep(100);
         const by = /by the instruction at (\$[0-9A-F]{4})/.exec(w.text);      // the C64 stops behind it, and says which one it was
         const rows = last('dis').rows, here = rows.find((r) => (by ? r.address === by[1] : r.pc));
-        assert.ok(here && !(m === 'c64' && !by), `the instruction is in the code view: ${w.text}`);
+        assert.ok(here && !(m !== 'atari-xl' && !by), `the instruction is in the code view: ${w.text}`);
         await insp.handle({ cmd: 'bpclear' });
         log.push(`${watch}: ${here.address} ${here.text.trim()} [${here.disarm}], ${rows.indexOf(here)} lines before it`);
         return here;
@@ -117,8 +126,39 @@ module.exports = async function investigate(api, step, m) {
         assert.ok(e000.error && /in the ROM/.test(e000.text), e000.text);
         log.push(`$E010: ${c.rows.at(-1).note}; ${e000.text}`);
       }
+      if (m === 'zx-spectrum') {
+        const rom = await ask({ cmd: 'change', addr: '$0100', bytes: '00', size: 1 }, 'out');
+        assert.ok(rom.error && /are the ROM/.test(rom.text), rom.text);
+        const d = await ask({ cmd: 'disasm', addr: '$0000' }, 'dis');
+        assert.ok(d.rows.length > 5 && d.rows.every((r) => !r.disarm), 'no Disarm in the ROM');
+      }
+      if (m === 'cpc') {
+        // stop in the firmware (KM TEST KEY's jump at $BB1E runs without a ROM; $0000 in the RAM is the firmware's restart)
+        await insp.handle({ cmd: 'pause' });
+        const cl = api.state.mcp.get(m), text = async (args) => { const r = await cl.callTool('read_memory', args, 10000); return r.content[0].text; };
+        assert.match(insp.panel.webview.html, /No Freeze and Restore on this machine/);
+        log.push(`RAM at $0100: ${(await text({ addr: '$0100', length: 8, bank: 'ram' })).slice(0, 90)}`);
+        await ask({ cmd: 'bpadd', addr: '$0038' }, 'out');
+        await insp.handle({ cmd: 'continue' });
+        await sleep(1500);
+        await insp.handle({ cmd: 'bpclear' });
+        // into the interrupt until the lower ROM is on
+        let r = '';
+        for (let i = 0; i < 60 && !/a ROM lies over \$0000-\$3FFF/.test(r); i++) { await cl.callTool('step', { count: 1 }, 5000); r = await text({ addr: '$0100', length: 8, bank: 'ram' }); }
+        assert.match(r, /a ROM lies over \$0000-\$3FFF/);
+        const s = await ask({ cmd: 'search', fresh: true, how: 'is', value: '77', size: 1 }, 'hits');
+        assert.match(s.text, /A ROM lies over \$0000-\$3FFF right now/);
+        const d = await ask({ cmd: 'disasm', addr: '$0600' }, 'dis');
+        assert.ok(d.rows.length > 5 && d.rows.every((x) => !x.disarm), 'no Disarm in the ROM');
+        const no = await ask({ cmd: 'change', addr: '$0100', bytes: '00', size: 1 }, 'out');
+        assert.ok(no.error && /a ROM lies over/.test(no.text), no.text);
+        log.push(s.text);
+        await insp.handle({ cmd: 'continue' });
+      }
+      if (/^(atari-xl|c64)$/.test(m)) {
       const no = await ask({ cmd: 'change', addr: collision, bytes: '00', size: 1 }, 'out');
       assert.ok(no.error && /instruction that reads/.test(no.text), no.text);
+      }
       return log.join('\n');
     } finally {
       const cl = api.state.mcp.get(m);

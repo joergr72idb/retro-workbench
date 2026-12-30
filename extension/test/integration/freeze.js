@@ -8,7 +8,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 module.exports = async function freeze(api, step, m) {
   await step(`investigator, freeze and restore: ${m}`, async () => {
-    const collision = m === 'c64' ? '$D01E' : '$D00C';        // where the chip says that two players or sprites touch
+    const collision = { c64: '$D01E', 'atari-xl': '$D00C', 'zx-spectrum': '$C800', cpc: '$9F00' }[m];   // where the game sees that two things touch
     const kit = api.kitOf(m), t = api.targetOf(m), log = [];
     const dir = path.join(api.state.project.root, '.retroworkbench', 'freezes', m);
     let insp, emu, ac;

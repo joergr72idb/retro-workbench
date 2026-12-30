@@ -6,7 +6,7 @@
 #   RWB_INSPECT=1 RWB_PROJECT=... tools/itest.sh   the inspector on all its machines (or RWB_INSPECT=c64,cpc);
 #                      its core/main.c must be test/integration/inspect_core.c
 #   RWB_INSPECT=investigate tools/itest.sh   the Investigator on the Atari XL, with its own little game
-#   RWB_INSPECT=freeze tools/itest.sh        its freeze and restore (both also with _c64: investigate_c64, freeze_c64)
+#   RWB_INSPECT=freeze tools/itest.sh        its freeze and restore (both also with _c64 and _zx, investigate with _cpc: investigate_c64, freeze_zx)
 #   RWB_INSPECT=chips tools/itest.sh         the Chips panel and changed registers
 #   RWB_INSPECT=chips_amiga tools/itest.sh   the same panel on the Amiga: known values, the copper, who wrote what
 #   RWB_INSPECT=chips_c64 tools/itest.sh     and on the C64: the SID, a sprite, what only VICE knows
@@ -47,6 +47,22 @@ case "$RWB_INSPECT" in
     investigate_c64|freeze_c64) M=c64; T=c64; KIT=development-kit-c64-and-fujinet; P=game.prg ;;
     *) M= ;;
 esac
+[ -n "$RWB_PROJECT" ] || rm -rf "$W/game/.retroworkbench"    # the freezes of a run before
+if [ -z "$RWB_PROJECT" ]; then case "$RWB_INSPECT" in
+    investigate_zx|freeze_zx|investigate_cpc)
+        # the same for the Z80 machines: built as a project, then only the program is taken
+        M=zx-spectrum; KIT=development-kit-zx-spectrum-and-spectranet; P=game.tap
+        [ "$RWB_INSPECT" = investigate_cpc ] && M=cpc KIT=development-kit-cpc-and-m4 P=GAME.BIN
+        RWB_PROJECT=$W/game
+        mkdir -p "$RWB_PROJECT/.vscode"
+        [ -d "$W/source/platforms/$M" ] || make -s -C "$FAMILY/$KIT" new DIR="$W/source" NAME=game > "$W/new.log"
+        cp "$EXT/test/integration/investigate_z80.c" "$W/source/core/main.c"
+        make -s -C "$W/source/platforms/$M" DEV="$FAMILY/$KIT" > "$W/build.log" 2>&1 || { echo "itest: the test program was not built"; cat "$W/build.log"; exit 1; }
+        cp "$W/source/platforms/$M/$P" "$RWB_PROJECT/$P"
+        printf '{ "retroworkbench": "0.1", "name": "Investigator test", "machines": { "%s": { "program": "%s" } } }\n' $M $P > "$RWB_PROJECT/retroworkbench.json"
+        printf '{ "retroWorkbench.kitFolders": ["%s"], "retroWorkbench.searchNearProject": false }\n' "$FAMILY" > "$RWB_PROJECT/.vscode/settings.json"
+        M= ;;
+esac; fi
 if [ -n "$M" ] && [ -z "$RWB_PROJECT" ]; then
     # a finished program without its source: the test's game, compiled here
     RWB_PROJECT=$W/game

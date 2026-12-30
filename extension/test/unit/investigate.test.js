@@ -105,3 +105,65 @@ test('the C64: the RAM under the ROMs is searched, the chips and the processor p
   assert.strictEqual(I.refuse('c64', 0x0002, 1), null);
   assert.strictEqual(I.refuse('c64', 0xE000, 3), null);
 });
+
+test('the Z80: every instruction disarmed is as long as before; none that would leave the stack or the path wrong', () => {
+  const { decode } = require('../../src/cpuz80');
+  const d = (...b) => I.disarm(b, 'Z80');
+  assert.deepStrictEqual(d(0x3A, 0x00, 0x90, 0xFE), { bytes: [0x3E, 0, 0], what: 'loads 0' });
+  assert.deepStrictEqual(d(0x2A, 0x00, 0x90, 0).bytes, [0x21, 0, 0]);
+  assert.deepStrictEqual(d(0xED, 0x5B, 0x00, 0x90).bytes, [0x11, 0, 0, 0]);
+  assert.deepStrictEqual(d(0xED, 0x6B, 0x00, 0x90).bytes, [0x21, 0, 0, 0]);
+  assert.deepStrictEqual(d(0xFD, 0x2A, 0x00, 0x90).bytes, [0xFD, 0x21, 0, 0]);
+  assert.deepStrictEqual(d(0xDD, 0x7E, 0x05, 0).bytes, [0x3E, 0, 0]);
+  assert.deepStrictEqual(d(0xDD, 0x66, 0x05, 0).bytes, [0x26, 0, 0]);
+  assert.deepStrictEqual(d(0x7E, 0, 0, 0), { bytes: [0xAF], what: 'A = 0, the flags change too' });
+  assert.deepStrictEqual(d(0x35, 0, 0, 0), { bytes: [0], what: 'does nothing' });
+  assert.deepStrictEqual(d(0xDD, 0x35, 0x02, 0).bytes, [0, 0, 0]);
+  assert.deepStrictEqual(d(0x32, 0, 0x90, 0).bytes, [0, 0, 0]);
+  assert.deepStrictEqual(d(0xED, 0xB0, 0, 0).bytes, [0, 0]);
+  assert.deepStrictEqual(d(0xCD, 0, 0x90, 0).what, 'does not call it any more');
+  assert.deepStrictEqual(d(0x28, 5, 0, 0).bytes, [0, 0]);
+  assert.deepStrictEqual(d(0xC8, 0, 0, 0).bytes, [0]);
+  for (const b of [[0], [0x76], [0xC9], [0xC3], [0x18], [0xE9], [0xDD, 0xE9], [0xC5], [0xE1], [0xDD, 0xE5], [0xE3], [0xF9], [0x31], [0x33], [0x3B], [0xED, 0x7B], [0xCF], [0xD9], [0x08], [0xEB],
+    [0xF3], [0xFB], [0xED, 0x4D], [0xED, 0x45], [0xED, 0x56], [0xDB, 0xFE], [0x46], [0xDD, 0xDD]]) assert.strictEqual(d(...b, ...Array(4 - b.length).fill(0)), null, b.map((x) => x.toString(16)).join(' '));
+  let n = 0;
+  for (let i = 0; i < 65536; i++) {
+    const b = [i >> 8, i & 255, 0x12, 0x34], x = I.disarm(b, 'Z80'), r = decode(b);
+    if (!x) continue;
+    n++;
+    assert.strictEqual(x.bytes.length, r.size, b.join(' '));
+    for (let at = 0; at < x.bytes.length;) { const y = decode([...x.bytes.slice(at), 0, 0, 0]); assert.ok(y && !y.address, b.join(' ')); at += y.size; assert.ok(at <= x.bytes.length); }
+  }
+  assert.ok(n > 30000);
+});
+
+test('the ZX Spectrum: the ROM is not searched and not changed', async () => {
+  const x = machine();
+  x.m[0x100] = 9; x.m[0x4000] = 9; x.m[0xFFFF] = 9;
+  assert.deepStrictEqual(I.search(null, await I.snapshot('zx-spectrum', x.read), 'is', 9, 1).hits, [0x4000, 0xFFFF]);
+  assert.match(I.refuse('zx-spectrum', 0x3FFF, 1), /are the ROM/);
+  assert.strictEqual(I.refuse('zx-spectrum', 0x4000, 1), null);
+});
+
+test('the CPC: what a ROM hides stays in the search as it was seen last', async () => {
+  const x = machine();
+  let off = [];
+  const read = async (a, n) => { if (off.includes(a & 0xC000)) throw new Error('error: a ROM lies over it right now'); return x.read(a, n); };
+  const snap = () => I.snapshot('cpc', read);
+  for (const a of [0x100, 0x5000, 0xC100]) x.m[a] = 9;
+  off = [0xC000];
+  let s = await snap(), r = I.search(null, s, 'is', 9, 1);
+  assert.strictEqual(I.hiddenIn(s), '$C000-$FFFF');
+  assert.deepStrictEqual(r.hits, [0x100, 0x5000]);
+  off = [0];
+  x.m[0x100] = 8; x.m[0x5000] = 8;
+  r = I.search(r, await snap(), 'down');
+  assert.deepStrictEqual(r.hits, [0x100, 0x5000]);
+  assert.strictEqual(I.valueAt(r, 0x100), 9, 'the value seen last');
+  off = [];
+  r = I.search(r, await snap(), 'is', 8);
+  assert.deepStrictEqual(r.hits, [0x100, 0x5000]);
+  assert.strictEqual(I.valueAt(r, 0x100), 8);
+  await assert.rejects(I.snapshot('cpc', async () => { throw new Error('no emulator'); }), /no emulator/);
+  assert.match(require('../../src/debugtext').watchOf('{"pc":1,"reason":"Watchpoint: write &9F00 <- &05 (instruction at &41ab)"}'), /^\$9F00 is written by the instruction at \$41AB$/);
+});

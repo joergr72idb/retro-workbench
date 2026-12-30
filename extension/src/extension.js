@@ -1486,7 +1486,9 @@ async function inspectorTools(machine) {
 /** The Investigator: on the machines whose memory it knows, when the server reads and writes it. */
 function canInvestigate(machine, tools) {
   const caps = inspector.capabilities(tools);
-  return !!investigate.MACHINES[machine] && caps.memory && caps.write;
+  const m = investigate.MACHINES[machine], read = tools.find((t) => t.name === 'read_memory');
+  // an older CPC kit does not say when a ROM lies over the RAM
+  return !!m && caps.memory && caps.write && (!m.hidden || !!((read.inputSchema || {}).properties || {}).bank);
 }
 
 /** Is there a (?) page: the machine's overview and map, and its CPU's instructions. */
@@ -1528,7 +1530,7 @@ async function renderInspector(machine) {
   insp.panel.webview.html = inspector.html({
     name: kitOf(machine).desc.name, machine, caps: inspector.capabilities(insp.tools),
     typed: inspector.startText((kitOf(machine).desc.mcp || {}).type, (targetOf(machine) || {}).program),
-    keyTool: by('press_key'), joyTool: by('joystick'), investigate: canInvestigate(machine, insp.tools), goto: insp.goto,
+    keyTool: by('press_key'), joyTool: by('joystick'), investigate: canInvestigate(machine, insp.tools), noFreeze: (investigate.MACHINES[machine] || {}).noFreeze, goto: insp.goto,
     help: hasHelp(machine) ? cpuhelp.page(kitOf(machine).desc.cpu, machine) : null,
     nonce: crypto.randomBytes(16).toString('base64'), cspSource: insp.panel.webview.cspSource,
   });
@@ -1578,7 +1580,7 @@ async function placedNames(machine, insp, call, auto) {
 
 /** The inspector, at its Investigator (the button in the view): without the emulator it says so, and goes there after Start emulator. */
 async function openInvestigator(machine) {
-  if (!investigate.MACHINES[machine]) { vscode.window.showInformationMessage(`The Investigator knows the ${Object.keys(investigate.MACHINES).map((m) => kitOf(m)?.desc.name || m).join(' and the ')} so far.`); return null; }
+  if (!investigate.MACHINES[machine]) { vscode.window.showInformationMessage(`The Investigator knows the ${Object.keys(investigate.MACHINES).map((m) => kitOf(m)?.desc.name || m).join(', the ')} so far.`); return null; }
   const open = inspectors.get(machine);
   if (!open) return openInspector(machine, 'investigator');
   open.panel.reveal();
@@ -1666,14 +1668,16 @@ async function openInspector(machine, goto) {
     return from === pc ? null : from;
   };
   /** The Investigator's way to the memory: the RAM, also where a ROM lies over it (seen: what the processor sees there). */
-  const bank = (investigate.MACHINES[machine] || {}).bank, inBank = bank ? { bank } : {};
+  const known = investigate.MACHINES[machine] || {}, bank = known.bank, inBank = bank ? { bank } : {};
   const readBytes = async (addr, n, seen = false) => {
     const r = await call('read_memory', { addr: symbols.hex(addr, insp.sign), length: n, ...(seen ? {} : inBank) });
     if (r.isError) throw new Error(r.text.split('\n')[0]);
     return debugtext.bytes(r.text, n);
   };
+  /** What the kit calls the bytes to write: data, on the ZX Spectrum and the PC hex. */
+  const bytesArg = () => (((insp.tools.find((t) => t.name === 'write_memory') || {}).inputSchema || {}).properties || {}).hex ? 'hex' : 'data';
   const writeBytes = async (addr, b) => {
-    const r = await call('write_memory', { addr: symbols.hex(addr, insp.sign), data: investigate.bytesText(b), ...inBank });
+    const r = await call('write_memory', { addr: symbols.hex(addr, insp.sign), [bytesArg()]: investigate.bytesText(b), ...inBank });
     if (r.isError) throw new Error(r.text.split('\n')[0]);
   };
   insp.changes = new investigate.Changes();
@@ -1710,13 +1714,14 @@ async function openInspector(machine, goto) {
     const last = m.fresh ? null : insp.search;
     if (!m.fresh && !last) throw new Error('nothing to search on in: New search first');
     investigate.search(last, [], m.how, v, m.size);              // what is wrong with the question comes before the reading
-    const round = investigate.search(last, await investigate.snapshot(machine, readBytes), m.how, v, m.size), n = round.hits.length;
+    const seen = await investigate.snapshot(machine, readBytes), off = investigate.hiddenIn(seen);
+    const round = investigate.search(last, seen, m.how, v, m.size), n = round.hits.length;
     if (!n && last) { post({ kind: 'hits', error: true, text: 'nothing left: the search before is still there. Another question, or a new search (programs often keep one less, or a digit as a character)' }); return; }
     insp.search = n ? round : null;
     const { names } = await placed();
     const show = n <= 200 ? round.hits.slice(0, 20) : [];
     post({ kind: 'hits', size: round.size, more: n > 0, who: caps.watchpoint,
-      text: !n ? 'nothing found' : n === 1 ? 'one place is left' : `${n} places${show.length ? show.length < n ? `, the first ${show.length}` : '' : ': too many to show, play on and search on'}`,
+      text: (!n ? 'nothing found' : n === 1 ? 'one place is left' : `${n} places${show.length ? show.length < n ? `, the first ${show.length}` : '' : ': too many to show, play on and search on'}`) + (off ? `. A ROM lies over ${off} right now: not searched there` : ''),
       rows: show.map((a) => { const w = investigate.valueAt(round, a); return { address: symbols.hex(a, insp.sign), name: symbols.exact(names, a) || '', value: `${w} = $${w.toString(16).toUpperCase().padStart(2 * round.size, '0')}` }; }) });
   };
   const change = async (addr, bytes, note) => {
@@ -1729,39 +1734,39 @@ async function openInspector(machine, goto) {
     if (insp.watch.length) await showWatch();
   };
   /** Disassembles at an address, or around the program counter: from its function's start, so that the lines before it are right. */
-  const showCode = async (addr, pc) => {
+  const showCode = async (addr, pc, by = null) => {
     const n = await placed(), { names } = n;
     const near = addr === undefined && pc !== null ? symbols.nearest(names, pc) : null;
     const from = addr !== undefined ? addr : near && near.offset && near.offset < 48 ? symbols.hex(pc - near.offset, insp.sign) : null;
     const ask = async (args) => { const r = await call('disassemble', args); return { r, rows: r.isError ? [] : debugtext.disassembly(r.text) }; };
     // no names: what ran last, in one line up to here, comes before it (the instruction that hit a watched address)
-    const ran = !from && addr === undefined && pc !== null && canInvestigate(machine, insp.tools) && inspector.capabilities(insp.tools).history ? await ranBefore(pc) : null;
+    const ran = !from && addr === undefined && pc !== null && canInvestigate(machine, insp.tools) && inspector.capabilities(insp.tools).history ? await ranBefore(pc) : by !== null && by < pc && pc - by <= 4 ? by : null;
     let got = await ask(from ? { addr: from, count: addr !== undefined ? 20 : 64 } : ran ? { addr: symbols.hex(ran, insp.sign), count: 20 } : { count: 20 });
     if (ran && !got.rows.some((x) => x.addr === pc)) got = await ask({ count: 20 });
     if (addr === undefined && from && !got.rows.some((x) => x.addr === pc)) got = await ask({ count: 20 });   // data in between
     const rows = debugtext.listing(got.rows, pc, names, 6, addr !== undefined ? 20 : 14).map((x) => ({ ...x, address: symbols.hex(x.addr) }));
-    // the C line above its instructions
-    let last = null;
+    // Fuse and the 68000's servers print no bytes: read them
+    const cpu = kit.desc.cpu, most = cpuhelp.longest(cpu), words = cpuhelp.fromMemory(cpu);
+    let seen = null;
+    const start = rows.length ? Math.min(...rows.map((x) => x.addr)) : 0, end = rows.length ? Math.min(Math.max(...rows.map((x) => x.addr)) + most, words ? 0x1000000 : 0x10000) : 0;
+    if (rows.length && (words || rows.some((x) => !cpuhelp.lineBytes(x.text).length)) && end - start <= 256) seen = await readBytes(start, end - start, true).catch(() => null);
+    const bytesOf = (x) => { const b = cpuhelp.lineBytes(x.text); return b.length ? b : seen ? seen.slice(x.addr - start, x.addr - start + most) : []; };
     if (canInvestigate(machine, insp.tools)) {
       for (const x of rows) {
-        const b = /^((?:[0-9A-F]{2}\s)+)/i.exec(`${x.text} `), d = b && !investigate.refuse(machine, x.addr, 1) && investigate.disarm(investigate.parseBytes(b[1]));
+        const b = bytesOf(x), d = b.length && !investigate.refuse(machine, x.addr, 1) && investigate.disarm(b, known.cpu);
         if (d) x.disarm = d.what;
       }
       // what the processor sees there is a ROM: nothing to disarm
       const open = bank ? rows.filter((x) => x.disarm) : [];
       if (open.length) {
-        const from = open[0].addr, ram = await readBytes(from, Math.min(open.at(-1).addr + 3, 0x10000) - from);
-        for (const x of open) if (investigate.parseBytes(/^((?:[0-9A-F]{2}\s)+)/i.exec(`${x.text} `)[1]).some((b, i) => b !== ram[x.addr - from + i])) delete x.disarm;
+        const from = open[0].addr;
+        const ram = await readBytes(from, Math.min(open.at(-1).addr + most, 0x10000) - from).catch((e) => { if (investigate.isHidden(e)) return null; throw e; });
+        for (const x of open) if (!ram || bytesOf(x).some((b, i) => b !== ram[x.addr - from + i])) delete x.disarm;
       }
     }
-    if (hasHelp(machine) && rows.length) {
-      // Fuse and the 68000's servers print no bytes: read them
-      const cpu = kit.desc.cpu, most = cpuhelp.longest(cpu), words = cpuhelp.fromMemory(cpu);
-      let ram = null;
-      const from = Math.min(...rows.map((x) => x.addr)), to = Math.min(Math.max(...rows.map((x) => x.addr)) + most, words ? 0x1000000 : 0x10000);
-      if ((words || rows.some((x) => !cpuhelp.lineBytes(x.text).length)) && to - from <= 256) ram = await readBytes(from, to - from).catch(() => null);
-      for (const x of rows) x.why = explain(machine, x.text, ram && ram.slice(x.addr - from, x.addr - from + most), x.addr);
-    }
+    if (hasHelp(machine)) for (const x of rows) x.why = explain(machine, x.text, seen && seen.slice(x.addr - start, x.addr - start + most), x.addr);
+    // the C line above its instructions
+    let last = null;
     for (const x of rows) { const l = lineOf(n, x.addr); if (l && l.name !== last) x.source = `${l.name}  ${l.code}`; last = l && l.name; }
     const { setRegister, registers } = inspector.capabilities(insp.tools);
     post(rows.length ? { kind: 'dis', rows, go: !!(setRegister && registers) } : { kind: 'dis', error: true, text: got.r.text || 'nothing disassembled' });
@@ -1785,7 +1790,8 @@ async function openInspector(machine, goto) {
       line: exact ? { name: exact.name, code: exact.code } : null,
       source: insp.source ? `${insp.source.name} in ${path.basename(insp.source.file)}${exact ? `, line ${exact.line + 1}` : ''}` : null });
     mark();
-    if (caps.disassemble) await showCode(undefined, pc);
+    const by = /by the instruction at \$([0-9A-F]{4})\b/.exec(watch);
+    if (caps.disassemble) await showCode(undefined, pc, by ? parseInt(by[1], 16) : null);
     if (insp.watch.length) await showWatch();
     if (caps.chips) await showChips(caps).catch((e) => post({ kind: 'chips', error: true, text: e.message }));
   };
@@ -1937,8 +1943,9 @@ async function openInspector(machine, goto) {
         return;
       }
       if (m.cmd === 'disarm') {
-        const a = investigate.parseAddress(m.addr), b = await readBytes(a, 3, true), d = investigate.disarm(b);
-        if (d && bank && (await readBytes(a, 3)).slice(0, d.bytes.length).some((x, i) => x !== b[i])) throw new Error(`${m.addr} is in the ROM: disarm the instruction that calls it`);
+        const a = investigate.parseAddress(m.addr), most = Math.min(cpuhelp.longest(kit.desc.cpu), 0x10000 - a), b = await readBytes(a, most, true), d = investigate.disarm(b, known.cpu);
+        const ram = d && bank ? await readBytes(a, most).catch((e) => { if (investigate.isHidden(e)) return null; throw e; }) : b;
+        if (d && (!ram || ram.slice(0, d.bytes.length).some((x, i) => x !== b[i]))) throw new Error(`${m.addr} is in the ROM: disarm the instruction that calls it`);
         if (!d) throw new Error(`nothing to disarm at ${m.addr}`);
         await change(a, d.bytes, `disarmed: ${d.what}`);
         await showCode(symbols.hex(a, insp.sign), null);
@@ -2330,7 +2337,7 @@ function activate(context) {
   reg('retroWorkbench.investigate', guard(async (arg) => {
     const have = Object.keys(investigate.MACHINES).filter(kitOf);
     const m = machineArg(arg) || (have.length < 2 ? have[0] : (await vscode.window.showQuickPick(have.map((x) => ({ label: kitOf(x).desc.name, machine: x })), { placeHolder: 'The Investigator on which machine?' }))?.machine);
-    if (!m) { if (!have.length) vscode.window.showInformationMessage('The Investigator needs the kit for the Atari XL or the C64: Get kits.'); return null; }
+    if (!m) { if (!have.length) vscode.window.showInformationMessage('The Investigator needs the kit for the Atari XL, the C64, the ZX Spectrum or the CPC: Get kits.'); return null; }
     return openInvestigator(m);
   }));
   reg('retroWorkbench.checkUpdates', guard(async () => {
