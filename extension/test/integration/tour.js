@@ -84,6 +84,8 @@ async function run() {
       await sleep(1500);
       await snap('new-project-machines', '1600x320+0+0');
       await cmd('quickInput.accept');
+      await sleep(1500);
+      await cmd('quickInput.accept');                  // with a server? "No"
       const r = await made;
       assert.ok(r && r.results.every((x) => x.ok), `new project: ${JSON.stringify(r && r.results)}`);
       await sleep(1500);

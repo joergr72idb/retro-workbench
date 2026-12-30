@@ -7,6 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const kits = require('./kits');
 const project = require('./project');
+const starters = require('./starters');
 
 /** The program name the kits get: lower case letters and digits only, like their make new. */
 function slug(name) {
@@ -54,15 +55,21 @@ function lastLine(output) {
  * that does not lie next to a kit (nor has it in devkits/) finds it only with DEV=: then the
  * machine's build command carries it.
  *
- * create({ root, name, kits, run, log }) -> { data, results: [{ machine, ok, text }], kitFolders }
+ * server: the id of a server project (starters.js) or null: its program and server come in place of the hello program.
+ *
+ * create({ root, name, kits, run, log, server }) -> { data, results: [{ machine, ok, text }], kitFolders }
  * data is the retroworkbench.json content (machines that failed are left out), not written yet;
  * kitFolders the kits the project's Makefiles did not find (the workbench would not find them
  * from the project's window either: writeProject puts them into its settings).
  */
-async function create({ root, name, kits: list, run, log = () => {} }) {
+async function create({ root, name, kits: list, run, log = () => {}, server = null }) {
   fs.mkdirSync(root, { recursive: true });
   const { results, machines, kitFolders } = await makeMachines({ root, progName: slug(name), kits: list, run, log });
   const data = { retroworkbench: '0.1', name, shot: { ms: project.DEFAULT_SHOT_MS, keys: '' }, machines, tests: FIRST_TESTS };
+  if (server && Object.keys(machines).length) {
+    Object.assign(data, starters.write(root, server));
+    starters.networkCommands(root, machines);
+  }
   return { data, results, kitFolders };
 }
 
@@ -157,6 +164,7 @@ async function addMachines({ root, kits: list, run, log = () => {} }) {
   let data;
   try { data = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { throw new Error(`${file}: ${e.message}`); }
   const r = await makeMachines({ root, progName: programName(data), kits: list, run, log });
+  if (starters.usesNetwork(root)) starters.networkCommands(root, r.machines);
   if (Object.keys(r.machines).length) {
     const fresh = JSON.parse(fs.readFileSync(file, 'utf8'));   // read again: it may have changed meanwhile
     fresh.machines = { ...(fresh.machines || {}), ...r.machines };

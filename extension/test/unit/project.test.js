@@ -23,7 +23,7 @@ test('machines get absolute paths, build default make, shot defaults from the to
   assert.deepStrictEqual(p.problems, []);
   assert.strictEqual(p.name, 'Game');
   const [c64, cpc] = p.machines;
-  assert.deepStrictEqual(c64, { machine: 'c64', dir: path.join(root, 'clients/c64'), build: 'make', program: path.join(root, 'clients/c64/g.prg'), map: null, disk: null, shot: { ms: 5000, keys: 'key SPACE', command: null, outputs: ['build/shot.png', 'build/shot.txt'] } });
+  assert.deepStrictEqual(c64, { machine: 'c64', dir: path.join(root, 'clients/c64'), build: 'make', program: path.join(root, 'clients/c64/g.prg'), run: null, map: null, disk: null, shot: { ms: 5000, keys: 'key SPACE', command: null, outputs: ['build/shot.png', 'build/shot.txt'] } });
   assert.deepStrictEqual([cpc.dir, cpc.build, cpc.shot.ms, cpc.shot.keys], [root, null, 9000, 'wait 1s']);
 });
 
@@ -88,4 +88,12 @@ test('disk: off by default, true for all, per machine true/false/path; diskPath 
   write({ disk: 'yes', machines: { c64: { program: 'a.prg', disk: 3 } } });
   assert.match(readProject(d).problems.join(), /disk must be true or false.*machines.c64: disk must be true, false or a path/);
   fs.rmSync(d, { recursive: true });
+});
+
+test('run: the project\'s own command for Run', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rwb-run-'));
+  fs.writeFileSync(path.join(root, 'retroworkbench.json'), JSON.stringify({ machines: { ql: { program: 'a', run: 'make run' }, c64: { program: 'b' }, cpc: { program: 'c', run: 5 } } }));
+  const p = readProject(root);
+  assert.deepStrictEqual(p.machines.map((m) => m.run), ['make run', null, null]);
+  assert.deepStrictEqual(p.problems, ['machines.cpc: run must be a command line']);
 });

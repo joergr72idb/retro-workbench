@@ -24,6 +24,7 @@
 //                                   talk to (server.js: start, stop, log; Verify starts it)
 // }
 //
+// run: the project's own command for Run instead of the kit's, in dir (for the same reason as shot.command).
 // shot.command: the project's own shot instead of the kit's (a client that needs a bridge or a
 // driver around the emulator), run in dir with the kit's placeholders; shot.outputs: what it
 // writes, relative to dir (default build/shot.png and build/shot.txt).
@@ -61,6 +62,7 @@ function readProject(root) {
     if (!Number.isInteger(ms) || ms <= 0) project.problems.push(`machines.${machine}: shot ms must be a positive whole number`);
     const own = (m.shot || {}).command;
     if (own !== undefined && (typeof own !== 'string' || !own)) project.problems.push(`machines.${machine}: shot command must be a command line`);
+    if (m.run !== undefined && (typeof m.run !== 'string' || !m.run)) project.problems.push(`machines.${machine}: run must be a command line`);
     if (m.map !== undefined && (typeof m.map !== 'string' || !m.map)) project.problems.push(`machines.${machine}: map must be a path`);
     const outputs = (m.shot || {}).outputs;
     if (outputs !== undefined && !(Array.isArray(outputs) && outputs.every((o) => typeof o === 'string')))
@@ -70,6 +72,7 @@ function readProject(root) {
       dir: path.resolve(root, m.dir || '.'),
       build: typeof m.build === 'string' ? m.build : (m.build === null ? null : 'make'),
       program: path.resolve(root, m.program),
+      run: typeof m.run === 'string' && m.run ? m.run : null,
       map: typeof m.map === 'string' && m.map ? path.resolve(root, m.map) : null,
       disk: diskOf(m.disk, data.disk, root, machine, project.problems),
       shot: {

@@ -10,7 +10,7 @@ works on its own, without the workbench.
 ## Where it stands (2026-12-26, evening)
 
 - **Public** since 2026-12-26, with [retro-getting-started](https://github.com/joergr72idb/retro-getting-started)
-  as the way in. **Release `v0.1.24`** is the newest; `get-workbench.sh` takes it with plain `curl`.
+  as the way in. **Release `v0.1.25`** is the newest; `get-workbench.sh` takes it with plain `curl`.
 - **Tested:** Linux and macOS (Apple Silicon) - the workbench and all nine kits. Windows (WSL2) in part:
   install, Get kits and the setups of seven kits (on a Windows 11 Insider build); New project, Verify, Run and the web links still to do.
 - **Kits:** all nine tagged (the newest tag of each is what Get kits clones); every setup script and both get scripts refuse to run as root. Atari XL `v1.2`
@@ -112,6 +112,16 @@ on the C64 stopped only on the way into the loop. Found while writing the course
   its boot takes and however wide its screen is. **Verify** runs them after the shot; a failed one is on the machine's
   card with its screen, and in the Problems view at the test's line. **Run the tests** does it without building.
 - A new project comes with two tests for its first program. How to write them: [extension/README.md](../extension/README.md).
+
+## New project with a server (2026-12-30, release 0.1.25)
+
+- New project asks whether the program comes with a server: a **high score list**, a **chat**, or a **turn-based game for two**
+  (three in a row). It writes a small server in Python (`server/`, nothing to install) and a program for it that is the
+  same on all nine machines, and the project file starts and stops the server.
+- Each server has a web page, so one emulator and a browser are enough to try the chat or the game.
+- It answers only this computer until it is started with `--lan`. No passwords, no encryption: for your own network.
+- For the Atari ST and the QL the project's **Run** and **Shot** now use the project's own commands: with the network they need a
+  bridge or a driver beside the emulator. New in the project file for that: `run`, per machine.
 
 ## The network in new projects (2026-12-29, release 0.1.6)
 
@@ -240,6 +250,7 @@ on the C64 stopped only on the way into the loop. Found while writing the course
 - **The guide's first start** (2026-12-26): step 7 now says what a first-time VS Code user meets - the
   "Do you trust the authors" question, the robot head in the column of icons on the left, what the
   Retro Workbench view shows and which button helps when no kit is listed. A WSL tester asked where to click.
+- **Release `v0.1.25`** (2026-12-30): New project with a server (high score list, chat, turn-based game); `run` in the project file. Atari ST kit `v1.11`: a shot or test that presses keys works again. 212 unit tests.
 - **Release `v0.1.24`** (2026-12-30): the (?) page on the PC, with ports, interrupts and the program's place: all nine machines have it. No kit changed. 204 unit tests.
 - **Release `v0.1.23`** (2026-12-30): the (?) page and explained instructions on the Atari ST, Amiga and QL, with traps and the program's place. No kit changed. 202 unit tests.
 - **Release `v0.1.22`** (2026-12-30): the (?) page and explained instructions on the Amstrad CPC and the ZX Spectrum, with ports and restarts. No kit changed. 197 unit tests.

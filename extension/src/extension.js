@@ -2138,13 +2138,16 @@ async function newProject() {
     { canPickMany: true, title: `New project ${name} (program name ${newproject.slug(name)})`, placeHolder: 'The machines: each kit\'s make new writes its folder' });
   if (!picks || !picks.length) return null;
   const list = picks.map((p) => p.kit);
-  const no = newproject.refuse(root, list);
+  const kinds = [{ label: 'No', detail: 'a hello program to start with; a server can come later', id: null }, ...starters.KINDS];
+  const kind = await vscode.window.showQuickPick(kinds, { title: `New project ${name}`, placeHolder: 'With a server for the network? A small one in Python, and a program for it' });
+  if (!kind) return null;
+  const no = newproject.refuse(root, list) || (kind.id && starters.refuse(root));
   if (no) { vscode.window.showErrorMessage(`New project: ${no}.`); return null; }
   out.show(true);
   out.appendLine(`\nNew project ${name} in ${root}`);
   const r = await vscode.window.withProgress(
     { location: vscode.ProgressLocation.Notification, title: `New project ${name}` },
-    () => newproject.create({ root, name, kits: list, run, log: (s) => out.append(s) }));
+    () => newproject.create({ root, name, kits: list, run, log: (s) => out.append(s), server: kind.id }));
   for (const x of r.results) out.appendLine(`[${x.machine}] ${x.ok ? 'made: ' : ''}${x.text}`);
   const made = r.results.filter((x) => x.ok), failed = r.results.filter((x) => !x.ok);
   if (!made.length) { vscode.window.showErrorMessage(`New project ${name}: no machine made (see the Retro Workbench output).`); return r; }
@@ -2219,9 +2222,10 @@ function activate(context) {
     const kit = kitOf(m);
     const file = await programFor(m);
     if (!file) return;
-    const term = vscode.window.createTerminal({ name: `Run: ${kit.desc.name}`, cwd: kit.dir });
+    const t = targetOf(m), own = t && t.run;       // the project's own (a bridge or driver around the emulator), else the kit's
+    const term = vscode.window.createTerminal({ name: `Run: ${kit.desc.name}`, cwd: own ? t.dir : kit.dir });
     term.show(true);
-    term.sendText(kits.fill(kit.desc.commands.run, { file }));
+    term.sendText(own || kits.fill(kit.desc.commands.run, { file }));
   }, 'Run on which machine?'));
   reg('retroWorkbench.shot', onMachine(async (m) => { showPanel(); return shot(m); }, 'Shot on which machine?'));
   reg('retroWorkbench.shotAll', guard(() => shotAll({ ask: true })));

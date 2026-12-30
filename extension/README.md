@@ -274,7 +274,7 @@ GitHub repository.
 
 ```sh
 python3 -I tools/package.py
-code --install-extension ../dist/retro-workbench-0.1.24.vsix
+code --install-extension ../dist/retro-workbench-0.1.25.vsix
 ```
 
 Raise `version` in `package.json` for a new release: VS Code installs a .vsix over an older
@@ -310,6 +310,25 @@ In the top folder of the project. Two commands write one:
 
 With kits from 2026-12-29 on, a new project's program can use the network on every machine with one line,
 `#include "rp_net.h"`; the calls are described in the project's `core/rp_net.h`.
+
+**With a server:** after the machines, New project asks whether the program comes with a server for the network:
+
+| | The program on every machine | The server (`server/`, Python, nothing to install) |
+|---|---|---|
+| High score list | a five-second game, then the ten best of all machines | keeps the list; also a web page |
+| Chat | reads and types messages | passes them on; the browser can take part |
+| Turn-based game for two | three in a row | knows the rules and whose turn it is; the browser can be the second player |
+
+They are starts to change: the game in `play()` for yours, the rules in the server's class `Board`, a new question to the
+server as one more function in the list of routes. **Start** the server in the view (first line under the project), then **Run** the
+machines; its web page is `http://127.0.0.1:PORT/`. Verify starts and stops it by itself.
+
+- Real machines: start the server in a terminal with `python3 server/highscore.py --lan` (or `chat.py`, `turns.py`); it prints the line for
+  `core/server.h`. Without `--lan` it only answers this computer. It has no passwords and no encryption: for your
+  own network, not for the internet.
+- The folder may have no `core/` or `server/` yet: nothing of yours is overwritten.
+- The CPC, Atari ST, ZX Spectrum and QL need one more download for the network (`make` says which).
+- **Start the emulator for MCP** (the inspector) on the Atari ST and the QL has no network: there use Run, Shot and Verify.
 
 New project, step by step: where it goes, the machines, the result (the project in the view,
 `core/main.c` open), and Verify all on the four machines:
@@ -370,6 +389,8 @@ New project, step by step: where it goes, the machines, the result (the project 
   the tests** (command, machine context menu) runs them without building. A failed test makes that machine's Verify fail: its card
   shows what was missing and the screen, and the Problems view leads to the test. The kit has to read the
   screen's text (`shot.txt`): own characters come out as `?`. New project writes the two tests above for its first program.
+- `run` (optional, per machine): `"make run"`. The project's own command for **Run**, in the machine's `dir`, for a program that needs
+  something beside the emulator (Atari ST and QL with the network). Without it, the kit's.
 - `server` (optional, 2026-12-27): `{ "command": "python3 server/game_server.py", "port": 6540 }`. The
   server the project's clients talk to. It is the first line under the project in the view, with
   **Start** and **Stop**; a click shows its log (output channel "Retro Workbench: Server"). It is
@@ -402,7 +423,7 @@ tools/itest.sh     # in a real VS Code: 4 machines built and shot, MCP against a
 RWB_INSPECT=chips tools/itest.sh   # the Chips panel and changed registers (also: chips_amiga, chips_c64, chips_st, chips_apple2, chips_pc, chips_ql, chips_zx, investigate, freeze, help)
 RWB_INSPECT=updates tools/itest.sh # old kits and an old workbench go to newer versions (clones of its own; needs the network)
 RWB_PROJECT=../../my-game tools/itest.sh   # a real project: every target built and shot
-RWB_VSIX=../dist/retro-workbench-0.1.24.vsix tools/itest.sh   # the same on the installed package
+RWB_VSIX=../dist/retro-workbench-0.1.25.vsix tools/itest.sh   # the same on the installed package
 tools/tour.sh ../docs/images/new   # the docs' screenshots, from real runs (see below)
 ```
 
@@ -430,7 +451,7 @@ project, three hidden emulators at a time (about a minute); its `core/main.c` ha
 
 ## Status
 
-Version 0.1.24 (2026-12-30). Everything above works on Linux with all nine kits; macOS (Apple Silicon)
+Version 0.1.25 (2026-12-30). Everything above works on Linux with all nine kits; macOS (Apple Silicon)
 was tested with earlier versions, Windows (WSL2) in part: install, Get kits and the kits' setups. The upload to the
 M4 card runs on a real CPC 6128 (2026-12-29). What is new and what is still open:
 [docs/FEATURES.md](../docs/FEATURES.md).

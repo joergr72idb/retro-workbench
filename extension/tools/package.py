@@ -6,7 +6,7 @@
 
 A .vsix is a zip: [Content_Types].xml, extension.vsixmanifest (the package's description, made
 from package.json) and the extension's files under extension/. Only what runs goes in: package.json,
-README.md, LICENSE, src/ and media/ - no tests, no tools. The zip is reproducible: fixed file
+README.md, LICENSE, src/, media/ and templates/ - no tests, no tools. The zip is reproducible: fixed file
 order and timestamps, so the same sources give the same bytes.
 """
 import json
@@ -19,11 +19,12 @@ from xml.sax.saxutils import escape
 EXT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 DIST = os.path.join(EXT, "..", "dist")
 FILES = ["package.json", "README.md", "LICENSE"]
-FOLDERS = ["src", "media"]
+FOLDERS = ["src", "media", "templates"]
 STAMP = (2026, 1, 1, 0, 0, 0)            # every entry's time: same sources -> same .vsix
 
 TYPES = {".json": "application/json", ".js": "application/javascript", ".md": "text/markdown",
          ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".txt": "text/plain",
+         ".py": "text/x-python", ".c": "text/plain", ".h": "text/plain",
          ".vsixmanifest": "text/xml"}
 
 
@@ -86,6 +87,7 @@ def files():
     for d in FOLDERS:
         for root, dirs, names in os.walk(os.path.join(EXT, d)):
             dirs.sort()
+            dirs[:] = [n for n in dirs if n != "__pycache__"]
             out += [os.path.relpath(os.path.join(root, n), EXT) for n in sorted(names)]
     return out
 

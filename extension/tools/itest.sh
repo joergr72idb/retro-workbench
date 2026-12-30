@@ -15,10 +15,11 @@
 #   RWB_INSPECT=help tools/itest.sh         the (?) page and the explained instructions on the Atari XL, C64 and Apple II
 #   RWB_INSPECT=help RWB_HELP=z80 tools/itest.sh   the same on the CPC and the ZX Spectrum (RWB_HELP=68000: Atari ST, Amiga, QL; RWB_HELP=pc)
 #   RWB_INSPECT=updates tools/itest.sh      old kits and an old workbench go to their newest versions (needs the network)
+#   RWB_SERVER=highscore (chat, turns) tools/itest.sh   New project with that server on all machines (RWB_MACHINES=c64,cpc: only these)
 #   RWB_VSIX=../dist/retro-workbench-0.1.12.vsix tools/itest.sh   the same tests on the installed package
 set -e
 case "$1" in
-    -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
     -*) echo "itest: unknown option $1 (the only argument is a work folder)" >&2; exit 2 ;;
 esac
 EXT=$(cd "$(dirname "$0")/.." && pwd)
@@ -121,6 +122,11 @@ PY
     python3 -I -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest() + "  retro-workbench-0.1.999.vsix")' "$U/retro-workbench-0.1.999.vsix" > "$U/SHA256SUMS"
     printf '{ "retroworkbench": "0.1", "name": "Update test", "machines": {} }\n' > "$RWB_PROJECT/retroworkbench.json"
     printf '{ "retroWorkbench.kitFolders": ["%s"], "retroWorkbench.searchNearProject": false, "retroWorkbench.checkForUpdates": false }\n' "$W/updates/kits" > "$RWB_PROJECT/.vscode/settings.json"
+fi
+if [ -n "$RWB_SERVER" ] && [ -z "$RWB_PROJECT" ]; then
+    RWB_PROJECT=$W/$RWB_SERVER
+    [ ! -e "$RWB_PROJECT" ] || { echo "itest: $RWB_PROJECT is there already: take another work folder" >&2; exit 2; }
+    sh "$EXT/tools/node.sh" "$EXT/test/integration/server_project.js" "$RWB_SERVER" "$RWB_PROJECT" "$FAMILY" || exit 1
 fi
 if [ -n "$RWB_PROJECT" ]; then
     # a real project (RWB_PROJECT=folder): kits found as in daily use, every target built and shot
