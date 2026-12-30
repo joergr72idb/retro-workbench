@@ -236,7 +236,7 @@ GitHub repository.
 
 ```sh
 python3 -I tools/package.py
-code --install-extension ../dist/retro-workbench-0.1.15.vsix
+code --install-extension ../dist/retro-workbench-0.1.16.vsix
 ```
 
 Raise `version` in `package.json` for a new release: VS Code installs a .vsix over an older
@@ -363,7 +363,7 @@ tools/test.sh      # unit tests: kits, project file, command filling, runner, MC
 tools/itest.sh     # in a real VS Code: 4 machines built and shot, MCP against a running C64 emulator
 RWB_INSPECT=chips tools/itest.sh   # the Chips panel and changed registers (also: chips_amiga, chips_c64, investigate, freeze)
 RWB_PROJECT=../../my-game tools/itest.sh   # a real project: every target built and shot
-RWB_VSIX=../dist/retro-workbench-0.1.15.vsix tools/itest.sh   # the same on the installed package
+RWB_VSIX=../dist/retro-workbench-0.1.16.vsix tools/itest.sh   # the same on the installed package
 tools/tour.sh ../docs/images/new   # the docs' screenshots, from real runs (see below)
 ```
 
@@ -391,7 +391,7 @@ project, three hidden emulators at a time (about a minute); its `core/main.c` ha
 
 ## Status
 
-Version 0.1.15 (2026-12-30). Everything above works on Linux with all nine kits; macOS (Apple Silicon)
+Version 0.1.16 (2026-12-30). Everything above works on Linux with all nine kits; macOS (Apple Silicon)
 was tested with earlier versions, Windows (WSL2) in part: install, Get kits and the kits' setups. The upload to the
 M4 card runs on a real CPC 6128 (2026-12-29). What is new and what is still open:
 [docs/FEATURES.md](../docs/FEATURES.md).
