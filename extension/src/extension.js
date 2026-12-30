@@ -1714,7 +1714,9 @@ async function openInspector(machine) {
       };
       const address = async (text) => (await addresses(text)).all[0];
       // $D400-$D401: a value in two registers (the C64's SID)
-      const range = async (text) => { const r = /^(\S+)-(\$[0-9a-f]+)$/i.exec(text.trim()); return r ? `${await address(r[1])}-${r[2]}` : address(text); };
+      // a register that has no address of its own, as the Chips panel shows it (R4-R5 in the Atari ST's sound chip), goes to the kit as it is
+      const inChip = (text) => /^R\d+$/i.test(text) && [...(insp.chips || new Map()).keys()].some((k) => k.endsWith(` ${text.toUpperCase()}`));
+      const range = async (text) => { const p = text.trim().split('-'); if (p.length <= 2 && inChip(p[0])) return text.trim(); const r = /^(\S+)-(\$[0-9a-f]+)$/i.exec(text.trim()); return r ? `${await address(r[1])}-${r[2]}` : address(text); };
       if (m.cmd === 'disasm') { await showCode(await address(m.addr), null); return; }
       if (m.cmd === 'disasmpc') { const g = await call(caps.registers); await showCode(undefined, g.isError ? null : debugtext.pcOf(g.text)); return; }
       if (m.cmd === 'source') {

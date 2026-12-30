@@ -119,7 +119,10 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
   On the **C64** (kit from `v1.10` on, nothing to build, 2026-12-30): VIC-II, the sprites that are on, the SID with pitch, wave and envelope of each voice, the
   processor port and the CIAs (`FREQ1 $D400-D401 $22CE: 523 Hz (PAL)`). The SID can only be written; the raster interrupt's line, the CIAs' interrupt masks and
   the timers' start values cannot be read back either, only the emulator knows them.
-  **Registers can be changed** (Atari XL from `v1.12` on, Amiga from `v1.11` on, C64 from `v1.10` on, Apple II, QL) while the machine stands still: pick one under the registers, type `$10`, `16`, or for the program
+  On the **Atari ST** (kit from `v1.10` on, nothing to build, 2026-12-30): the picture's address and mode, the 16 colours, the YM2149 with pitch, level, mixer and envelope, the MFP with its
+  interrupts and timers (`TONE A R0-1 $11C: 440 Hz, about A4`). The sound registers have no addresses of their own: **Who writes?** stops when the program selects the
+  register, and again when it writes the value. An ST gives back a timer's running counter, the panel shows its start value.
+  **Registers can be changed** (Atari XL from `v1.12` on, Amiga from `v1.11` on, C64 from `v1.10` on, Atari ST from `v1.10` on, Apple II, QL) while the machine stands still: pick one under the registers, type `$10`, `16`, or for the program
   counter also a name or `main.c:24`, **Set**. **Go here** beside an instruction sets the program counter to it: what is in between is
   left out once, where **Disarm** leaves it out for good. Go here does not repair the stack: stay inside the same function.
   The Investigator's program needs no source and no build: `"machines": { "atari-xl": { "program": "GAME.xex" } }` in a project file is enough; a disk image
@@ -238,7 +241,7 @@ GitHub repository.
 
 ```sh
 python3 -I tools/package.py
-code --install-extension ../dist/retro-workbench-0.1.17.vsix
+code --install-extension ../dist/retro-workbench-0.1.18.vsix
 ```
 
 Raise `version` in `package.json` for a new release: VS Code installs a .vsix over an older
@@ -363,9 +366,9 @@ New project, step by step: where it goes, the machines, the result (the project 
 ```sh
 tools/test.sh      # unit tests: kits, project file, command filling, runner, MCP client, panel
 tools/itest.sh     # in a real VS Code: 4 machines built and shot, MCP against a running C64 emulator
-RWB_INSPECT=chips tools/itest.sh   # the Chips panel and changed registers (also: chips_amiga, chips_c64, investigate, freeze)
+RWB_INSPECT=chips tools/itest.sh   # the Chips panel and changed registers (also: chips_amiga, chips_c64, chips_st, investigate, freeze)
 RWB_PROJECT=../../my-game tools/itest.sh   # a real project: every target built and shot
-RWB_VSIX=../dist/retro-workbench-0.1.17.vsix tools/itest.sh   # the same on the installed package
+RWB_VSIX=../dist/retro-workbench-0.1.18.vsix tools/itest.sh   # the same on the installed package
 tools/tour.sh ../docs/images/new   # the docs' screenshots, from real runs (see below)
 ```
 
@@ -393,7 +396,7 @@ project, three hidden emulators at a time (about a minute); its `core/main.c` ha
 
 ## Status
 
-Version 0.1.17 (2026-12-30). Everything above works on Linux with all nine kits; macOS (Apple Silicon)
+Version 0.1.18 (2026-12-30). Everything above works on Linux with all nine kits; macOS (Apple Silicon)
 was tested with earlier versions, Windows (WSL2) in part: install, Get kits and the kits' setups. The upload to the
 M4 card runs on a real CPC 6128 (2026-12-29). What is new and what is still open:
 [docs/FEATURES.md](../docs/FEATURES.md).

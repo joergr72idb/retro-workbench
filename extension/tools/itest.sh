@@ -10,6 +10,7 @@
 #   RWB_INSPECT=chips tools/itest.sh         the Chips panel and changed registers
 #   RWB_INSPECT=chips_amiga tools/itest.sh   the same panel on the Amiga: known values, the copper, who wrote what
 #   RWB_INSPECT=chips_c64 tools/itest.sh     and on the C64: the SID, a sprite, what only VICE knows
+#   RWB_INSPECT=chips_st tools/itest.sh      and on the Atari ST: colours, the sound chip, the timers' start values
 #   RWB_VSIX=../dist/retro-workbench-0.1.12.vsix tools/itest.sh   the same tests on the installed package
 set -e
 case "$1" in
@@ -53,6 +54,7 @@ fi
 case "$RWB_INSPECT" in
     chips_amiga) M=amiga; KIT=development-kit-amiga-and-fujinet; P=build/chips ;;
     chips_c64) M=c64; KIT=development-kit-c64-and-fujinet; P=chips.prg ;;
+    chips_st) M=atari-st; KIT=development-kit-atari-st-and-sting; P=build/CHIPS.TOS ;;
     *) M= ;;
 esac
 if [ -n "$M" ] && [ -z "$RWB_PROJECT" ]; then
