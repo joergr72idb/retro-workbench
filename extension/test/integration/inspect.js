@@ -75,7 +75,7 @@ async function one(api, m) {
     }
     if (caps.setRegister) {
       // one register to another value and back; the program counter stays
-      const set = last('regs').set, one = set.find((r) => /^(a|d3)$/i.test(r.name)), pc = set.find((r) => /^pc$/i.test(r.name)).value;
+      const set = last('regs').set, one = set.find((r) => /^(a|d3|bx)$/i.test(r.name)), pc = set.find((r) => /^pc$/i.test(r.name)).value;
       const now = (n) => last('regs').set.find((r) => r.name.toLowerCase() === n.toLowerCase()).value;
       const other = parseInt(one.value.slice(1), 16) === 0x5A ? 0x33 : 0x5A;
       await ask({ cmd: 'setreg', name: one.name, value: String(other) }, 'regs');

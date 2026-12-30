@@ -49,10 +49,15 @@ function registers(text) {
 function settable(text, tool) {
   if (!tool) return [];
   const o = json(text), found = new Map();
-  if (o) for (const [k, v] of Object.entries(o.regs || o)) { if (typeof v === 'string' && /^\$?[0-9a-f]+$/i.test(v)) found.set(k.toLowerCase(), v.replace(/^\$/, '')); }
+  if (o) for (const [k, v] of Object.entries(o.regs || o)) { if (typeof v === 'string' && /^(\$|0x)?[0-9a-f]+$/i.test(v)) found.set(k.toLowerCase(), v.replace(/^(\$|0x)/i, '')); else if (typeof v === 'number') found.set(k.toLowerCase(), h(v)); }
   else for (const m of String(text).matchAll(/\b([a-z][a-z0-9]{0,3})=([0-9a-f]{2,8})\b/gi)) found.set(m[1].toLowerCase(), m[2]);
   const names = (((tool.inputSchema || {}).properties || {}).name || {}).enum;
   if (!names) return [...found].map(([name, v]) => ({ name, value: `$${v}` }));
+  if (found.has('eflags')) {                          // the PC: numbers of 32 bits, on a 286 the lower 16 count; pc is the linear address
+    const f = parseInt(found.get('eflags'), 16), at = { C: 0, Z: 6, S: 7, I: 9, D: 10, O: 11 };
+    const low = (n) => h(parseInt(found.get(`e${n}`) || found.get(n) || '0', 16) & 0xFFFF);
+    return names.map((name) => ({ name, value: name in at ? `${f >> at[name] & 1}` : `$${name === 'pc' ? found.get('linear_pc').toUpperCase().padStart(5, '0') : low(name)}` }));
+  }
   const flags = o && typeof (o.regs || o).P === 'string' ? (o.regs || o).P : '';
   const sr = found.has('sr') ? parseInt(found.get('sr'), 16) : null, bit = { C: 0, V: 1, Z: 2, N: 3, X: 4 };       // the 68000
   if (sr !== null) return names.map((name) => ({ name, value: name in bit ? `${sr >> bit[name] & 1}` : `$${found.get(name)}` }));

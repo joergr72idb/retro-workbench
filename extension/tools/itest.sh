@@ -10,6 +10,7 @@
 #   RWB_INSPECT=chips tools/itest.sh         the Chips panel and changed registers
 #   RWB_INSPECT=chips_amiga tools/itest.sh   the same panel on the Amiga: known values, the copper, who wrote what
 #   RWB_INSPECT=chips_c64 tools/itest.sh     and on the C64: the SID, a sprite, what only VICE knows
+#   RWB_INSPECT=chips_apple2 (chips_pc, chips_ql, chips_zx) tools/itest.sh   and on the other four, with one program for all
 #   RWB_INSPECT=chips_st tools/itest.sh      and on the Atari ST: colours, the sound chip, the timers' start values
 #   RWB_VSIX=../dist/retro-workbench-0.1.12.vsix tools/itest.sh   the same tests on the installed package
 set -e
@@ -54,6 +55,10 @@ fi
 case "$RWB_INSPECT" in
     chips_amiga) M=amiga; KIT=development-kit-amiga-and-fujinet; P=build/chips ;;
     chips_c64) M=c64; KIT=development-kit-c64-and-fujinet; P=chips.prg ;;
+    chips_apple2) M=apple2; KIT=development-kit-apple2-and-fujinet; P=chips.po ;;
+    chips_pc) M=pc; KIT=development-kit-pc-and-fujinet; P=chips.img ;;
+    chips_ql) M=ql; KIT=development-kit-ql-and-fujinet; P=build/ql/chips ;;
+    chips_zx) M=zx-spectrum; KIT=development-kit-zx-spectrum-and-spectranet; P=chips.tap ;;
     chips_st) M=atari-st; KIT=development-kit-atari-st-and-sting; P=build/CHIPS.TOS ;;
     *) M= ;;
 esac
@@ -61,7 +66,9 @@ if [ -n "$M" ] && [ -z "$RWB_PROJECT" ]; then
     # a project of that kit with the test's core/main.c, built here
     RWB_PROJECT=$W/chips-project
     [ -d "$RWB_PROJECT/platforms/$M" ] || make -s -C "$FAMILY/$KIT" new DIR="$RWB_PROJECT" NAME=chips > "$W/new.log"
-    cp "$EXT/test/integration/$RWB_INSPECT.c" "$RWB_PROJECT/core/main.c"
+    SRC=$EXT/test/integration/$RWB_INSPECT.c
+    [ -f "$SRC" ] || SRC=$EXT/test/integration/chips_four.c
+    cp "$SRC" "$RWB_PROJECT/core/main.c"
     make -s -C "$RWB_PROJECT/platforms/$M" DEV="$FAMILY/$KIT" > "$W/build.log" 2>&1 || { echo "itest: the test program was not built"; cat "$W/build.log"; exit 1; }
     printf '{ "retroworkbench": "0.1", "name": "Chips test", "machines": { "%s": { "dir": "platforms/%s", "program": "platforms/%s/%s" } } }\n' $M $M $M $P > "$RWB_PROJECT/retroworkbench.json"
     mkdir -p "$RWB_PROJECT/.vscode"

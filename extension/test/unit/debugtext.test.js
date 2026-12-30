@@ -164,3 +164,9 @@ test('settable: the 68000\'s flags are bits of sr', () => {
     ['d0=$00000000', 'a7=$00AFFD4C', 'pc=$FE530C', 'sr=$2011', 'X=1', 'N=0', 'Z=0', 'V=0', 'C=1']);
   assert.strictEqual(D.pcOf(text), 0xFE530C);
 });
+
+test('settable: the PC, numbers of 32 bits and the linear address', () => {
+  const tool = { inputSchema: { properties: { name: { enum: ['pc', 'ax', 'ip', 'flags', 'cs', 'C', 'Z', 'I'] } } } };
+  const text = '{"eax": 4660, "eip": 11091, "eflags": 582, "cs": 61440, "linear_pc": "0xf2b53"}';
+  assert.deepStrictEqual(D.settable(text, tool).map((x) => `${x.name}=${x.value}`), ['pc=$F2B53', 'ax=$1234', 'ip=$2B53', 'flags=$0246', 'cs=$F000', 'C=0', 'Z=1', 'I=1']);
+});
