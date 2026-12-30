@@ -10,7 +10,7 @@ works on its own, without the workbench.
 ## Where it stands (2026-12-26, evening)
 
 - **Public** since 2026-12-26, with [retro-getting-started](https://github.com/joergr72idb/retro-getting-started)
-  as the way in. **Release `v0.1.23`** is the newest; `get-workbench.sh` takes it with plain `curl`.
+  as the way in. **Release `v0.1.24`** is the newest; `get-workbench.sh` takes it with plain `curl`.
 - **Tested:** Linux and macOS (Apple Silicon) - the workbench and all nine kits. Windows (WSL2) in part:
   install, Get kits and the setups of seven kits (on a Windows 11 Insider build); New project, Verify, Run and the web links still to do.
 - **Kits:** all nine tagged (the newest tag of each is what Get kits clones); every setup script and both get scripts refuse to run as root. Atari XL `v1.2`
@@ -74,7 +74,10 @@ works on its own, without the workbench.
   listing swaps the two numbers of `LD (IX+d),n`; the explanation reads the bytes and has them right. Test: `RWB_INSPECT=help RWB_HELP=z80 tools/itest.sh`.
 - **The same help for the 68000** (release 0.1.23: Atari ST, Amiga, QL): also traps, the program's place in the running machine (the Amiga's hunks each), and the times of the QL's 68008. All 65536 opcodes
   were compared: which ones there are and their sizes with GNU objdump, names and operands with the kits' own disassembler, the times of both chips with sQLux (no difference; multiply and divide are given as their
-  longest time), flags with FS-UAE's opcode table. Test: `RWB_INSPECT=help RWB_HELP=68000 tools/itest.sh`. Next: the PC (instructions as a list, its kit has no disassembler).
+  longest time), flags with FS-UAE's opcode table. Test: `RWB_INSPECT=help RWB_HELP=68000 tools/itest.sh`.
+- **The help for the PC** (release 0.1.24): overview, memory map with the program's place, ports, interrupts, and the instructions of the 8086 and 80286 as a list; no explanations in a listing, as the kit has no disassembler.
+  What an 8088 lacks is marked. Compared: names and opcodes with GNU objdump, what is new on the 286 with the kit's assembler, the flags with a running processor, the times with 86Box's source (they are 86Box's times:
+  no book in the library has them; far calls, jumps and interrupts from its table for the 286). Test: `RWB_INSPECT=help RWB_HELP=pc tools/itest.sh`. All nine machines have the help now.
 - Not yet: the Investigator on the other seven machines, holding a value, changing a chip's register, the CPC's chips, changing the ZX Spectrum's registers.
 
 ## Next line (2026-12-29, release 0.1.9)
@@ -237,6 +240,7 @@ on the C64 stopped only on the way into the loop. Found while writing the course
 - **The guide's first start** (2026-12-26): step 7 now says what a first-time VS Code user meets - the
   "Do you trust the authors" question, the robot head in the column of icons on the left, what the
   Retro Workbench view shows and which button helps when no kit is listed. A WSL tester asked where to click.
+- **Release `v0.1.24`** (2026-12-30): the (?) page on the PC, with ports, interrupts and the program's place: all nine machines have it. No kit changed. 204 unit tests.
 - **Release `v0.1.23`** (2026-12-30): the (?) page and explained instructions on the Atari ST, Amiga and QL, with traps and the program's place. No kit changed. 202 unit tests.
 - **Release `v0.1.22`** (2026-12-30): the (?) page and explained instructions on the Amstrad CPC and the ZX Spectrum, with ports and restarts. No kit changed. 197 unit tests.
 - **Release `v0.1.21`** (2026-12-30): the (?) page and explained instructions on the Atari XL, C64 and Apple II. No kit changed. 194 unit tests.

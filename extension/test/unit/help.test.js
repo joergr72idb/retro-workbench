@@ -35,19 +35,21 @@ test('6502: the number of instructions, sizes, cycles from the books', () => {
 });
 
 // the machines with a 68000 have holes between memory and chips: every line in order, inside the addresses there are
-const WIDE = { 'atari-st': 0x1000000, amiga: 0x1000000, ql: 0x100000 };
+const WIDE = { 'atari-st': 0x1000000, amiga: 0x1000000, ql: 0x100000, pc: 0x100000 };
+const x86 = require('../../src/cpu8086');
 test('memory maps: no hole, no overlap, every line has its book', () => {
   for (const [m, x] of Object.entries(h.MACHINES)) {
     let next = 0;
     for (const [from, to, name, , s] of x.areas) { assert.ok(WIDE[m] ? from >= next && to < WIDE[m] : from === next, `${m} ${name}`); assert.ok(to >= from); next = to + 1; assert.ok(h.BOOKS[s.book] && (s.pdf || !h.BOOKS[s.book].find || s.book === 'blitter'), `${m} ${name}`); }
     for (const [ports, name, , s] of x.ports || []) assert.ok(ports && name && h.BOOKS[s.book]);
     if (!WIDE[m]) assert.strictEqual(next, 0x10000, m);
-    if (m === 'ql') assert.strictEqual(next, WIDE.ql);
+    if (m === 'ql' || m === 'pc') assert.strictEqual(next, WIDE[m]);
     assert.ok(x.overview.every(([, , s]) => h.BOOKS[s.book] && (s.pdf || !h.BOOKS[s.book].find)), m);
   }
   assert.strictEqual(h.where('c64', 0xD418).name, 'SID');
   assert.strictEqual(h.where('atari-xl', 0xD01F).name, 'GTIA');
-  assert.strictEqual(h.where('pc', 0), null);
+  assert.strictEqual(h.where('pc', 0xB8000).name, 'CGA picture');
+  assert.strictEqual(h.where('msx', 0), null);
 });
 
 test('help: the program and the program counter in the map, books by their PDFs', () => {
@@ -65,7 +67,7 @@ test('help: the program and the program counter in the map, books by their PDFs'
   assert.strictEqual(p.map[0].source.book, 'c64');
   assert.strictEqual(h.help('c64').map[0].source.book, null);
   assert.deepStrictEqual(h.library(path.join(d, 'none')), {});
-  assert.strictEqual(h.help('pc'), null);
+  assert.strictEqual(h.help('msx'), null);
 });
 
 test('Z80: every opcode has a size and a time, 628 are in the manual', () => {
@@ -111,10 +113,10 @@ test('Z80 machines: ports, restarts, the program from the maps of SDCC and z88dk
 });
 
 test('the families of CPUs, and the bytes of a line', () => {
-  assert.ok(cpuhelp.knows('Z80') && cpuhelp.knows('6510') && cpuhelp.knows('68000') && cpuhelp.knows('68008') && !cpuhelp.knows('8086') && !cpuhelp.knows(undefined));
+  assert.ok(cpuhelp.knows('Z80') && cpuhelp.knows('6510') && cpuhelp.knows('68000') && cpuhelp.knows('68008') && !cpuhelp.knows('8080') && !cpuhelp.knows(undefined));
   assert.match(cpuhelp.page('Z80', 'cpc').legend, /microseconds/);
   assert.match(cpuhelp.page('Z80', 'zx-spectrum').legend, /T states/);
-  assert.strictEqual(cpuhelp.page('8086', 'pc'), null);
+  assert.strictEqual(cpuhelp.page('8080', 'pc'), null);
   assert.deepStrictEqual(cpuhelp.lineBytes('A9 00     LDA #$00'), [0xA9, 0]);
   assert.deepStrictEqual(cpuhelp.lineBytes('ADD A,B'), []);
   assert.deepStrictEqual(cpuhelp.lineBytes('DEC BC'), []);
@@ -188,4 +190,37 @@ test('programs without a fixed place: what they take, once they are found', () =
   assert.deepStrictEqual(relocate.segments({ size: 0x200 }, [0x12000]), [{ name: 'program', start: 0x12000, end: 0x121FF }]);
   const seg = relocate.segments({ hunks: [{ size: 0x100 }, { size: 0 }, { size: 0x40 }] }, [0xC01000, 0xC02000, 0x5000]);
   assert.deepStrictEqual(h.help('amiga', { segments: seg }).map.filter((r) => r.yours).map((r) => [r.name, r.yours]), [['Chip RAM', '$5000-$503F'], ['Slow RAM', '$C01000-$C010FF']]);
+});
+
+test('8086 and 80286: every opcode of the book once, what an 8088 lacks is marked', () => {
+  const cpu = '8086 code (runs on the emulated 286)', set = cpuhelp.list(cpu, 'pc'), by = new Map();
+  assert.ok(cpuhelp.knows(cpu) && cpuhelp.knows('80286') && !x86.knows('68000') && !x86.knows('8080'));
+  for (const r of set) for (const f of r.forms) for (const o of f.all.split(', ')) by.set(o, [...(by.get(o) || []), r.name]);
+  assert.deepStrictEqual([...by].filter(([, v]) => v.length > 1), [['$F3', ['REP', 'REPE']]]);
+  const first = new Set([...by.keys()].map((o) => parseInt(o.slice(1, 3), 16)));
+  assert.deepStrictEqual([...Array(256).keys()].filter((n) => !first.has(n)), [0x64, 0x65, 0x66, 0x67, 0x82, 0xD6, 0xF1]);      // no instructions of the 286, or not in the book
+  // $60-$6F and $C0, $C1, $C8, $C9 came with the 80186, $0F and $63 with the 286
+  for (const r of set) for (const f of r.forms) for (const o of f.all.split(', ')) assert.strictEqual(/8088/.test(f.note), /^\$(6.|C[0189]|0F)/.test(o), `${r.name} ${o}`);
+  const form = (n, x) => set.find((r) => r.name === n).forms.find((f) => f.form === x);
+  assert.strictEqual(form('CMP', 'r/m,n').all, '$80/7, $81/7, $83/7');
+  assert.strictEqual(form('MOV', 'r,n').op, '$B0..');
+  assert.strictEqual(form('JB', 'near').cycles, '7/3');
+  assert.strictEqual(set.find((r) => r.name === 'DEC').flags, 'O S Z A P');                // the carry stays
+  assert.ok(set.every((r) => r.does && r.forms.every((f) => f.op && f.all)));
+  const p = cpuhelp.page(cpu, 'pc');
+  assert.strictEqual(p.cpu, '8086 and 80286');
+  assert.strictEqual(cpuhelp.describe(cpu, [0x90], 'pc'), null);
+  const h1 = h.help('pc', { segments: [{ name: 'program', start: 0x12340, end: 0x15000 }], pc: 0xF0010 });
+  assert.strictEqual(h1.calls, 'Interrupts');
+  assert.ok(h1.ports.length > 10 && /System Programmer/.test(h1.restarts.find((r) => r.name === 'INT 21h').source.text) && /PC AT/.test(h1.restarts.find((r) => r.name === 'INT 10h').source.text));
+  assert.deepStrictEqual(h1.map.filter((r) => r.yours || r.pc).map((r) => [r.name, r.yours, r.pc]), [['RAM', '$12340-$15000', ''], ['BIOS', '', '$F0010']]);
+});
+
+test('an EXE: what it takes in the memory, with BSS and stack', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'rwb-exe-')), b = Buffer.alloc(0x250);
+  b.write('MZ'); b.writeUInt16LE(0x50, 2); b.writeUInt16LE(2, 4); b.writeUInt16LE(2, 8); b.writeUInt16LE(0x10, 10);       // 0x250 bytes, a header of 0x20, 0x100 more behind
+  fs.writeFileSync(path.join(d, 'GAME.EXE'), b); fs.writeFileSync(path.join(d, 'game.map'), '');
+  const img = relocate.image('watcom-map', path.join(d, 'GAME.EXE'), path.join(d, 'game.map'), new Map([['main_', 0]]));
+  assert.strictEqual(img.code.length, 0x230);
+  assert.deepStrictEqual(relocate.segments(img, [0x12340]), [{ name: 'program', start: 0x12340, end: 0x12340 + 0x330 - 1 }]);
 });

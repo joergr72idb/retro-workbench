@@ -1,6 +1,6 @@
 // The (?) page of the inspector: a machine in short (CPU, picture, sound, ...) and its memory map, each line with the book
 // and page it comes from. Own words; the books are not part of the workbench. Books' own page numbers, "PDF" where the scan
-// counts differently. The PC follows when its CPU's help is there (cpuhelp.js). No VS Code in here.
+// counts differently. No VS Code in here.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -30,12 +30,16 @@ const BOOKS = {
   blitter: { title: 'User Manual for the Atari ST BLiTTER', find: /atari st.*blitter/i },
   qlguide: { title: 'QL Technical Guide', find: /ql technical guide/i },
   qlservice: { title: 'QL Service Manual', find: /ql service manual/i },
-  qlkit: { title: "tools/sqlux-ini.sh, in the kit", find: null },
+  at: { title: 'IBM PC AT Technical Reference', find: /ibm pc at.*technical reference/i },
+  dosguide: { title: "MS-DOS System Programmer's Guide", find: /ms-dos system programmer/i },
+  pccfg: { title: 'dos/86box.cfg, in the kit', find: null },
+  pcchips: { title: 'at_chips.py, in the kit', find: null },
+  pcfuji: { title: 'README of the PC kit', find: null },
   spectranet: { title: "Fuse's spectranet.c, in the kit", find: null },
 };
 const at = (book, page = null, pdf = page) => ({ book, page, pdf });
 
-// ports (Z80): [name, what is there, title, source, does a port number (IN A,(n)) belong to it]; restarts (Z80): what RST calls, by address; traps (68000): what TRAP calls, by name
+// ports (Z80): [name, what is there, title, source, does a port number (IN A,(n)) belong to it]; restarts (Z80): what RST calls, by address; traps (68000, PC): what TRAP and INT call, by name, with another book than restartBook as the last
 // overview: [what, text, source]; areas: [from, to, name, what is there, source, kind (io, rom: a ROM or RAM, system)]
 const MACHINES = {
   'atari-xl': {
@@ -309,6 +313,70 @@ const MACHINES = {
     },
     restartBook: 'qlguide',
   },
+  pc: {
+    callName: 'Interrupts',
+    overview: [
+      ['CPU', "80286, in the kit's AT at 8 MHz. The kit's programs use what the 8086 has: they run on every PC", at('pccfg')],
+      ['Addresses', 'segment x 16 + offset, 20 bits: $B800:$0010 is $B8010. A segment is 64 KB. CS code, DS data, SS stack, ES for the strings\' target', at('at', '1-4 to 1-5', '20-21')],
+      ['Picture', 'CGA: text 80 x 25 or 40 x 25 in 16 colours, 320 x 200 points in 4, 640 x 200 in 2. INT 10h sets the mode', at('at', '5-143', '315')],
+      ['Moving objects', 'none in the hardware: the program draws them', at('pcchips')],
+      ['Sound', 'the speaker: timer 2 makes the tone (port $42, 1.19 MHz divided by its value), bits 0 and 1 of port $61 let it through', at('at', '1-22, 9-13', '38, 439')],
+      ['Keyboard', 'INT 9 for every key pressed or let go, its scan code at port $60; INT 16h gives characters', at('at', '5-129', '301')],
+      ['Joysticks', "port $201, on a card the kit's AT does not have: games use keys", at('at', '1-38, 9-14', '54, 440')],
+      ['Interrupts', '16 levels from two 8259: 0 timer, 1 keyboard, 3 and 4 serial, 6 floppy, 7 printer. A routine ends with $20 to port $20 (levels 8-15: also to $A0), then IRET', at('at', '1-13, 5-6', '29, 178')],
+      ['Programs', 'an EXE lies behind its prefix (PSP) of 256 bytes; DS and ES point to the prefix at the start. The command line is at $81 in it, its length at $80', at('dosguide', '4-21 to 4-25', '179-183')],
+      ['Time', 'count timer ticks (18.2 a second, at $046C), not loops: every PC has another speed', at('at', '9-14, 5-176', '440, 348')],
+    ],
+    areas: [
+      [0x00000, 0x003FF, 'Vectors', 'interrupt n has its address at n x 4: offset, then segment', at('at', '5-5', '177'), 'system'],
+      [0x00400, 0x004FF, 'BIOS variables', '$0417 Shift, Ctrl, Alt; $041A keyboard buffer; $0449 picture mode; $046C timer ticks', at('at', '5-30', '202'), 'system'],
+      [0x00500, 0x005FF, 'DOS and BASIC', 'a few variables of theirs', at('at', '5-9', '181'), 'system'],
+      [0x00600, 0x9FFFF, 'RAM', "DOS first, then the drivers, then the programs, up to 640 KB", at('at', '1-8', '24')],
+      [0xA0000, 0xAFFFF, 'Picture', "kept for display cards; none here in the kit's AT", at('at', '1-8', '24'), 'io'],
+      [0xB0000, 0xB7FFF, 'Monochrome picture', "the text of a monochrome card; the kit's AT has none", at('at', '9-14', '440'), 'io'],
+      [0xB8000, 0xBFFFF, 'CGA picture', 'text: a byte for the character, a byte for the colours; graphics: the even lines, from $BA000 the odd ones', at('at', '9-14, 5-153', '440, 325')],
+      [0xC0000, 0xDFFFF, 'ROM of cards', 'begins with $55 $AA; the BIOS calls it when the PC starts', at('at', '1-8, 5-12', '24, 184'), 'rom'],
+      [0xE0000, 0xEFFFF, 'ROM', 'two free sockets on the board', at('at', '5-3', '175'), 'rom'],
+      [0xF0000, 0xFFFFF, 'BIOS', 'call it by its interrupts, the addresses change', at('at', '1-8, 5-10', '24, 182'), 'rom'],
+    ],
+    ports: [
+      ['$00-$0F', 'DMA', 'floppy: channel 2; pages at $80-$8F. $C0-$DF: the second chip', at('at', '1-37', '53')],
+      ['$20-$21', 'Interrupts', '$20 to port $20: done; $21 the mask, 1 = off. $A0-$A1: levels 8-15', at('at', '1-37, 9-14', '53, 440')],
+      ['$40-$43', 'Timers', '0 the clock, 1 the memory refresh (leave it), 2 the speaker, $43 mode', at('at', '1-22, 9-13', '38, 439')],
+      ['$60, $64', 'Keyboard', 'scan code; $64 state and commands', at('at', '1-37, 1-49', '53, 65')],
+      ['$61', 'Speaker', 'bit 0 lets timer 2 count, bit 1 lets it through to the speaker; keep the others', at('at', '1-22 to 1-23', '38-39')],
+      ['$70-$71', 'Clock, CMOS', 'number, then value; bit 7 of $70 holds the NMI off', at('at', '1-37 to 1-39', '53-55')],
+      ['$1F0-$1F8', 'Hard disk', '', at('at', '1-38', '54')],
+      ['$201', 'Joysticks', '$200-$207', at('at', '1-38', '54')],
+      ['$2F8-$2FF', 'COM2', '', at('at', '1-38', '54')],
+      ['$378-$37F', 'Printer', '$278: a second one', at('at', '1-38', '54')],
+      ['$3B0-$3BF', 'Monochrome', 'picture and printer', at('at', '1-38', '54')],
+      ['$3D0-$3DF', 'CGA', '$3D4 number and $3D5 value of the 6845, $3D8 mode, $3D9 colours, $3DA state', at('at', '5-43 to 5-44, 5-148', '215-216, 320')],
+      ['$3F0-$3F7', 'Floppy', '', at('at', '1-38', '54')],
+      ['$3F8-$3FF', 'COM1', "in the kit's AT the FujiNet", at('pccfg')],
+    ],
+    traps: {
+      'INT 0': ['division by 0, or too large a result', '5-5', '177'],
+      'INT 8': ['timer, 18.2 times a second; calls INT 1Ch', '5-5, 5-7', '177, 179'],
+      'INT 9': ['keyboard: a key was pressed or let go', '5-5', '177'],
+      'INT 10h': ['picture. AH = 0 mode AL, 2 cursor to DH,DL, 6 scroll, 9 character AL in colour BL, $B colours, $E character as a terminal', '5-143', '315-316'],
+      'INT 12h': ['AX = KB of RAM', '5-4', '176'],
+      'INT 13h': ['disks', '5-5', '177'],
+      'INT 14h': ['serial ports, DX = which. AH = 0 speed, 1 send AL, 2 receive, 3 state', '5-140', '312'],
+      'INT 15h': ['joysticks, waiting, memory above 1 MB', '5-6 to 5-7', '178-179'],
+      'INT 16h': ['keyboard. AH = 0 waits: AL character, AH scan code; 1: Z = none there; 2: Shift, Ctrl, Alt', '5-129', '301'],
+      'INT 17h': ['printer', '5-5', '177'],
+      'INT 1Ah': ['time. AH = 0: CX:DX = timer ticks', '5-4', '176'],
+      'INT 1Bh': ['Ctrl-Break: for a routine of your own', '5-7', '179'],
+      'INT 1Ch': ['every timer tick: for a routine of your own', '5-7', '179'],
+      'INT 20h': ['ends a COM program', '4-22', '180', 'dosguide'],
+      'INT 21h': ['DOS. AH = number: $4C ends the program with the code AL, $4A changes the size of its memory', '4-22, 4-24', '180, 182', 'dosguide'],
+      'INT 23h': ['Ctrl-C; DOS puts its own back when a program ends', '4-22', '180', 'dosguide'],
+      'INT 24h': ['an error of a device', '4-22', '180', 'dosguide'],
+      'INT F5h': ['FujiNet, when FUJINET.SYS is loaded', null, null, 'pcfuji'],
+    },
+    restartBook: 'at',
+  },
 };
 
 const knows = (machine) => Object.hasOwn(MACHINES, machine);
@@ -342,8 +410,8 @@ function help(machine, { segments = [], pc = null, files = {} } = {}) {
   return {
     overview: MACHINES[machine].overview.map(([what, text, s]) => ({ what, text, source: source(s) })),
     ports: [...(MACHINES[machine].ports || []).map(([ports, name, text, s]) => ({ ports, name, text, source: source(s) }))],
-    calls: MACHINES[machine].traps ? 'Traps' : 'Restarts',
-    restarts: Object.entries(MACHINES[machine].restarts || MACHINES[machine].traps || {}).map(([a, [text, ...p]]) => ({ name: MACHINES[machine].traps ? a : `RST $${Number(a).toString(16).toUpperCase().padStart(2, '0')}`, text, source: source(at(MACHINES[machine].restartBook, ...p)) })),
+    calls: MACHINES[machine].callName || (MACHINES[machine].traps ? 'Traps' : 'Restarts'),
+    restarts: Object.entries(MACHINES[machine].restarts || MACHINES[machine].traps || {}).map(([a, [text, page, pdf, book]]) => ({ name: MACHINES[machine].traps ? a : `RST $${Number(a).toString(16).toUpperCase().padStart(2, '0')}`, text, source: source(at(book || MACHINES[machine].restartBook, page, pdf)) })),
     map: MACHINES[machine].areas.map(([from, to, name, text, s, kind]) => {
       const in_ = segments.filter((x) => x.start <= to && x.end >= from);
       const a = Math.max(from, Math.min(...in_.map((x) => x.start))), b = Math.min(to, Math.max(...in_.map((x) => x.end)));

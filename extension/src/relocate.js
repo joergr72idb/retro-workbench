@@ -42,7 +42,9 @@ const KINDS = {
       const exe = fs.readdirSync(dir).find((f) => f.toLowerCase() === `${stem}.exe`);
       if (!exe) return null;
       const b = fs.readFileSync(path.join(dir, exe));
-      return { code: b.subarray(b.readUInt16LE(8) * 16) };
+      // the header: the file's length in pages of 512 bytes, its own length, what DOS must add behind (BSS and stack)
+      const last = b.readUInt16LE(2), head = b.readUInt16LE(8) * 16, size = (b.readUInt16LE(4) - (last ? 1 : 0)) * 512 + last - head + b.readUInt16LE(10) * 16;
+      return { code: b.subarray(head), size };
     },
     async places(io) {
       const psp = [...(await io.text('dos_memory', {})).matchAll(/"owner": "([0-9A-F]{4})"/g)].map((m) => parseInt(m[1], 16));

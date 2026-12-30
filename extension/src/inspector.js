@@ -164,7 +164,7 @@ ${help ? `<section id="help" hidden>
     <button data-cmd="disasm"${off(caps.disassemble, none('disassemble'))}>Show</button>
     <button data-cmd="disasmpc"${off(caps.disassemble, none('disassemble'))}>At the program counter</button>
     <button data-cmd="source" id="source" hidden>Open the source</button></div>
-  <pre id="dis"></pre>${help ? `
+  <pre id="dis"></pre>${help && caps.disassemble ? `
   <div id="why">Point at an instruction: what it does, its flags and cycles.</div>` : ''}
 </section>
 <section>

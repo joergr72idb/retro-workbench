@@ -1,5 +1,5 @@
 // RWB_INSPECT=help (tools/itest.sh): the (?) page without an emulator, then the listing's explanations against the running
-// machine, on the machines with a 6502, a Z80 (RWB_HELP=z80) or a 68000 (RWB_HELP=68000): the listing, stepped, does what the explanation says about the next address.
+// machine, on the machines with a 6502, a Z80 (RWB_HELP=z80) or a 68000 (RWB_HELP=68000): the listing, stepped, does what the explanation says about the next address. RWB_HELP=pc: the PC, whose kit has no listing.
 'use strict';
 const assert = require('assert');
 const path = require('path');
@@ -18,6 +18,7 @@ module.exports = async function help(api, step) {
   await cfg.update('libraryFolder', path.join(process.env.RWB_EXTENSIONS, '..', 'library'), vscode.ConfigurationTarget.Global);
   const two = process.env.RWB_HELP === 'z80' ? [['cpc', 628, /^\$4000/], ['zx-spectrum', 628, /^\$8000/]] : null;
   if (process.env.RWB_HELP === '68000') { for (const m of ['atari-st', 'amiga', 'ql']) await step(`help: ${m}`, () => wide(api, m)); return; }
+  if (process.env.RWB_HELP === 'pc') { await step('help: pc', () => pc(api)); return; }
   await Promise.all((two || [['atari-xl', 151, /\$2000|\$2E00/], ['c64', 151, /^\$0801/], ['apple2', 178, /\$2000/]]).map(([m, opcodes, start]) => step(`help: ${m}`, async () => {
     const kit = api.kitOf(m), t = api.targetOf(m), log = [], ac = new AbortController();
     const insp = await api.openInspector(m);
@@ -179,6 +180,53 @@ async function wide(api, m) {
     log.push(`the program counter is in: ${here[0].name} ${here[0].pc}`);
     const w = dis.rows.find((r) => r.why && r.why.where) || dis.rows[0];
     log.push(`${w.text.trim()}: ${w.why.does} | ${w.why.facts} | ${w.why.where}`);
+    await insp.handle({ cmd: 'continue' });
+  } finally { ac.abort(); await emu; insp.panel.dispose(); }
+  return log.join('\n');
+}
+
+/** The PC: no listing, so only the page: the program's place, checked with the bytes there, and the program counter; the map's Look. */
+async function pc(api) {
+  const kit = api.kitOf('pc'), t = api.targetOf('pc'), log = [], ac = new AbortController();
+  const insp = await api.openInspector('pc');
+  const ask = async (x, kind) => {
+    insp.posted.length = 0;
+    await insp.handle(x);
+    const r = [...insp.posted].reverse().find((y) => y.kind === kind);
+    assert.ok(r, `${x.cmd}: no ${kind}: ${JSON.stringify(insp.posted).slice(0, 300)}`);
+    return r;
+  };
+  assert.match(insp.panel.webview.html, /Instructions of the 8086 and 80286/);
+  let h = await ask({ cmd: 'help' }, 'help');
+  assert.ok(/no fixed place/.test(h.place) && h.map.every((r) => !r.yours && !r.pc), h.place);
+  assert.ok(h.set.length > 100 && h.ports.length > 10 && h.restarts.length > 10 && h.calls === 'Interrupts');
+  const emu = sh(`make mcp MCP_HIDDEN=1 PROGRAM='${t.program}'`, kit.dir, { signal: ac.signal });
+  try {
+    let mine = [];
+    for (let i = 0; i < 120 && !mine.length; i++) {
+      if (!insp.tools.length) await insp.handle({ cmd: 'connect' });
+      else { h = await ask({ cmd: 'help' }, 'help'); mine = h.map.filter((r) => r.yours); }
+      await sleep(1000);
+    }
+    assert.ok(mine.length === 1 && !h.place, `the program was not found: ${h.place}`);
+    log.push(`the program: ${mine[0].name} ${mine[0].yours}`);
+    // the prefix lies in front of it: INT 20h, and the memory block's owner is the prefix itself
+    const [from, to] = mine[0].yours.split('-').map((x) => parseInt(x.slice(1), 16));
+    const psp = debugtext.bytes((await ask({ cmd: 'memory', addr: `$${(from - 0x100).toString(16)}`, length: 2 }, 'memory')).text, 2);
+    assert.deepStrictEqual([...psp], [0xCD, 0x20]);
+    const mcb = debugtext.bytes((await ask({ cmd: 'memory', addr: `$${(from - 0x110).toString(16)}`, length: 5 }, 'memory')).text, 5);
+    assert.strictEqual((mcb[1] + 256 * mcb[2]) * 16, from - 0x100);
+    assert.ok(from - 0x100 + (mcb[3] + 256 * mcb[4]) * 16 > to, 'larger than its memory block');
+    const main = await ask({ cmd: 'memory', addr: 'main', length: 8 }, 'memory');
+    const at = parseInt(/(?:0x|\$)?([0-9A-F]{4,6})/i.exec(main.text)[1], 16);
+    assert.ok(at >= from && at <= to, main.text);
+    const look = await ask({ cmd: 'memory', addr: h.map.find((r) => r.name === 'CGA picture').from, length: 16 }, 'memory');       // the map's Look
+    assert.ok(!look.error && debugtext.bytes(look.text, 16), look.text);
+    await insp.handle({ cmd: 'pause' });
+    h = await ask({ cmd: 'help' }, 'help');
+    const here = h.map.filter((r) => r.pc);
+    assert.strictEqual(here.length, 1);
+    log.push(`the program counter is in: ${here[0].name} ${here[0].pc}`);
     await insp.handle({ cmd: 'continue' });
   } finally { ac.abort(); await emu; insp.panel.dispose(); }
   return log.join('\n');
