@@ -3,6 +3,7 @@
 // variables score and lives, the function tick).
 'use strict';
 const assert = require('assert');
+const debugtext = require('../../src/debugtext');
 const fs = require('fs');
 const path = require('path');
 const { run: sh } = require('../../src/runner');
@@ -65,6 +66,12 @@ async function one(api, m) {
       const d = last('dis');
       assert.ok(d && !d.error && d.rows.some((r) => r.pc), `no line at the program counter: ${JSON.stringify(d).slice(0, 400)}`);
       log.push(...d.rows.filter((r) => r.pc).map((r) => `> ${r.address} ${r.text}`));
+    }
+    {
+      // paused is paused: many questions, always the same program counter (the QL moved on now and then, until its kit v1.11)
+      const cl = api.state.mcp.get(m), pcs = new Set();
+      for (let i = 0; i < 30; i++) pcs.add(debugtext.pcOf((await cl.callTool(caps.registers, {}, 5000)).content[0].text));
+      assert.ok(pcs.size === 1 && !pcs.has(null), `the paused machine moved: ${[...pcs]}`);
     }
     if (caps.setRegister) {
       // one register to another value and back; the program counter stays

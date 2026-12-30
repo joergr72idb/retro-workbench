@@ -14,7 +14,7 @@ const OUTSIDE = 40;       // so many steps without a C line (the end of a librar
 async function nextLine(m) {
   const now = m.now || Date.now, began = now(), from = m.lineAt(m.pc);
   const seen = new Set([m.pc]);
-  let pc = m.pc, outside = 0, steps = 0;
+  let pc = m.pc, outside = 0, steps = 0, left = null;     // left: where it stood before it went outside
   for (;;) {
     if (m.cancelled && m.cancelled()) return { pc, why: 'cancelled', steps };
     if (now() - began > BUDGET) return { pc, why: 'slow', steps };
@@ -22,9 +22,12 @@ async function nextLine(m) {
     steps++;
     if (r.running) return { pc: null, why: 'waiting', steps };
     if (r.paused !== undefined) return { pc: r.paused, why: 'paused', text: r.text, steps };
+    const line = m.lineAt(r.pc);
+    if (!line && !outside) left = pc;
     pc = r.pc;
+    // an interrupt came before the instruction at left: it is still to be executed, that is no stop
+    if (line && outside && pc === left) { outside = 0; continue; }
     if (m.breaks && m.breaks.has(pc)) return { pc, why: 'breakpoint', steps };
-    const line = m.lineAt(pc);
     if (!line) { outside++; continue; }
     outside = 0;
     // another line, or once around a loop that is written in one line; the middle of a line (back from a call) is no stop

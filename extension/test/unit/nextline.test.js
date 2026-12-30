@@ -55,3 +55,19 @@ test('a call that does not come back, a server that pauses it, a slow line, anot
   assert.strictEqual((await nextLine(machine(Array(99).fill(12), L, { now: () => (t += BUDGET / 9) }))).why, 'slow');
   assert.deepStrictEqual(await nextLine(machine([10, 12], L, { cancelled: () => true })), { pc: 10, why: 'cancelled', steps: 0 });
 });
+
+test('an interrupt before the first instruction: back at the same address, nothing executed, so it goes on', async () => {
+  assert.deepStrictEqual(await nextLine(machine([10, 45, 46, 47, 10, 12, 20], L)), { pc: 20, why: 'line', steps: 6 });
+  // two in a row, one in the middle of the line, one before the next line
+  assert.strictEqual((await nextLine(machine([10, 45, 10, 46, 47, 10, 12, 45, 12, 45, 20], L))).pc, 20);
+  // the breakpoint it stands at is not hit again by that
+  assert.deepStrictEqual(await nextLine(machine([10, 45, 46, 10, 12, 20], L, { breaks: new Set([10]) })), { pc: 20, why: 'line', steps: 5 });
+  // with the way back in one go
+  const far = Array.from({ length: OUTSIDE + 1 }, () => 45);
+  assert.strictEqual((await nextLine(machine([10, ...far, 12, 20], L, { out: async () => ({ pc: 10 }) }))).pc, 20);
+});
+
+test('a loop in one line still counts as a round with an interrupt on the way, and a breakpoint on it stops', async () => {
+  assert.deepStrictEqual(await nextLine(machine([10, 12, 45, 12, 14, 10, 12], L)), { pc: 10, why: 'line', steps: 5 });
+  assert.strictEqual((await nextLine(machine([10, 12, 14, 10], L, { breaks: new Set([10]) }))).why, 'breakpoint');
+});

@@ -62,6 +62,9 @@ works on its own, without the workbench.
 **Fixed in 0.1.10:** a breakpoint on a C line was set once per function, at the line's first code. Where a compiler spreads a
 line, it could miss the part that runs every time: GCC on the Atari ST prepares a line in front of the loop, and a `while` line
 on the C64 stopped only on the way into the loop. Found while writing the course's unit 25.
+- **An interrupt before the first instruction** (2026-12-30): the step lands in the system and comes back to the same address, with nothing executed. Next line took that for
+  a round of a loop and stayed on the line, on the QL about once in 200 presses with a busy PC (2 of 382); it goes on now, also with a breakpoint on that line. The QL kit has
+  its share repaired too (`v1.11`, sQLux built again): a paused QL could move on.
 
 ## The exact C line (2026-12-29, release 0.1.8)
 
