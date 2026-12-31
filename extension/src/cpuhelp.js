@@ -10,7 +10,7 @@ const describe = (cpu, bytes, machine, at) => (knows(cpu) ? of(cpu).describe(cpu
 /** Is the instruction the one the listing's line shows? Without bytes in the line only the name can tell. */
 const same = (cpu, name, text) => (of(cpu).same ? of(cpu).same(name, text) : new RegExp(`^\\s*${name}\\b`, 'i').test(text));
 /** The most bytes of an instruction; the 68000's listings print words, or nothing: its bytes always come from the memory. */
-const longest = (cpu) => (/^680/.test(cpu) ? 10 : 4), fromMemory = (cpu) => /^680/.test(cpu);
+const longest = (cpu) => (/^680/.test(cpu) ? 10 : /^8086/.test(cpu) ? 8 : 4), fromMemory = (cpu) => /^680/.test(cpu);
 const list = (cpu, machine) => (knows(cpu) ? of(cpu).list(cpu, machine) : []);
 /** For the page: { cpu, find, legend }, or null for a CPU without help. */
 const page = (cpu, machine) => (knows(cpu) ? { cpu: of(cpu).page(machine).title || String(cpu), ...of(cpu).page(machine) } : null);

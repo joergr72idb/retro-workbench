@@ -2,18 +2,28 @@
 // score), changes memory and takes the changes back, and disarms an instruction. What the Turbo Freezer did on a
 // real Atari XL, for any program in the emulator. Works on bytes a kit's server gave. No VS Code in here.
 'use strict';
-const z80 = require('./cpuz80');
+const z80 = require('./cpuz80'), mos = require('./cpu6502'), m68k = require('./cpu68000'), x86 = require('./cpu8086');
 
 // where programs keep their values, per machine; hardware registers are no memory: what is read there is not what was
 // written. bank: the kit's name for the RAM where a ROM can lie over it: searches and changes go to the RAM, and an
 // instruction in the ROM cannot be disarmed. rom: always there, no RAM under it. hidden: the kit cannot look under a ROM,
-// only say that one lies there now. The other machines follow when they are tested.
+// only say that one lies there now. newer: only with a kit whose read_memory knows the bank. under: what a change is called
+// when the processor sees something else there now, below / from the address. big: the high byte comes first, words are at even
+// addresses. top: where the addresses end (64 KB without it). needs: a tool only the kits have that can do all of this.
 const MACHINES = {
   'atari-xl': { ram: [[0x0000, 0xBFFF]], hardware: [[0xD000, 0xD7FF]], cpu: '6502', block: 4096 },
   c64: { ram: [[0x0002, 0xCFFF], [0xE000, 0xFFFF]], hardware: [[0x0000, 0x0001], [0xD000, 0xDFFF]], cpu: '6502', block: 4096, bank: 'ram' },
+  apple2: { ram: [[0x0000, 0xBFFF], [0xD000, 0xFFFF]], hardware: [[0xC000, 0xCFFF]], cpu: '65C02', block: 4096, bank: 'ram', newer: true,
+    under: [0xC000, 'in the main memory; the processor sees the auxiliary memory there now'] },
   'zx-spectrum': { ram: [[0x4000, 0xFFFF]], hardware: [], rom: [[0x0000, 0x3FFF]], cpu: 'Z80', block: 4096 },
   cpc: { ram: [[0x0000, 0x3FFF], [0x4000, 0xBFFF], [0xC000, 0xFFFF]], hardware: [], cpu: 'Z80', block: 16384, bank: 'ram', hidden: true,
     noFreeze: 'CPCSyntaxError can load a snapshot over its interface, but not save one' },
+  // the kits' machines as they start them: an ST with 1 MB, an Amiga 500 with 512 KB more, a QL with 896 KB, an AT with 640 KB
+  'atari-st': { ram: [[0x000008, 0x0FFFFF]], hardware: [[0xFF8000, 0xFFFFFF]], rom: [[0xE00000, 0xEFFFFF], [0xFA0000, 0xFEFFFF]], cpu: '68000', block: 65536, big: true, top: 0x1000000, needs: 'freeze' },
+  amiga: { ram: [[0x000000, 0x07FFFF], [0xC00000, 0xC7FFFF]], hardware: [[0xA00000, 0xBFFFFF], [0xC80000, 0xDFFFFF]], rom: [[0xE00000, 0xFFFFFF]], cpu: '68000', block: 65536, big: true, top: 0x1000000, needs: 'freeze' },
+  ql: { ram: [[0x20000, 0xFFFFF]], hardware: [[0x18000, 0x1BFFF]], rom: [[0x00000, 0x17FFF], [0x1C000, 0x1FFFF]], cpu: '68008', block: 65536, big: true, top: 0x100000, needs: 'freeze' },
+  pc: { ram: [[0x00000, 0x9FFFF]], hardware: [], rom: [[0xC0000, 0xFFFFF]], cpu: '8086', block: 65536, pair: true, top: 0x100000, needs: 'disassemble',
+    noFreeze: '86Box cannot save its state' },
 };
 
 /** How the value moved since the last search. */
@@ -26,10 +36,10 @@ const HOWS = {
   same: { label: 'stayed the same', test: (now, was) => now === was },
 };
 
-const at = (image, addr, size) => {
-  let v = 0;
-  for (let i = size - 1; i >= 0; i--) v = v * 256 + image.bytes[addr - image.from + i];
-  return v;
+const at = (image, addr, size, big) => {
+  const i = addr - image.from;
+  if (size === 1) return image.bytes[i];
+  return big ? image.bytes[i] * 256 + image.bytes[i + 1] : image.bytes[i + 1] * 256 + image.bytes[i];
 };
 
 /** What a read says when a ROM lies over the RAM and the kit cannot look under it. */
@@ -57,12 +67,13 @@ const hiddenIn = (images) => images.filter((x) => !x.bytes).map((x) => `${hex(x.
 
 /**
  * One round of a search. What a ROM hides now stays in the search as it was seen last. last: the round before ({ size, images, hits }) or null for a new one; how: a key of HOWS;
- * value: for "is". Gives the new round; hits = addresses, sorted.
+ * value: for "is"; big: the high byte comes first, and two bytes begin at an even address. Gives the new round; hits = addresses, sorted.
  */
-function search(last, images, how, value, size) {
+function search(last, images, how, value, size, big = false) {
   const h = HOWS[how];
   if (!h) throw new Error(`no such search: ${how}`);
   size = last ? last.size : size === 2 ? 2 : 1;
+  if (last) big = last.big;
   if (h.value && !(Number.isInteger(value) && value >= 0 && value < 256 ** size)) throw new Error(`the value has to be 0 to ${256 ** size - 1}`);
   if (!last && !h.value && how !== 'any') throw new Error('a new search begins with a value, or with "unknown"');
   const hits = [], keep = [];
@@ -76,26 +87,32 @@ function search(last, images, how, value, size) {
     keep.push(img);
     if (last && !last.images[i].bytes) return;                   // never seen before: nothing to compare with
     if (!last) {
-      for (let a = img.from; a + size <= img.from + img.bytes.length; a++) if (h.test(at(img, a, size), 0, value)) hits.push(a);
+      for (let a = img.from; a + size <= img.from + img.bytes.length; a += big ? size : 1) if (h.test(at(img, a, size, big), 0, value)) hits.push(a);
     } else {
       const was = last.images[i];
-      for (const a of last.hits) if (a >= img.from && a + size <= img.from + img.bytes.length && h.test(at(img, a, size), at(was, a, size), value)) hits.push(a);
+      for (const a of last.hits) if (a >= img.from && a + size <= img.from + img.bytes.length && h.test(at(img, a, size, big), at(was, a, size, big), value)) hits.push(a);
     }
   });
-  return { size, images: keep, hits };
+  return { size, big, images: keep, hits };
 }
 
 /** The value a round saw at an address. */
 function valueAt(round, addr) {
   const img = round.images.find((x) => x.bytes && addr >= x.from && addr + round.size <= x.from + x.bytes.length);
-  return img ? at(img, addr, round.size) : null;
+  return img ? at(img, addr, round.size, round.big) : null;
+}
+
+/** What a change is called that went under what the processor sees there now. */
+function underText(machine, addr) {
+  const u = MACHINES[machine].under;
+  return u && addr < u[0] ? u[1] : 'in the RAM under the ROM';
 }
 
 const hex = (n, w = 4) => `$${n.toString(16).toUpperCase().padStart(w, '0')}`;
 const bytesText = (b) => Array.from(b, (x) => x.toString(16).toUpperCase().padStart(2, '0')).join(' ');
 
 /** "A9 00 EA", "$A9,$00" -> bytes; "=9" -> the value 9 in size bytes. Throws when it is neither. */
-function parseBytes(text, size = 1) {
+function parseBytes(text, size = 1, big = false) {
   const t = String(text).trim(), n = /^=\s*(\d+|\$[0-9a-f]+)$/i.exec(t);
   if (n) {
     let v = n[1][0] === '$' ? parseInt(n[1].slice(1), 16) : Number(n[1]);
@@ -103,7 +120,7 @@ function parseBytes(text, size = 1) {
     if (!size) throw new Error(`${n[1]} does not fit into 2 bytes`);
     const out = [];
     for (let i = 0; i < size; i++) { out.push(v & 255); v = Math.floor(v / 256); }
-    return out;
+    return big ? out.reverse() : out;
   }
   const list = t.split(/[\s,]+/).map((x) => x.replace(/^(\$|0x)/i, ''));
   const all = list.length === 1 && /^([0-9a-f]{2})+$/i.test(list[0]) ? list[0].match(/../g) : list;
@@ -121,9 +138,10 @@ function parseAddress(text) {
 /** Whether memory can be changed there: null, or why not. */
 function refuse(machine, addr, n) {
   const m = MACHINES[machine];
-  if (addr < 0 || addr + n > 0x10000) return 'that is outside the memory';
+  if (addr < 0 || addr + n > (m.top || 0x10000)) return 'that is outside the memory';
   for (const [from, to] of m.rom || []) if (addr <= to && addr + n > from) return `${hex(from)} to ${hex(to)} are the ROM: nothing can be changed there`;
   for (const [from, to] of m.hardware) if (addr <= to && addr + n > from) return `${hex(from)} to ${hex(to)} are hardware registers: change the instruction that reads them instead`;
+  if (m.top && !m.ram.some(([from, to]) => addr >= from && addr + n - 1 <= to)) return `there is no memory at ${hex(addr)}`;
   return null;
 }
 
@@ -144,7 +162,9 @@ const LOADS = { 0xA5: 0xA9, 0xB5: 0xA9, 0xAD: 0xA9, 0xBD: 0xA9, 0xB9: 0xA9, 0xA1
  * brings 0, anything else becomes NOPs. { bytes, what } or null: nothing sensible (a return, a jump, no instruction).
  */
 function disarm(bytes, cpu = '6502') {
-  return cpu === 'Z80' ? disarmZ80(bytes) : disarm6502(bytes);
+  if (cpu === '68000' || cpu === '68008') return disarm68000(bytes, cpu);
+  if (cpu === '8086') return disarm8086(bytes);
+  return cpu === 'Z80' ? disarmZ80(bytes) : cpu === '65C02' ? disarm65C02(bytes) : disarm6502(bytes);
 }
 
 function disarm6502(bytes) {
@@ -154,6 +174,15 @@ function disarm6502(bytes) {
   if ([0x48, 0x68, 0x08, 0x28].includes(op)) return null;                // PHA PLA PHP PLP come in pairs: the stack would be wrong
   if (LOADS[op]) return { bytes: [LOADS[op], 0, ...Array(n - 2).fill(0xEA)], what: 'loads 0' };
   return { bytes: Array(n).fill(0xEA), what: op === 0x20 ? 'does not call it any more' : 'does nothing' };
+}
+
+/** What the 65C02 has more: LDA (zp), and pairs, ways and changes of its own. */
+function disarm65C02(bytes) {
+  const r = mos.table('65C02').get(bytes[0]);
+  if (!r || !r.does || mos.table('6502').has(bytes[0])) return disarm6502(bytes);
+  const n = mos.MODES[r.mode][1];
+  if (bytes.length < n || ['BRA', 'JMP', 'PHX', 'PHY', 'PLX', 'PLY'].includes(r.name)) return null;
+  return r.name === 'LDA' ? { bytes: [0xA9, 0], what: 'loads 0' } : { bytes: Array(n).fill(0xEA), what: 'does nothing' };
 }
 
 /** The same for the Z80, where a one-byte load has no room for a 0: XOR A does it for A, with the flags. */
@@ -172,6 +201,52 @@ function disarmZ80(bytes) {
     return to === 'A' ? { bytes: [0xAF], what: 'A = 0, the flags change too' } : null;
   }
   return { bytes: fill(), what: name === 'CALL' ? 'does not call it any more' : 'does nothing' };
+}
+
+/**
+ * The 68000: a load into a data register becomes CLR, which is always one word long. What moves an address register on the way,
+ * (A0)+ or -(A0), goes on moving it, else a loop that waits for that address would never end. Address registers are left
+ * alone: a pointer that is 0 or old does more harm than the instruction.
+ */
+function disarm68000(bytes, cpu) {
+  const r = m68k.decode(bytes, null, cpu);
+  if (!r || !r.name || r.size > bytes.length) return null;
+  const { name, form, size } = r, fill = (...w) => { const b = w.flatMap((x) => [x >> 8, x & 255]); while (b.length < size) b.push(0x4E, 0x71); return b; };
+  if (/^(NOP|BRA|JMP|RTS|RTE|RTR|TRAPV?|STOP|RESET|ILLEGAL|LINE-[AF]|LINK|UNLK|PEA|LEA|MOVEA|EXG|SWAP|CMPM)$/.test(name)) return null;       // the path, the stack, pointers, pairs
+  if (/\b(SR|USP)\b|A7(,|$)|\(A7\)\+|-\(A7\)/.test(form)) return null;                    // the stack would be somewhere else, or the machine's state
+  const steps = [...form.matchAll(/-\(A(\d)\)|\(A(\d)\)\+/g)];
+  if (name === 'MOVEM') return steps.length || !r.writes ? null : { bytes: fill(), what: 'does nothing' };
+  if (steps.length > 1) return null;
+  const load = name === 'MOVE' && /^(?:\$|.*\().*,D(\d)$/.exec(form);
+  if (load) return steps.length ? null : { bytes: fill(0x4200 | r.s << 6 | Number(load[1])), what: 'loads 0' };
+  if (steps.length) {
+    const [, down, up] = steps[0], n = /^(MUL|DIV|CHK)/.test(name) ? 2 : [1, 2, 4][r.s || 0];
+    return { bytes: fill(0x5088 | (n & 7) << 9 | (down ? 0x100 : 0) | Number(down || up)), what: `only moves A${down || up} on` };
+  }
+  return { bytes: fill(), what: name === 'JSR' || name === 'BSR' ? 'does not call it any more' : 'does nothing' };
+}
+
+/** The 8086 and what the 286 has more in real mode. */
+function disarm8086(bytes) {
+  const n = x86.length(bytes);
+  if (!n || n > bytes.length) return null;
+  let i = 0;
+  while ([0x26, 0x2E, 0x36, 0x3E, 0xF0, 0xF2, 0xF3].includes(bytes[i])) i++;
+  const op = bytes[i], reg = bytes[i + 1] >> 3 & 7, isReg = bytes[i + 1] >= 0xC0, rm = bytes[i + 1] & 7, fill = (...b) => [...b, ...Array(n - b.length).fill(0x90)];
+  if (op === 0x90 || op === 0x0F || (op >= 0xD8 && op <= 0xDF) || op === 0x9B) return null;                  // the protected mode, the coprocessor
+  if ([0xE9, 0xEA, 0xEB, 0xC2, 0xC3, 0xCA, 0xCB, 0xCF, 0xF4, 0xCC, 0xCD, 0xCE].includes(op)) return null;     // the program would run on into something else; INT: some do not come back
+  if ((op >= 0x50 && op <= 0x61) || (op < 0x20 && (op & 6) === 6) || [0x68, 0x6A, 0x8F, 0x9C, 0x9D, 0xC8, 0xC9].includes(op)) return null;      // the stack: pairs
+  if ([0x8E, 0xC4, 0xC5, 0x8D, 0xFA, 0xFB, 0xFC, 0xFD].includes(op)) return null;                         // segments and pointers, the interrupts, the direction
+  if (op === 0x86 || op === 0x87 || (op > 0x90 && op < 0x98) || [0xE4, 0xE5, 0xEC, 0xED, 0x6C, 0x6D].includes(op)) return null;     // exchanges come in pairs; a port where 0 may be "pressed"
+  if (op === 0xFF && reg > 3) return null;                                                                // JMP, PUSH
+  const toSp = (op & 0xC4) === 0 && op < 0x40 && (op & 1) ? ((op & 2) ? reg === 4 : isReg && rm === 4)     // ADD to CMP with SP
+    : op === 0x44 || op === 0x4C || op === 0xBC || ([0x8B, 0x69, 0x6B].includes(op) && reg === 4) || ([0x81, 0x83, 0x89, 0x8C, 0xC7, 0xF7, 0xFF, 0xC1, 0xD1, 0xD3].includes(op) && isReg && rm === 4);
+  if (toSp) return null;
+  if (op === 0xA0) return { bytes: fill(0xB0, 0), what: 'loads 0' };
+  if (op === 0xA1) return { bytes: fill(0xB8, 0, 0), what: 'loads 0' };
+  if (op === 0x8A && !isReg) return { bytes: fill(0xB0 | reg, 0), what: 'loads 0' };
+  if (op === 0x8B && !isReg) return n > 2 ? { bytes: fill(0xB8 | reg, 0, 0), what: 'loads 0' } : { bytes: [0x31, 0xC0 | reg * 9], what: `${['AX', 'CX', 'DX', 'BX', 'SP', 'BP', 'SI', 'DI'][reg]} = 0, the flags change too` };
+  return { bytes: fill(), what: op === 0xE8 || op === 0x9A || (op === 0xFF && (reg === 2 || reg === 3)) ? 'does not call it any more' : 'does nothing' };
 }
 
 /** The changes made, newest last: each can be taken back unless a later one touched the same bytes. */
@@ -214,4 +289,4 @@ class Changes {
   forget() { this.list = []; }
 }
 
-module.exports = { MACHINES, HOWS, snapshot, search, valueAt, parseBytes, parseAddress, bytesText, refuse, disarm, Changes, hex, hiddenIn, isHidden };
+module.exports = { MACHINES, HOWS, snapshot, search, valueAt, parseBytes, parseAddress, bytesText, refuse, disarm, underText, Changes, hex, hiddenIn, isHidden };

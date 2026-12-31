@@ -1,4 +1,4 @@
-// The 8086 and 80286 for the inspector's help (IBM PC): the instructions as a list. The PC kit has no disassembler, so nothing is
+// The 8086 and 80286 for the inspector's help (IBM PC): the instructions as a list. The PC kit lists the code since v1.12, but nothing is
 // explained in a listing. Sources: IBM PC AT Technical Reference 6280070, section 6 (instructions and opcodes, PDF p. 371-389); the times
 // are those of the kit's emulator, 86Box, for its 286. Compared: names and opcodes with GNU objdump, what an 8088 has with the kit's
 // assembler, the times with 86Box's source, the flags with a running processor. No VS Code in here.
@@ -151,8 +151,42 @@ function list(cpu) {
     .sort((a, b) => (a.name < b.name ? -1 : 1));
 }
 
+/** How many bytes the instruction at the start of bytes has (8086, and what the 286 has more), with its prefixes; 0: none, or cut off. */
+function length(bytes) {
+  let i = 0;
+  while (i < bytes.length && [0x26, 0x2E, 0x36, 0x3E, 0xF0, 0xF2, 0xF3].includes(bytes[i])) i++;
+  const op = bytes[i++], next = bytes[i], reg = next >> 3 & 7;
+  if (op === undefined || i > 5) return 0;
+  const place = () => (next === undefined ? NaN : next >= 0xC0 ? 1 : (next & 0xC7) === 6 ? 3 : 1 + (next >> 6));     // the byte behind the opcode and its displacement
+  let n;
+  if (op === 0x0F) { if (![0, 1, 2, 3, 5, 6].includes(next)) return 0; i++; if (next > 3) n = 0; else { const m = bytes[i]; n = m === undefined ? NaN : m >= 0xC0 ? 1 : (m & 0xC7) === 6 ? 3 : 1 + (m >> 6); } }
+  else if (op < 0x40) { const k = op & 7; n = k < 4 ? place() : k === 4 ? 1 : k === 5 ? 2 : 0; }
+  else if (op < 0x60) n = 0;
+  else if (op < 0x70) { if (op === 0x60 || op === 0x61 || op >= 0x6C) n = 0; else if (op === 0x62) { if (next >= 0xC0) return 0; n = place(); } else if (op === 0x63) n = place(); else if (op < 0x68) return 0; else n = [2, place() + 2, 1, place() + 1][op & 3]; }
+  else if (op < 0x80) n = 1;
+  else if (op < 0x90) {
+    if ((op === 0x8C || op === 0x8E) && reg > 3 || op === 0x8E && reg === 1 || op === 0x8D && next >= 0xC0 || op === 0x8F && reg) return 0;
+    n = place() + (op === 0x81 ? 2 : op < 0x84 && op !== 0x81 ? 1 : 0);
+  } else if (op < 0xA0) n = op === 0x9A ? 4 : 0;
+  else if (op < 0xB0) n = op < 0xA4 ? 2 : op === 0xA8 ? 1 : op === 0xA9 ? 2 : 0;
+  else if (op < 0xC0) n = op < 0xB8 ? 1 : 2;
+  else if (op < 0xD0) {
+    if ((op === 0xC4 || op === 0xC5) && next >= 0xC0 || (op === 0xC6 || op === 0xC7) && reg) return 0;
+    n = op < 0xC2 ? place() + 1 : op === 0xC2 || op === 0xCA ? 2 : op === 0xC4 || op === 0xC5 ? place() : op === 0xC6 ? place() + 1 : op === 0xC7 ? place() + 2 : op === 0xC8 ? 3 : op === 0xCD ? 1 : 0;
+    if (op < 0xC2 && reg === 6) return 0;
+  } else if (op < 0xD8) { if (op === 0xD6 || op < 0xD4 && reg === 6) return 0; n = op < 0xD4 ? place() : op === 0xD7 ? 0 : 1; }
+  else if (op < 0xE0) n = place();
+  else if (op < 0xE8) n = 1;
+  else if (op < 0xF0) n = op < 0xEA ? 2 : op === 0xEA ? 4 : op === 0xEB ? 1 : 0;
+  else if (op === 0xF1) return 0;
+  else if (op < 0xF6 || (op > 0xF7 && op < 0xFE)) n = 0;
+  else if (op < 0xF8) { if (reg === 1) return 0; n = place() + (reg ? 0 : op === 0xF6 ? 1 : 2); }
+  else { if (op === 0xFE ? reg > 1 : reg === 7 || ((reg === 3 || reg === 5) && next >= 0xC0)) return 0; n = place(); }
+  return i + n <= bytes.length ? i + n : 0;                       // also for NaN
+}
+
 const page = () => ({ find: 'MOVSB, carry, sign, JB, $CD', title: '8086 and 80286',
   legend: 'Time in clocks of the 286, 8 million a second in the kit, as 86Box counts them; what the memory adds is not in it. 2/7: with a register / with memory; a jump: 7/3 when it jumps / when not; +n: for each place (a real 286 also takes longer for SHL and the like by many places). ' +
     'r: a register, r/m: a register or memory, A: AL or AX, s: a segment register, n: a number, near: up to 128 bytes away (CALL: in CS), $80/7: 7 in bits 3-5 of the next byte. After CMP x,y a condition speaks about x. *: not on an 8088 or 8086, and the kit\'s programs do without (wcc -0).' });
 
-module.exports = { knows, describe, list, page, SET, spread };
+module.exports = { knows, describe, list, page, length, SET, spread };

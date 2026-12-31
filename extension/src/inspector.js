@@ -260,7 +260,7 @@ ${noFreeze ? `  <div class="small">No Freeze and Restore on this machine: ${esc(
     if (m.cmd === 'setreg') { m.name = $('rname').value; m.value = $('rvalue').value.trim(); if (!m.name || !m.value) return; }
     if (m.cmd === 'hitset') { $('caddr').value = b.dataset.addr; $('cbytes').value = '='; document.querySelector('[data-cmd=change]').dataset.size = b.dataset.size; $('cbytes').focus(); return; }
     if (m.cmd === 'hitwatch') { m.cmd = 'watchadd'; m.expr = b.dataset.addr; m.size = parseInt(b.dataset.size, 10); }
-    if (m.cmd === 'hitwho') { m.cmd = 'bpadd'; m.addr = 'write:' + b.dataset.addr; }
+    if (m.cmd === 'hitwho') { m.cmd = 'bpadd'; m.addr = 'write:' + b.dataset.addr + (b.dataset.last ? '-' + b.dataset.last : ''); }
     if (m.cmd === 'bpadd' && !m.addr) { m.addr = $('bpaddr').value.trim(); if (!m.addr) return; }
     vscode.postMessage(m);
   });
@@ -370,7 +370,7 @@ ${noFreeze ? `  <div class="small">No Freeze and Restore on this machine: ${esc(
       if (!m.error) {
         $('hits').textContent = ''; $('ion').disabled = !m.more;
         for (const h of m.rows) {
-          const tr = el('tr'), td = el('td'), d = { addr: h.address, size: m.size };
+          const tr = el('tr'), td = el('td'), d = { addr: h.address, size: m.size, last: h.last || '' };
           td.append(small('Watch', 'hitwatch', d, 'into the watch list'), ' ', small('Change', 'hitset', d, 'another value'));
           if (m.who) td.append(' ', small('Who writes?', 'hitwho', d, 'stops the machine when something writes there'));
           tr.append(el('td', h.address), el('td', h.name), el('td', h.value), td); $('hits').append(tr);

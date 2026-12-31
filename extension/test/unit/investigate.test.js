@@ -60,6 +60,36 @@ test('disarm: as long as before; a load brings 0; never a return, a jump or half
   for (const op of [0x60, 0x40, 0x4C, 0x6C, 0x00, 0x48, 0x68, 0xEA, 0x02, 0x03]) assert.strictEqual(I.disarm([op, 0, 0]), null, op.toString(16));
 });
 
+test('disarm on the 65C02: every opcode as long as before, what the 6502 has as there, its own by their kind', () => {
+  const { table, MODES } = require('../../src/cpu6502'), d = (...b) => I.disarm(b, '65C02');
+  assert.deepStrictEqual(d(0xB2, 0x80), { bytes: [0xA9, 0], what: 'loads 0' });          // LDA (zp)
+  assert.deepStrictEqual(d(0x9C, 0x00, 0x03).bytes, [0xEA, 0xEA, 0xEA]);                 // STZ abs
+  assert.deepStrictEqual(d(0x64, 0x80, 0x60).bytes, [0xEA, 0xEA]);
+  assert.deepStrictEqual(d(0x3A).bytes, [0xEA]);                                         // DEC A
+  assert.deepStrictEqual(d(0xAD, 0x00, 0x03), { bytes: [0xA9, 0, 0xEA], what: 'loads 0' });
+  const none = [];
+  for (let op = 0; op < 256; op++) {
+    const r = table('65C02').get(op), x = d(op, 0x12, 0x34);
+    if (!r) assert.strictEqual(x, null, op.toString(16));
+    else if (!x) none.push(r.name);
+    else {
+      assert.strictEqual(x.bytes.length, MODES[r.mode][1], r.name);
+      assert.strictEqual(d(...[op, 0x12, 0x34].slice(0, MODES[r.mode][1] - 1)), null, `${r.name} cut off`);
+      if (table('6502').has(op)) assert.deepStrictEqual(x, I.disarm([op, 0x12, 0x34]));
+    }
+  }
+  assert.deepStrictEqual([...new Set(none)].sort(), ['BRA', 'BRK', 'JMP', 'NOP', 'PHA', 'PHP', 'PHX', 'PHY', 'PLA', 'PLP', 'PLX', 'PLY', 'RTI', 'RTS']);
+});
+
+test('the Apple II: main memory and the language card, never the soft switches', () => {
+  assert.match(I.refuse('apple2', 0xBFFF, 2), /hardware/);
+  assert.match(I.refuse('apple2', 0xCFFF, 2), /hardware/);
+  for (const a of [0, 0x300, 0xBFFF, 0xD000, 0xFFFF]) assert.strictEqual(I.refuse('apple2', a, 1), null);
+  assert.match(I.underText('apple2', 0x400), /auxiliary/);
+  assert.match(I.underText('apple2', 0xD000), /under the ROM/);
+  assert.match(I.underText('c64', 0xA000), /under the ROM/);
+});
+
 test('refuse: the hardware registers and what is outside', () => {
   assert.match(I.refuse('atari-xl', 0xD00C, 1), /instruction that reads/);
   assert.match(I.refuse('atari-xl', 0xCFFF, 2), /hardware/);
@@ -166,4 +196,71 @@ test('the CPC: what a ROM hides stays in the search as it was seen last', async 
   assert.strictEqual(I.valueAt(r, 0x100), 8);
   await assert.rejects(I.snapshot('cpc', async () => { throw new Error('no emulator'); }), /no emulator/);
   assert.match(require('../../src/debugtext').watchOf('{"pc":1,"reason":"Watchpoint: write &9F00 <- &05 (instruction at &41ab)"}'), /^\$9F00 is written by the instruction at \$41AB$/);
+});
+
+/** A machine with 24 bits of addresses, only what is written there is not 0. */
+const wide = () => { const m = new Map(); return { m, read: async (a, n) => Array.from({ length: n }, (_, i) => m.get(a + i) || 0) }; };
+
+test('the 68000 machines: the high byte first, words at even addresses, all of their RAM', async () => {
+  for (const [machine, spots] of [['atari-st', [0x8, 0xFFFFE]], ['amiga', [0x0, 0xC7FFFE]], ['ql', [0x20000, 0xFFFFE]]]) {
+    const x = wide();
+    for (const a of spots) { x.m.set(a, 1); x.m.set(a + 1, 44); }
+    x.m.set(0x30001, 1); x.m.set(0x30002, 44);                    // an odd address: no word there
+    let r = I.search(null, await I.snapshot(machine, x.read), 'is', 300, 2, true);
+    assert.deepStrictEqual(r.hits, spots, machine);
+    assert.strictEqual(I.valueAt(r, spots[1]), 300);
+    x.m.set(spots[0] + 1, 43);
+    r = I.search(r, await I.snapshot(machine, x.read), 'down');
+    assert.deepStrictEqual(r.hits, [spots[0]]);
+    assert.strictEqual(I.valueAt(r, spots[0]), 299);
+  }
+  assert.deepStrictEqual(I.parseBytes('=300', 2, true), [1, 44]);
+  assert.deepStrictEqual(I.parseBytes('=300', 2), [44, 1]);
+  assert.deepStrictEqual(I.parseBytes('=300', 1, true), [1, 44]);
+});
+
+test('refuse on the new four: chips, ROM, no memory, the end of the addresses', () => {
+  for (const [m, a, why] of [['atari-st', 0xFF8240, /hardware/], ['atari-st', 0xE00000, /ROM/], ['atari-st', 0x200000, /no memory/], ['amiga', 0xDFF180, /hardware/], ['amiga', 0xBFE001, /hardware/],
+    ['amiga', 0xF80000, /ROM/], ['amiga', 0x100000, /no memory/], ['ql', 0x18063, /hardware/], ['ql', 0x100, /ROM/], ['pc', 0xF0000, /ROM/], ['pc', 0xB8000, /no memory/], ['ql', 0x100000, /outside/], ['pc', 0x100000, /outside/],
+    ['atari-st', 0x1000000, /outside/]]) assert.match(String(I.refuse(m, a, 1)), why, `${m} ${a.toString(16)}`);
+  for (const [m, a] of [['atari-st', 0xFFFFF], ['amiga', 0xC00000], ['ql', 0x28000], ['pc', 0x9FFFF]]) assert.strictEqual(I.refuse(m, a, 1), null, m);
+});
+
+test('the 68000: every opcode disarmed is as long as before and still an instruction; never a jump, a return or the stack', () => {
+  const { decode } = require('../../src/cpu68000'), d = (...w) => I.disarm(w.flatMap((x) => [x >> 8, x & 255]), '68000');
+  const hexOf = (x) => x && x.bytes.map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+  assert.strictEqual(hexOf(d(0x5379, 0x0001, 0xBEDA)), '4E714E714E71');         // SUBQ.W #1,$1BEDA
+  assert.strictEqual(hexOf(d(0x3039, 0x0001, 0xBEDA)), '42404E714E71');         // MOVE.W $1BEDA,D0
+  assert.strictEqual(hexOf(d(0x33C0, 0x0001, 0xBEDA)), '4E714E714E71');         // MOVE.W D0,$1BEDA
+  assert.strictEqual(hexOf(d(0x6100, 0x0010)), '4E714E71');                     // BSR
+  for (const w of [0x4E75, 0x4E73, 0x4E77, 0x4E71, 0x4EF9, 0x6000, 0x4E40, 0x4E72, 0x2F00, 0x201F, 0x207C, 0x4E56, 0x4E5E, 0x46FC, 0x4FEF]) assert.strictEqual(d(w, 0x0010, 0x0020), null, w.toString(16));
+  let n = 0;
+  for (let op = 0; op < 65536; op++) {
+    const b = [op >> 8, op & 255, 0, 0x10, 0, 0x20, 0, 0x30, 0, 0x40], x = I.disarm(b, '68000'), r = decode(b);
+    if (!x) continue;
+    n++;
+    assert.strictEqual(x.bytes.length, r.size, op.toString(16));
+    for (let at = 0; at < x.bytes.length;) { const y = decode([...x.bytes.slice(at), 0, 0, 0, 0, 0, 0, 0, 0]); assert.ok(y && y.size, op.toString(16)); at += y.size; assert.ok(at <= x.bytes.length); }
+  }
+  assert.ok(n > 10000, `${n}`);
+});
+
+test('the 8086: lengths, and what is disarmed stays as long; never a jump, a return, the stack or a segment', () => {
+  const { length } = require('../../src/cpu8086'), d = (...b) => I.disarm([...b, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90], '8086');
+  for (const [n, ...b] of [[1, 0x90], [2, 0xB0, 1], [3, 0xB8, 1, 2], [5, 0x83, 0x06, 0x96, 0, 0xFF], [6, 0xC7, 0x06, 0x98, 0, 0x30, 0], [6, 0x26, 0xC6, 0x06, 0, 0, 1], [3, 0x8B, 0x46, 0xFE], [4, 0x8B, 0x86, 0, 1], [5, 0x9A, 0, 0, 0, 0],
+    [2, 0xF3, 0xA4], [3, 0xF6, 0xC3, 1], [2, 0xF6, 0xDB], [4, 0xF7, 0xC3, 1, 2]]) assert.strictEqual(length([...b, 0, 0, 0, 0, 0, 0]), n, b.map((x) => x.toString(16)).join(' '));
+  assert.deepStrictEqual(d(0x83, 0x06, 0x96, 0, 0xFF).bytes, [0x90, 0x90, 0x90, 0x90, 0x90]);       // ADD word [0x96],-1
+  assert.deepStrictEqual(d(0xFF, 0x0E, 0x96, 0).bytes, [0x90, 0x90, 0x90, 0x90]);                     // DEC word [0x96]
+  assert.deepStrictEqual(d(0xA1, 0x96, 0).bytes, [0xB8, 0, 0]);                                      // MOV AX,[0x96]
+  assert.strictEqual(d(0xE8, 1, 2).what, 'does not call it any more');
+  for (const b of [[0xC3], [0xCB], [0xCF], [0xCD, 0x21], [0xEB, 5], [0xE9, 5, 0], [0x50], [0x58], [0x1E], [0x8E, 0xD8], [0xC4, 6, 0, 0], [0xFA], [0xFC], [0x90], [0xF4], [0x83, 0xC4, 2], [0x8B, 0xE5]]) assert.strictEqual(d(...b), null, b.map((x) => x.toString(16)).join(' '));
+  let n = 0;
+  for (let i = 0; i < 65536; i++) {
+    const b = [i >> 8, i & 255, 0x12, 0x34, 0x56, 0x78, 0x9A, 0xBC, 0xDE, 0xF0], x = I.disarm(b, '8086');
+    if (!x) continue;
+    n++;
+    assert.strictEqual(x.bytes.length, length(b), b.join(' '));
+    for (let at = 0; at < x.bytes.length;) { const y = length([...x.bytes.slice(at), 0, 0, 0, 0, 0, 0, 0, 0]); assert.ok(y > 0); at += y; assert.ok(at <= x.bytes.length, b.join(' ')); }
+  }
+  assert.ok(n > 10000, `${n}`);
 });

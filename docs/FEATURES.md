@@ -10,7 +10,7 @@ works on its own, without the workbench.
 ## Where it stands (2026-12-26, evening)
 
 - **Public** since 2026-12-26, with [retro-getting-started](https://github.com/joergr72idb/retro-getting-started)
-  as the way in. **Release `v0.1.26`** is the newest; `get-workbench.sh` takes it with plain `curl`.
+  as the way in. **Release `v0.1.27`** is the newest; `get-workbench.sh` takes it with plain `curl`.
 - **Tested:** Linux and macOS (Apple Silicon) - the workbench and all nine kits. Windows (WSL2) in part:
   install, Get kits and the setups of seven kits (on a Windows 11 Insider build); New project, Verify, Run and the web links still to do.
 - **Kits:** all nine tagged (the newest tag of each is what Get kits clones); every setup script and both get scripts refuse to run as root. Atari XL `v1.2`
@@ -83,7 +83,16 @@ works on its own, without the workbench.
   **Freeze and Restore** on the Spectrum: Fuse writes the snapshot already, for the way back the kit's own patch got one command (`load`), Fuse itself is unchanged; 300 steps after a restore, done three times,
   are the same, memory and registers; breakpoints stay. On the CPC the kit's bridge compares what it reads with the ROMs and says when one hides the RAM; no Freeze there, CPCSyntaxError cannot save a snapshot
   over its interface (`RWB_INSPECT=investigate_zx`, `freeze_zx` and `investigate_cpc tools/itest.sh`).
-- Not yet: the Investigator on the other five machines, holding a value, changing a chip's register, the CPC's chips, changing the ZX Spectrum's registers.
+- **The Investigator with Freeze and Restore on the Apple II** (release 0.1.27, kit `v1.9`), without a change to FujiNet Go or AppleWin: AppleWin's own save state is in the library the kit links already.
+  The same little game, energy found after two searches of 0.1 s, the `DEC` and the `LDA` that reads the place disarmed and brought back, with rules for the 65C02's own instructions, checked for every opcode.
+  300 steps after a restore, done three times, are the same: registers, main and auxiliary memory, language card. AppleWin's file leaves out the FujiNet's card and the serial card, the kit adds them;
+  frozen in the middle of loading a program and restored, it loads the rest and gets its data from the network (`RWB_INSPECT=investigate_apple2` and `freeze_apple2 tools/itest.sh`).
+- **The Investigator on the last four machines** (release 0.1.27, kits Atari ST `v1.12`, Amiga `v1.12`, QL `v1.13`, PC `v1.12`), with Freeze and Restore on all of them but the PC: 86Box cannot save its state.
+  Rules for the 68000 and the 8086, checked for every opcode: as long as before, no jump, no return, nothing on the stack. 221 unit tests. The high byte comes first on the 68000. Another little game that keeps its
+  energy in a word: found after one or two searches of 1 MB, the instruction named, disarmed and brought back. Hatari and FS-UAE save their own state; for sQLux the kit's
+  debugger does it, with the same 300,000 instructions after a restore. The PC kit got a disassembler, compared with GNU objdump
+  (`RWB_INSPECT=investigate_st`, `_amiga`, `_ql`, `_pc`, `freeze_st`, `_amiga`, `_ql tools/itest.sh`).
+- Not yet: holding a value, changing a chip's register, the CPC's chips, changing the ZX Spectrum's registers.
 
 ## Next line (2026-12-29, release 0.1.9)
 
@@ -255,6 +264,7 @@ on the C64 stopped only on the way into the loop. Found while writing the course
 - **The guide's first start** (2026-12-26): step 7 now says what a first-time VS Code user meets - the
   "Do you trust the authors" question, the robot head in the column of icons on the left, what the
   Retro Workbench view shows and which button helps when no kit is listed. A WSL tester asked where to click.
+- **Release `v0.1.27`** (2026-12-31): the Investigator on the Apple II (kit `v1.9`), Atari ST (`v1.12`), Amiga (`v1.12`), QL (`v1.13`) and PC (`v1.12`): on all nine machines now, Freeze and Restore on all but the CPC and the PC. 221 unit tests.
 - **Release `v0.1.26`** (2026-12-30): the Investigator on the ZX Spectrum (with Freeze and Restore, kit `v1.13`) and the CPC (kit `v1.9`). 215 unit tests.
 - **Release `v0.1.25`** (2026-12-30): New project with a server (high score list, chat, turn-based game); `run` in the project file. Atari ST kit `v1.11`: a shot or test that presses keys works again. 212 unit tests.
 - **Release `v0.1.24`** (2026-12-30): the (?) page on the PC, with ports, interrupts and the program's place: all nine machines have it. No kit changed. 204 unit tests.

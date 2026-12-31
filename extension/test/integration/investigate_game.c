@@ -1,5 +1,6 @@
-/* The game of the Investigator's test (investigate.js, freeze.js), for the Atari XL and the C64: player 0 moves over player 1 again
- * and again. Every time they touch (the chip's collision register) a life is lost. The test finds the lives and the collision
+/* The game of the Investigator's test (investigate.js, freeze.js), for the Atari XL, the C64 and the Apple II: player 0 moves over player 1 again
+ * and again. Every time they touch (the chip's collision register; the Apple II has none, there it is a byte the game
+ * keeps at a known address) a life is lost. The test finds the lives and the collision
  * check without this source. */
 #include <conio.h>
 #include <peekpoke.h>
@@ -18,6 +19,17 @@ static void players(void)
     POKE(0xD002, 120); POKE(0xD003, 140); POKE(0xD001, 140);
     POKE(0xD010, 0); POKE(0xD015, 3);
 }
+#elif defined(__APPLE2__)
+#define PLACE   0x0300                          /* page 3 is free for a program */
+#define TOUCH() (PEEK(PLACE) == 120)
+#define MOVE(x) POKE(PLACE, x)
+#define players()
+
+static void frame(void)
+{
+    while (PEEK(0xC019) & 0x80) ;               /* RDVBLBAR: bit 7 is 0 while the beam is below the picture */
+    while (!(PEEK(0xC019) & 0x80)) ;
+}
 #else
 #define CLOCK   20
 #define TOUCH() (PEEK(0xD00C) & 2)              /* P0PL: player 0 touches player 1 */
@@ -33,11 +45,13 @@ static void players(void)
 
 static unsigned char energy = 99;
 
+#ifdef CLOCK
 static void frame(void)
 {
     unsigned char t = PEEK(CLOCK);
     while (PEEK(CLOCK) == t) ;
 }
+#endif
 
 int main(void)
 {
