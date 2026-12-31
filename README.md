@@ -50,8 +50,9 @@ it on the Ubuntu side (**WSL: Ubuntu**); Get kits clones the kits at their newes
 setups of seven kits ran through there (Atari XL, Atari ST, Amiga, Apple II, C64, CPC, ZX Spectrum), on
 a Windows 11 Insider build. New project, Verify and Run in the workbench on WSL are next.
 
-Network in new projects (`rp_net.h`): tested on a real Atari XL, C64 and CPC (2026-12-29); on the other
-six machines in the emulators only.
+Network in new projects (`rp_net.h`): tested on a real Atari XL, C64 and CPC (2026-12-29). A real PC (ThinkPad 390E,
+DOS) is on the network too, with a [self-built serial FujiNet](https://github.com/joergr72idb/poorman-fujinet-rs232) and
+Quest of the Four (2026-12-30). The other five machines: in the emulators only.
 
 ## More
 

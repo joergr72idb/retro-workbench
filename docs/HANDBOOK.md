@@ -323,6 +323,6 @@ don't:
 | Stop when something is read (`read:`) | yes | yes | yes | yes | yes | - | - | - | yes |
 | Chips | yes | yes | yes | - | yes | yes | yes | yes | yes |
 | Freeze and Restore | yes | yes | yes | - | yes | yes | yes | yes | - |
-| Network on real hardware | tested | tested | not yet | tested | not yet | not yet | not yet | emulator only | not yet |
+| Network on real hardware | tested | tested | not yet | tested | not yet | not yet | not yet | emulator only | tested |
 
 As of version 0.1.28. The [reference](../extension/README.md) has the details, and [FEATURES.md](FEATURES.md) says what is still open.

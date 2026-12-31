@@ -487,7 +487,7 @@ bullets(s, 7.15, 4.85, 5.3, 1.6, ["works through MCP, like the inspector", "sees
 s = new_slide("What works where", (
     "Building, tests, the inspector with C lines and the network work on all nine. Here are the gaps, so nobody is "
     "disappointed. Usually the emulator sets the limit: we decided not to rebuild the emulators, so we take what each one "
-    "offers. On real hardware the new network layer is tested on the Atari XL, C64 and CPC so far."))
+    "offers. On real hardware the network is tested on the Atari XL, the C64, the CPC and a PC so far: a ThinkPad with a serial FujiNet."))
 Y = "yes"
 rows = [["", "XL", "C64", "Apple", "CPC", "ZX", "ST", "Amiga", "QL", "PC"],
         ["Verify, tests, inspector", Y, Y, Y, Y, Y, Y, Y, Y, Y],
@@ -496,7 +496,7 @@ rows = [["", "XL", "C64", "Apple", "CPC", "ZX", "ST", "Amiga", "QL", "PC"],
         ["Chips panel", Y, Y, Y, "-", Y, Y, Y, Y, Y],
         ["Change registers", Y, Y, Y, "-", "-", Y, Y, Y, Y],
         ["Stop on a read", Y, Y, Y, Y, Y, "-", "-", "-", Y],
-        ["Network, real hardware", Y, Y, "?", Y, "?", "?", "?", "-", "?"]]
+        ["Network, real hardware", Y, Y, "?", Y, "?", "?", "?", "-", Y]]
 table(s, 0.6, 1.5, 12.13, [3.31] + [0.98] * 9, rows, size=15, rh=0.55, paint=lambda r, c, v: {"yes": GREEN, "-": MUTED, "?": AMBER}.get(v))
 text(s, 0.6, 6.15, 12.1, 0.4, [[("yes ", {"color": GREEN, "bold": True}), ("works   ", {}), ("- ", {"bold": True}), ("not possible or not there   ", {}), ("? ", {"color": AMBER, "bold": True}), ("not tried yet", {})]], size=15, color=MUTED)
 

@@ -144,7 +144,8 @@ on the C64 stopped only on the way into the loop. Found while writing the course
   `rp_net_read` and `rp_net_close` are a TCP connection for your own protocol. Without that line programs are as small as before.
 - Tested in all nine emulators with one program (`platform/test/net.c`): a text, a missing page, a cut-off answer, no
   server, 600 bytes, an echo. On real machines (2026-12-29): Atari XL and C64 with
-  FujiNet, CPC with the M4 board, every run without an error; the other six only in the emulators.
+  FujiNet, CPC with the M4 board, every run without an error; the other six only in the emulators. A real PC (ThinkPad 390E, DOS, serial FujiNet)
+  was on the network with Quest of the Four on 2026-12-30.
 - The CPC, Atari ST, ZX Spectrum and QL need one more download (the kits' READMEs; `make` says what is missing).
 
 ## Two fixes (2026-12-28, release 0.1.5)
