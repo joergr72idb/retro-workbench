@@ -21,7 +21,7 @@ where we get stuck.
   version 2 in `wsl -l -v`, so this is WSL2 (3.0.5 is the version of the WSL program). A preview
   Windows: a problem found here needs a second look on a normal Windows 11, which is not tested yet.
 
-## macOS, second round: 0.1.27
+## macOS, second round: 0.1.28
 
 For a Mac that has the kits from the first round. New since then: exact C lines and **Next line**, colours, sound and network in
 new projects, test scripts, the **Investigator** on all nine machines, with Freeze (CPC and PC without), the **Chips** panel (all but the CPC), changed registers and **Go here**, updates by a click, big pictures, the (?) page.
@@ -43,7 +43,7 @@ changes of your own is left as it is, and the script says so.
 curl -O https://raw.githubusercontent.com/joergr72idb/retro-getting-started/main/get-kits.sh
 sh get-kits.sh $R
 [ -d $R/retro-workbench ] || git clone https://github.com/joergr72idb/retro-workbench.git $R/retro-workbench
-git -C $R/retro-workbench fetch --tags && git -C $R/retro-workbench checkout -q v0.1.27
+git -C $R/retro-workbench fetch --tags && git -C $R/retro-workbench checkout -q v0.1.28
 (cd $R/development-kit-amiga-and-fujinet && tools/setup-macos.sh fs-uae)
 (cd $R/development-kit-ql-and-fujinet && tools/setup-macos.sh xtc68 sqlux)
 (cd $R/development-kit-zx-spectrum-and-spectranet && tools/setup-macos.sh)
@@ -67,9 +67,9 @@ They open VS Code windows and close them again: don't click into them. Your own 
 
 ```sh
 cd $R/retro-workbench/extension
-curl -LO --output-dir ../dist --create-dirs https://github.com/joergr72idb/retro-workbench/releases/download/v0.1.27/retro-workbench-0.1.27.vsix
-shasum -a 256 ../dist/retro-workbench-0.1.27.vsix
-export RWB_VSIX=../dist/retro-workbench-0.1.27.vsix
+curl -LO --output-dir ../dist --create-dirs https://github.com/joergr72idb/retro-workbench/releases/download/v0.1.28/retro-workbench-0.1.28.vsix
+shasum -a 256 ../dist/retro-workbench-0.1.28.vsix
+export RWB_VSIX=../dist/retro-workbench-0.1.28.vsix
 tools/test.sh | grep -E ' (pass|fail) '
 for t in chips_amiga chips_c64 chips_st chips_apple2 chips_pc chips_ql chips_zx chips investigate freeze investigate_c64 freeze_c64 investigate_zx freeze_zx investigate_cpc updates help; do echo "== $t"; RWB_INSPECT=$t tools/itest.sh ~/rwb-$t; done
 ```
@@ -95,8 +95,8 @@ RWB_INSPECT=1 RWB_PROJECT=$P tools/itest.sh ~/rwb-inspect
 
 | # | Step | Expected |
 |---|---|---|
-| B1 | `shasum` | `a1c383bb46e92d782eea3faa4cc45413647158fdaaeaa36c361794a0f25ab75a` |
-| B2 | unit tests | 204 pass, 0 fail |
+| B1 | `shasum` | `e867ff4091757ae3449939c293f1a74879a5e17cfa929830133e032b00723b9f` |
+| B2 | unit tests | 222 pass, 0 fail |
 | B3 | `chips_amiga` | PASS: 19 registers as written, stops by the program and by the copper, a changed register arrives in the chip |
 | B4 | `chips_c64`, `investigate_c64`, `freeze_c64` (C64); `chips_st` (Atari ST); `chips_apple2`, `chips_pc`, `chips_ql`, `chips_zx`; `chips`, `investigate`, `freeze` (Atari XL) | PASS, eleven times |
 | B4a | `updates` (needs the network) | PASS: two old kits and an old workbench go to newer versions |
@@ -146,10 +146,10 @@ Bring back: the notes, the output of a failed test, and `make versions` of the k
 
 ## Bring along (for a computer without kits)
 
-- `retro-workbench-0.1.27.vsix`: from the release `v0.1.27` on GitHub (`get-workbench.sh` from
+- `retro-workbench-0.1.28.vsix`: from the release `v0.1.28` on GitHub (`get-workbench.sh` from
   retro-getting-started fetches and checks it), or on a USB stick. Check a copy:
-  `shasum -a 256 retro-workbench-0.1.27.vsix` (macOS) or `sha256sum ...` (WSL) must print
-  `a1c383bb46e92d782eea3faa4cc45413647158fdaaeaa36c361794a0f25ab75a`.
+  `shasum -a 256 retro-workbench-0.1.28.vsix` (macOS) or `sha256sum ...` (WSL) must print
+  `e867ff4091757ae3449939c293f1a74879a5e17cfa929830133e032b00723b9f`.
 - This sheet. The kits come from GitHub through **Get kits** (public, at their newest tag).
 - Time: a kit's setup builds its tools from source - 10 to 60 minutes per kit. Start the setups
   first, test the rest while they run.
@@ -192,10 +192,10 @@ kits, `make` and the emulators. The window on Windows only shows it.
    opens with **WSL: Ubuntu** at the bottom left. Everything below happens in
    this window. (Do not use a folder under `/mnt/c/...`: slow, and file permissions break the
    setups.)
-4. **The .vsix into Linux:** copy it e.g. from Downloads: `cp /mnt/c/Users/<you>/Downloads/retro-workbench-0.1.27.vsix ~/`.
-   Then in the Ubuntu terminal `code --install-extension ~/retro-workbench-0.1.27.vsix` (inside WSL
+4. **The .vsix into Linux:** copy it e.g. from Downloads: `cp /mnt/c/Users/<you>/Downloads/retro-workbench-0.1.28.vsix ~/`.
+   Then in the Ubuntu terminal `code --install-extension ~/retro-workbench-0.1.28.vsix` (inside WSL
    this installs into the Ubuntu side), or in the WSL window: Extensions view, `...`, **Install from
-   VSIX...**, pick `~/retro-workbench-0.1.27.vsix` (the file picker shows the Linux files).
+   VSIX...**, pick `~/retro-workbench-0.1.28.vsix` (the file picker shows the Linux files).
    Expected: the Extensions view lists it under **WSL: Ubuntu - Installed**, the Retro Workbench
    icon is in the activity bar, Get Started opens.
 5. Continue with **Both systems** below.
@@ -226,7 +226,7 @@ sh get-workbench.sh ~/retro-test
 | # | Step | Expected |
 |---|---|---|
 | Q1 | macOS: the run above | "VS Code 1.x: downloading ...", "Workbench: ... checksum OK", "Ready", then a VS Code window with the workbench's **Get Started** page (VS Code may first show its own sign-in dialog: "Continue without Signing In") |
-| Q2 | macOS: `ls ~/retro-test/vscode/code-portable-data/extensions` | lists `joergr72idb.retro-workbench-0.1.27`: portable mode works |
+| Q2 | macOS: `ls ~/retro-test/vscode/code-portable-data/extensions` | lists `joergr72idb.retro-workbench-0.1.28`: portable mode works |
 | Q3 | macOS: your normal VS Code (if you have one), Extensions view | **no** Retro Workbench there: the copy is separate |
 | Q4 | the same command again | "VS Code 1.x: already there", no second download |
 | Q5 | macOS: `~/retro-test/start-workbench.sh` | the copy starts again on `~/retro-test/my-first-project` |

@@ -1,5 +1,5 @@
 // Runs inside VS Code (tools/tour.sh): opens the screens for the docs' screenshots one by one and
-// lets the script capture each. RWB_TOUR = explore (lists commands), restricted or main.
+// lets the script capture each. RWB_TOUR = explore (lists commands), restricted, main, handbook or server.
 // TOUR_STEPS = a regular expression: only the steps whose name matches (with TOUR_ONLY in tour.sh).
 'use strict';
 const vscode = require('vscode');
@@ -165,6 +165,8 @@ async function run() {
       }
     });
   }
+
+  if (['handbook', 'server'].includes(tour) && api) await require('./handbook')(api, step, snap, cmd, async () => { await cmd('workbench.action.closePanel'); await cmd('notifications.clearAll'); await sleep(500); });
 
   fs.writeFileSync(process.env.RESULT_FILE, JSON.stringify(results, null, 2));
   const bad = results.filter((r) => !r.ok);

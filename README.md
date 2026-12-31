@@ -31,7 +31,8 @@ takes a screenshot. When you change shared code or port to another machine, it s
   own names, the variables you watch, and the C function it stands in.
 - **What did the compiler say?** Errors and warnings of every machine are in the Problems view.
 
-How to use them: [extension/README.md](extension/README.md).
+How to use them, task by task, from the first program to the real machine: **[the handbook](docs/HANDBOOK.md)**.
+Every button and setting: the [reference](extension/README.md).
 
 ## Getting it
 

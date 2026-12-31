@@ -1,4 +1,4 @@
-# Retro Workbench - the VS Code extension (MVP)
+# Retro Workbench - the VS Code extension
 
 <p align="center"><img src="media/banner.png" alt="Prompt &amp; Solder: vintage computing and networking - 8-bit and 16-bit, MCP servers, retro hardware. It was all already there - just recombined while sucking a lot of energy!"></p>
 
@@ -6,6 +6,8 @@ One dashboard for the retro development kits: it finds the kits, checks them, bu
 screenshots a program on several machines, and connects to a running emulator through the kit's
 MCP server. The kits do all the work (`make check`, `make`, `make run`, `make shot`, `make mcp`);
 the extension reads each kit's `retrokit.json` and calls them. See [../CONCEPT.md](../CONCEPT.md).
+
+This page is the reference. To learn the workbench task by task, read the [handbook](../docs/HANDBOOK.md).
 
 Plain JavaScript, no dependencies, no build step.
 
@@ -92,7 +94,7 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
   On the machines with a Z80 the page also has the **ports** and the **restarts** (what `RST $28` calls), and the CPC's times are
   in microseconds, as its gate array makes them. On the machines with a 68000 it has the **traps** (what `TRAP #1` calls), and as
   programs have no fixed place there, the map shows yours when it runs: start it, then press **?** again.
-  On the PC it has the ports, the **interrupts** (`INT 10h`, `INT 21h`, ...) and the instructions as a list; its kit has no listing, so nothing is explained there.
+  On the PC it has the ports, the **interrupts** (`INT 10h`, `INT 21h`, ...) and the instructions as a list; the program listing (kit from `v1.12` on) does not explain them.
 - **Open the inspector** (on a machine with an MCP server, or from the command palette): a panel
   per machine over the kit's MCP server (stdio). Start emulator (`make mcp` in a terminal) or
   Connect, then: the text screen (Refresh, or every second; machines without a text screen tool,
@@ -175,7 +177,7 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
   The Investigator's program needs no source and no build: `"machines": { "atari-xl": { "program": "GAME.xex" } }` in a project file is enough; a disk image
   (`GAME.atr`) works too with the Atari XL kit from `v1.10` on. Games
   often keep one life less than they show, or a digit as a character: then search with *unknown*.
-  The PC kit has no disassembler. What a kit's server lacks is greyed out
+  What a kit's server lacks is greyed out
   with the reason; the panel reads it from the server's tool list (2026-12-22).
 - **Report a problem** (a machine's menu, the view's `...` menu, or the view itself when no kit is found): asks
   what happened and writes one zip with everything somebody needs to help: the versions of the workbench, VS
@@ -288,7 +290,7 @@ GitHub repository.
 
 ```sh
 python3 -I tools/package.py
-code --install-extension ../dist/retro-workbench-0.1.27.vsix
+code --install-extension ../dist/retro-workbench-0.1.28.vsix
 ```
 
 Raise `version` in `package.json` for a new release: VS Code installs a .vsix over an older
@@ -437,7 +439,7 @@ tools/itest.sh     # in a real VS Code: 4 machines built and shot, MCP against a
 RWB_INSPECT=chips tools/itest.sh   # the Chips panel and changed registers (also: chips_amiga, chips_c64, chips_st, chips_apple2, chips_pc, chips_ql, chips_zx, investigate, freeze, help)
 RWB_INSPECT=updates tools/itest.sh # old kits and an old workbench go to newer versions (clones of its own; needs the network)
 RWB_PROJECT=../../my-game tools/itest.sh   # a real project: every target built and shot
-RWB_VSIX=../dist/retro-workbench-0.1.27.vsix tools/itest.sh   # the same on the installed package
+RWB_VSIX=../dist/retro-workbench-0.1.28.vsix tools/itest.sh   # the same on the installed package
 tools/tour.sh ../docs/images/new   # the docs' screenshots, from real runs (see below)
 ```
 
@@ -465,7 +467,7 @@ project, three hidden emulators at a time (about a minute); its `core/main.c` ha
 
 ## Status
 
-Version 0.1.27 (2026-12-31). Everything above works on Linux with all nine kits; macOS (Apple Silicon)
+Version 0.1.28 (2026-12-31). Everything above works on Linux with all nine kits; macOS (Apple Silicon)
 was tested with earlier versions, Windows (WSL2) in part: install, Get kits and the kits' setups. The upload to the
 M4 card runs on a real CPC 6128 (2026-12-29). What is new and what is still open:
 [docs/FEATURES.md](../docs/FEATURES.md).

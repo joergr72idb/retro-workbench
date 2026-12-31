@@ -28,6 +28,7 @@ const report = require('./report');
 const debugtext = require('./debugtext');
 const compare = require('./compare');
 const newproject = require('./newproject');
+const starters = require('./starters');
 const ports = require('./ports');
 const good = require('./good');
 const projectTests = require('./tests');

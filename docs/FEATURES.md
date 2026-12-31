@@ -10,7 +10,7 @@ works on its own, without the workbench.
 ## Where it stands (2026-12-26, evening)
 
 - **Public** since 2026-12-26, with [retro-getting-started](https://github.com/joergr72idb/retro-getting-started)
-  as the way in. **Release `v0.1.27`** is the newest; `get-workbench.sh` takes it with plain `curl`.
+  as the way in. **Release `v0.1.28`** is the newest; `get-workbench.sh` takes it with plain `curl`.
 - **Tested:** Linux and macOS (Apple Silicon) - the workbench and all nine kits. Windows (WSL2) in part:
   install, Get kits and the setups of seven kits (on a Windows 11 Insider build); New project, Verify, Run and the web links still to do.
 - **Kits:** all nine tagged (the newest tag of each is what Get kits clones); every setup script and both get scripts refuse to run as root. Atari XL `v1.2`
@@ -264,6 +264,7 @@ on the C64 stopped only on the way into the loop. Found while writing the course
 - **The guide's first start** (2026-12-26): step 7 now says what a first-time VS Code user meets - the
   "Do you trust the authors" question, the robot head in the column of icons on the left, what the
   Retro Workbench view shows and which button helps when no kit is listed. A WSL tester asked where to click.
+- **Release `v0.1.28`** (2026-12-31): **New project works again.** From 0.1.25 to 0.1.27 it stopped with "starters is not defined" after the machines were chosen: a missing `require`; the tests had called the function below the command. A unit test now checks that every name in `src/` is declared. New: [the handbook](HANDBOOK.md), task by task; its programs and settings are taken from the page and run in VS Code (`TOUR_ONLY=handbook tools/tour.sh OUT_DIR`; `TOUR_ONLY=server` for New project with a server). No kit change. 222 unit tests, the VS Code round with the package.
 - **Release `v0.1.27`** (2026-12-31): the Investigator on the Apple II (kit `v1.9`), Atari ST (`v1.12`), Amiga (`v1.12`), QL (`v1.13`) and PC (`v1.12`): on all nine machines now, Freeze and Restore on all but the CPC and the PC. 221 unit tests.
 - **Release `v0.1.26`** (2026-12-30): the Investigator on the ZX Spectrum (with Freeze and Restore, kit `v1.13`) and the CPC (kit `v1.9`). 215 unit tests.
 - **Release `v0.1.25`** (2026-12-30): New project with a server (high score list, chat, turn-based game); `run` in the project file. Atari ST kit `v1.11`: a shot or test that presses keys works again. 212 unit tests.

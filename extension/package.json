@@ -2,7 +2,7 @@
   "name": "retro-workbench",
   "displayName": "Retro Workbench",
   "description": "One dashboard for the retro development kits: check, build, run and screenshot a program on several 8-bit and 16-bit machines, and drive a running emulator through the kit's MCP server.",
-  "version": "0.1.27",
+  "version": "0.1.28",
   "publisher": "joergr72idb",
   "license": "GPL-3.0-or-later",
   "repository": { "type": "git", "url": "https://github.com/joergr72idb/retro-workbench" },
