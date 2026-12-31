@@ -56,6 +56,7 @@ six machines in the emulators only.
 ## More
 
 - [CONCEPT.md](CONCEPT.md) - how it was designed, and why.
+- A talk about it: [docs/slides/](docs/slides/README.md), 17 slides, as PDF and PowerPoint with speaker notes.
 - The kit description format (`retrokit.json`, in every kit): [kits/](kits/README.md).
 - The emulators' common commands (MCP), for changing a kit or adding a machine: [docs/COMMANDS.md](docs/COMMANDS.md).
 - The extension itself: [extension/](extension/README.md).
