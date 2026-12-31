@@ -7,6 +7,7 @@ const path = require('path');
 const vscode = require('vscode');
 const { run: sh } = require('../../src/runner');
 const { energyOf, find } = require('./game');
+const newProject = require('./newproject');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const BOOK = fs.readFileSync(path.join(__dirname, '../../../docs/HANDBOOK.md'), 'utf8');
@@ -30,34 +31,10 @@ module.exports = async function handbook(api, step, snap, cmd, clean) {
   };
   const text = (m) => fs.readFileSync(path.join(api.shotStore(), 'shots', m, 'shot.txt'), 'utf8');
 
-  /** The command New project as a user runs it, through its three lists. */
   const create = async (machines, server) => {
     await cmd('workbench.view.extension.retroWorkbench');
     await sleep(2500);
-    const made = cmd('retroWorkbench.newProject');
-    await sleep(6000);
-    let open = true, seen = '';
-    made.then(() => { open = false; });
-    await cmd('quickInput.accept');                    // in this folder
-    await sleep(2000);
-    seen += ` machines:${open}`;
-    const order = s.found.kits.map((k) => k.desc.machine);
-    await cmd('quickInput.first');
-    let at = 0;
-    for (const i of machines.map((m) => order.indexOf(m)).sort((a, b) => a - b)) {
-      for (; at < i; at++) await cmd('quickInput.next');
-      await cmd('quickInput.toggleCheckbox');
-      await sleep(400);
-    }
-    await sleep(1500);
-    seen += ` ticked:${open}`;
-    await cmd('quickInput.accept');
-    await sleep(2000);
-    seen += ` server:${open}`;
-    for (let i = 0; i < server; i++) await cmd('quickInput.next');
-    await cmd('quickInput.accept');                    // with a server? 0 = No, then the list's order
-    const r = await made;
-    assert.ok(r && r.results.length === machines.length && r.results.every((x) => x.ok), `${JSON.stringify(r && r.results)}; the lists were open:${seen} (a click elsewhere closes them)`);
+    await newProject(api, machines, server, 6000);
   };
 
   if (process.env.RWB_TOUR === 'server') {

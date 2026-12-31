@@ -459,7 +459,7 @@ Retro Game Battle, four clients, each through the game menu to "WAITING FOR OPPO
 No Node needed: `tools/node.sh` uses a `node` from the PATH, else the Node inside VS Code. The
 integration test runs VS Code with its own settings and extension folders (yours are not touched),
 needs the kits next to this repository (C64, Atari XL, Atari ST and QL set up, CPC for the
-MCP-without-emulator step) and a desktop session; it opens a VS Code window for about a minute.
+MCP-without-emulator step) and a desktop session; it opens a VS Code window for about five minutes (`RWB_STEPS="New project"`: only the steps with that name).
 
 `RWB_INSPECT=1 RWB_PROJECT=folder tools/itest.sh WORK_DIR` runs the inspector on every machine of a
 project, three hidden emulators at a time (about a minute); its `core/main.c` has to be

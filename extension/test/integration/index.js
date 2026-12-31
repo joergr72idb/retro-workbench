@@ -9,6 +9,7 @@ const path = require('path');
 async function run() {
   const results = [];
   const step = async (name, fn) => {
+    if (process.env.RWB_STEPS && name !== 'activate' && !new RegExp(process.env.RWB_STEPS).test(name)) return;
     const t0 = Date.now();
     try { const detail = await fn(); results.push({ name, ok: true, ms: Date.now() - t0, detail }); }
     catch (e) { results.push({ name, ok: false, ms: Date.now() - t0, error: e.stack || String(e) }); }
@@ -113,6 +114,35 @@ async function run() {
       insp.panel.dispose();
       assert.strictEqual(await vscode.commands.executeCommand('retroWorkbench.investigate', { machine: 'vic20' }), null);
       return has ? 'the Investigator is there' : 'press Start emulator';
+    });
+    await step('New project through its lists: without a server and with each of the three; both machines build', async () => {
+      const st = api.state, root = st.project.root, file = path.join(root, 'retroworkbench.json');
+      const settings = path.join(root, '.vscode', 'settings.json');
+      const keep = [file, settings].map((f) => [f, fs.readFileSync(f, 'utf8')]), had = new Set(fs.readdirSync(root)), log = [];
+      for (const d of ['core', 'platforms', 'server']) assert.ok(!had.has(d), `${d} is there already`);
+      // only what New project made goes away again
+      const away = () => { for (const f of fs.readdirSync(root)) if (!had.has(f)) fs.rmSync(path.join(root, f), { recursive: true, force: true }); };
+      try {
+        for (const [i, kind] of ['none', 'highscore', 'chat', 'turns'].entries()) {
+          away();
+          fs.rmSync(file, { force: true });
+          await api.refresh();
+          await require('./newproject')(api, ['c64', 'atari-xl'], i);
+          assert.deepStrictEqual(st.project.problems, []);
+          assert.deepStrictEqual(st.targets.map((t) => t.machine).sort(), ['atari-xl', 'c64']);
+          assert.strictEqual(!!st.project.server, i > 0, `${kind}: ${JSON.stringify(st.project.server)}`);
+          if (i) assert.ok(fs.existsSync(path.join(root, 'server', `${kind}.py`)), `no server/${kind}.py`);
+          const b = await Promise.all(['c64', 'atari-xl'].map((m) => api.build(m)));
+          assert.deepStrictEqual(b.map((x) => x.code), [0, 0], `${kind}: build`);
+          log.push(`${kind}: c64 and atari-xl built`);
+        }
+        return log.join('\n');
+      } finally {
+        away();
+        for (const [f, text] of keep) fs.writeFileSync(f, text);
+        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+        await api.refresh();
+      }
     });
     await step('build and shot all', async () => {
       const r = await api.shotAll();

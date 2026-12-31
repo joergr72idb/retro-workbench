@@ -16,10 +16,11 @@
 #   RWB_INSPECT=help RWB_HELP=z80 tools/itest.sh   the same on the CPC and the ZX Spectrum (RWB_HELP=68000: Atari ST, Amiga, QL; RWB_HELP=pc)
 #   RWB_INSPECT=updates tools/itest.sh      old kits and an old workbench go to their newest versions (needs the network)
 #   RWB_SERVER=highscore (chat, turns) tools/itest.sh   New project with that server on all machines (RWB_MACHINES=c64,cpc: only these)
+#   RWB_STEPS='New project' tools/itest.sh   only the steps whose name matches (a regular expression)
 #   RWB_VSIX=../dist/retro-workbench-0.1.12.vsix tools/itest.sh   the same tests on the installed package
 set -e
 case "$1" in
-    -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
     -*) echo "itest: unknown option $1 (the only argument is a work folder)" >&2; exit 2 ;;
 esac
 EXT=$(cd "$(dirname "$0")/.." && pwd)

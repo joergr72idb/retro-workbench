@@ -75,7 +75,7 @@ works on its own, without the workbench.
 - **The same help for the 68000** (release 0.1.23: Atari ST, Amiga, QL): also traps, the program's place in the running machine (the Amiga's hunks each), and the times of the QL's 68008. All 65536 opcodes
   were compared: which ones there are and their sizes with GNU objdump, names and operands with the kits' own disassembler, the times of both chips with sQLux (no difference; multiply and divide are given as their
   longest time), flags with FS-UAE's opcode table. Test: `RWB_INSPECT=help RWB_HELP=68000 tools/itest.sh`.
-- **The help for the PC** (release 0.1.24): overview, memory map with the program's place, ports, interrupts, and the instructions of the 8086 and 80286 as a list; no explanations in a listing, as the kit has no disassembler.
+- **The help for the PC** (release 0.1.24): overview, memory map with the program's place, ports, interrupts, and the instructions of the 8086 and 80286 as a list; no explanations in a listing: the kit had no disassembler then (it has one since `v1.12`).
   What an 8088 lacks is marked. Compared: names and opcodes with GNU objdump, what is new on the 286 with the kit's assembler, the flags with a running processor, the times with 86Box's source (they are 86Box's times:
   no book in the library has them; far calls, jumps and interrupts from its table for the 286). Test: `RWB_INSPECT=help RWB_HELP=pc tools/itest.sh`. All nine machines have the help now.
 - **The Investigator on the ZX Spectrum and the CPC** (release 0.1.26, kits ZX Spectrum `v1.13`, CPC `v1.9`): search, change and disarm with rules for the Z80, checked for every opcode: as long as before, and no jump or
@@ -553,7 +553,7 @@ A new machine joins with a new kit: the extension itself does not change.
 - Macs: Apple Silicon only; Intel Macs are not supported.
 - The full machine layer (`platform/`): the wire text calls, `rp_putc` and `rp_cursor` are only in the draft.
 - Next line does not go into a called function: set a breakpoint in it. Static variables have no names on the Amiga,
-  CPC and QL. No disassembly on the PC.
+  CPC and QL. On the PC the listing (kit from `v1.12` on) does not explain its instructions.
 - No marketplace release: the `.vsix` comes from the GitHub releases (or `get-workbench.sh`).
 - A full fresh setup of a kit with the pinned versions was not run (hours per kit); the pins
   were checked against the tools built here instead.
