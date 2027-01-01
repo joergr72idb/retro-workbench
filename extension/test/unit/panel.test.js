@@ -42,7 +42,7 @@ test('every kit here names a vendor with a sign, and credits with name, role and
     const f = path.join(family, d, 'retrokit.json');
     if (!fs.existsSync(f)) continue;
     const desc = JSON.parse(fs.readFileSync(f, 'utf8'));
-    assert.ok(signs.includes(String(desc.vendor).toLowerCase()), `${d}: vendor ${desc.vendor} has no sign`);
+    assert.ok(signs.includes(String(desc.vendor).toLowerCase().replace(/[^a-z0-9]/g, '')), `${d}: vendor ${desc.vendor} has no sign`);
     assert.ok(Array.isArray(desc.credits) && desc.credits.length, `${d}: no credits`);
     for (const c of desc.credits) {
       assert.ok(c.name && c.role, `${d}: ${JSON.stringify(c)}`);

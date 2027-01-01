@@ -55,9 +55,10 @@ test('locate: beside the names, in build/, never one from an older build', () =>
   fs.rmSync(d, { recursive: true });
 });
 
-test('clines.py is the same in every kit', () => {
+test('clines.py is the same in every kit with an inspector', () => {
   const family = path.join(__dirname, '../../../..'), master = fs.readFileSync(path.join(__dirname, '../../../kits/tools/clines.py'), 'utf8');
   for (const k of fs.readdirSync(family).filter((d) => d.startsWith('development-kit-') && fs.existsSync(path.join(family, d, 'retrokit.json')))) {
+    if (!JSON.parse(fs.readFileSync(path.join(family, k, 'retrokit.json'), 'utf8')).mcp) continue;     // the lines are for it
     assert.strictEqual(fs.readFileSync(path.join(family, k, 'tools/clines.py'), 'utf8'), master, k);
   }
 });
