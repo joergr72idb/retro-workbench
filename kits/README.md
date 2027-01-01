@@ -58,6 +58,7 @@ An area is an address range (`start`, `end` = the first address the program may 
 | `sdcc-map` | the sdldz80 map | `s__STACK` + `l__STACK` | CPC |
 | `z88dk-map` | the z88dk map (`-m`) | `__BSS_END_tail` | ZX Spectrum |
 | `watcom-map` | the wlink map (`option map`) | `code` = CODE class segments, `data` = DGROUP | PC |
+| `ld-map` | the map of GNU ld (`-Map`), from the release after 0.1.28 on | the area's `sections` together; `at`: only for programs whose `.text` begins there | TI-99/4A |
 | `tos-header` | the program | text + data + BSS from the TOS header | Atari ST |
 | `hunk-header` | the program | all hunks from the hunk header | Amiga |
 | `qdos-xtcc` | the program | code + the C68 dataspace (XTcc trailer) | QL |

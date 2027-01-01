@@ -100,8 +100,8 @@ module.exports = async function investigate(api, step, m) {
         assert.ok(rom.error, rom.text);
         await insp.handle({ cmd: 'continue' });
       }
-      if (['atari-st', 'amiga', 'ql'].includes(m)) {
-        const [chip, sys] = { 'atari-st': ['$FF8240', '$FC0000'], amiga: ['$DFF180', '$F80000'], ql: ['$18063', '$1000'] }[m];
+      if (['atari-st', 'amiga', 'ql', 'ti99-4a'].includes(m)) {
+        const [chip, sys] = { 'atari-st': ['$FF8240', '$FC0000'], amiga: ['$DFF180', '$F80000'], ql: ['$18063', '$1000'], 'ti99-4a': ['$8C02', '$6000'] }[m];
         for (const addr of [chip, sys]) { const no = await ask({ cmd: 'change', addr, bytes: '00 00', size: 1 }, 'out'); assert.ok(no.error, no.text); log.push(no.text); }
       }
       if (m === 'c64') {

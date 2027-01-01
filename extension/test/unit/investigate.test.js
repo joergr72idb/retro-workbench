@@ -264,3 +264,24 @@ test('the 8086: lengths, and what is disarmed stays as long; never a jump, a ret
   }
   assert.ok(n > 10000, `${n}`);
 });
+
+test('the TI-99/4A: every opcode disarmed is as long as before and still an instruction; never a jump, the stack or the way back', () => {
+  const { decode } = require('../../src/cpu9900'), d = (...w) => I.disarm(w.flatMap((x) => [x >> 8, x & 255]), 'TMS9900');
+  const hexOf = (x) => x && x.bytes.map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+  for (const [want, ...w] of [['10001000', 0x0620, 0x2080], ['02010000', 0xC060, 0x2080], ['10001000', 0xC801, 0x2080], ['6041', 0xC052], ['70411000', 0xD060, 0x2080], ['7041', 0xD052], ['05C2', 0xA072], ['0582', 0xB072], ['10001000', 0x06A0, 0xA100], ['1000', 0x1302], ['100010001000', 0xC820, 0x2080, 0x2082]])
+    assert.strictEqual(hexOf(d(...w)), want, w.map((x) => x.toString(16)).join(' '));
+  assert.deepStrictEqual([d(0x06A0, 0xA100).what, d(0xC060, 0x2080).what, d(0xA072).what], ['does not call it any more', 'loads 0', 'only moves R2 on']);
+  // B *R11, JMP, NOP, RTWP, LWPI, LIMI, AI R10, DECT R10, MOV R11,*R10, MOV *R10+,R11, MOV *R2+,R1, STCR, TB, SWPB, no instruction
+  for (const w of [[0x045B], [0x10FE], [0x1000], [0x0380], [0x02E0, 0x8300], [0x0300, 2], [0x022A, 0xFFFC], [0x064A], [0xC68B], [0xC2FA], [0xC072], [0x3441], [0x1F02], [0x06C1], [0]]) assert.strictEqual(d(...w), null, w[0].toString(16));
+  let n = 0;
+  for (let op = 0; op < 65536; op++) {
+    const b = [op >> 8, op & 255, 0x20, 0x80, 0x20, 0x82], x = I.disarm(b, 'TMS9900'), r = decode(b);
+    if (!x) continue;
+    n++;
+    assert.strictEqual(x.bytes.length, r.size, op.toString(16));
+    for (let at = 0; at < x.bytes.length;) { const y = decode([...x.bytes.slice(at), 0, 0, 0, 0]); assert.ok(y.name, op.toString(16)); at += y.size; assert.ok(at <= x.bytes.length); }
+  }
+  assert.ok(n > 10000, `${n}`);
+  for (const [a, why] of [[0x8C02, /hardware/], [0x6000, /ROM/], [0x0100, /ROM/], [0x8000, /no memory/], [0x10000, /outside/]]) assert.match(String(I.refuse('ti99-4a', a, 1)), why, a.toString(16));
+  for (const a of [0x2080, 0x8300, 0xA000, 0xFFFF]) assert.strictEqual(I.refuse('ti99-4a', a, 1), null);
+});

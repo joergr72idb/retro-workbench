@@ -2,7 +2,7 @@
 // score), changes memory and takes the changes back, and disarms an instruction. What the Turbo Freezer did on a
 // real Atari XL, for any program in the emulator. Works on bytes a kit's server gave. No VS Code in here.
 'use strict';
-const z80 = require('./cpuz80'), mos = require('./cpu6502'), m68k = require('./cpu68000'), x86 = require('./cpu8086');
+const z80 = require('./cpuz80'), mos = require('./cpu6502'), m68k = require('./cpu68000'), x86 = require('./cpu8086'), ti = require('./cpu9900');
 
 // where programs keep their values, per machine; hardware registers are no memory: what is read there is not what was
 // written. bank: the kit's name for the RAM where a ROM can lie over it: searches and changes go to the RAM, and an
@@ -24,6 +24,8 @@ const MACHINES = {
   ql: { ram: [[0x20000, 0xFFFFF]], hardware: [[0x18000, 0x1BFFF]], rom: [[0x00000, 0x17FFF], [0x1C000, 0x1FFFF]], cpu: '68008', block: 65536, big: true, top: 0x100000, needs: 'freeze' },
   pc: { ram: [[0x00000, 0x9FFFF]], hardware: [], rom: [[0xC0000, 0xFFFFF]], cpu: '8086', block: 65536, pair: true, top: 0x100000, needs: 'disassemble',
     noFreeze: '86Box cannot save its state' },
+  // with the 32K card; $8000-$82FF is the small RAM again and stays out, or every find there would come four times
+  'ti99-4a': { ram: [[0x2000, 0x3FFF], [0x8300, 0x83FF], [0xA000, 0xFFFF]], hardware: [[0x8400, 0x9FFF]], rom: [[0x0000, 0x1FFF], [0x4000, 0x7FFF]], cpu: 'TMS9900', block: 4096, big: true, top: 0x10000 },
 };
 
 /** How the value moved since the last search. */
@@ -164,6 +166,7 @@ const LOADS = { 0xA5: 0xA9, 0xB5: 0xA9, 0xAD: 0xA9, 0xBD: 0xA9, 0xB9: 0xA9, 0xA1
 function disarm(bytes, cpu = '6502') {
   if (cpu === '68000' || cpu === '68008') return disarm68000(bytes, cpu);
   if (cpu === '8086') return disarm8086(bytes);
+  if (cpu === 'TMS9900') return disarm9900(bytes);
   return cpu === 'Z80' ? disarmZ80(bytes) : cpu === '65C02' ? disarm65C02(bytes) : disarm6502(bytes);
 }
 
@@ -224,6 +227,27 @@ function disarm68000(bytes, cpu) {
     return { bytes: fill(0x5088 | (n & 7) << 9 | (down ? 0x100 : 0) | Number(down || up)), what: `only moves A${down || up} on` };
   }
   return { bytes: fill(), what: name === 'JSR' || name === 'BSR' ? 'does not call it any more' : 'does nothing' };
+}
+
+/**
+ * The TMS9900: a load becomes a 0 with the flags of a 0 (LI, or the register minus itself), what moves a register on, *R1+, goes on
+ * moving it. R10 is the stack of the C programs and R11 the way back: what changes them or puts R11 away stays as it is.
+ */
+function disarm9900(bytes) {
+  const r = ti.decode(bytes);
+  if (!r || !r.name) return null;
+  const { name, s, d, x, size } = r, fill = (...w) => { const b = w.flatMap((v) => [v >> 8, v & 255]); while (b.length < size) b.push(0x10, 0x00); return b; };
+  if (/^(NOP|JMP|B|X|RTWP|LWPI|LIMI|IDLE|RSET|CKON|CKOF|LREX|STWP|SWPB|STCR|TB)$/.test(name)) return null;       // the path, the registers' place, the interrupts, pairs, keys where 0 is "pressed"
+  const to = d || (r.gen === 'g' ? s : null), goes = to && to.t === 0 ? [to.r] : /^(XOR|MPY|DIV)$/.test(name) ? [x, x + (name === 'XOR' ? 0 : 1)] : ['R', 'R,n'].includes(r.gen) ? [x] : [];
+  const steps = [s, d].filter((o) => o && o.t === 3);
+  if (!/^(BL|BLWP|C|CB|CI)$/.test(name) && goes.some((n) => n === 10 || n === 11)) return null;
+  if (steps.length > 1 || steps.some((o) => o.r === 10) || (/^MOV/.test(name) && s.t === 0 && s.r === 11)) return null;
+  const load = /^MOV/.test(name) && s.t && d.t === 0;
+  if (load && steps.length) return null;
+  if (load && name === 'MOVB') return { bytes: fill(0x7000 | d.r * 65), what: 'loads 0' };                      // SB Rn,Rn: the low byte stays
+  if (load) return { bytes: size > 2 ? fill(0x0200 | d.r, 0) : fill(0x6000 | d.r * 65), what: 'loads 0' };
+  if (steps.length) return { bytes: fill((steps[0].byte ? 0x0580 : 0x05C0) | steps[0].r), what: `only moves R${steps[0].r} on` };
+  return { bytes: fill(), what: /^(BL|BLWP|XOP)$/.test(name) ? 'does not call it any more' : 'does nothing' };
 }
 
 /** The 8086 and what the 286 has more in real mode. */

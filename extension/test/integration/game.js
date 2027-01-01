@@ -4,7 +4,7 @@ const assert = require('assert'), fs = require('fs'), path = require('path'), { 
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** The machines where the game keeps it in a word (investigate_more.c). */
-const WORD = ['atari-st', 'amiga', 'ql', 'pc'];
+const WORD = ['atari-st', 'amiga', 'ql', 'pc', 'ti99-4a'];
 // their emulators give pictures only: read with the kit's own tool
 const PICTURE = { cpc: ['cpctext.py', 'opt/cpcse/roms/Amstrad CPC 6128 OS (1985)(Amstrad).bin'], ql: ['qltext.py', 'opt/sqlux/roms/Minerva_1.98a1.bin'] };
 

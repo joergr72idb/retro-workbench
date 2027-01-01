@@ -6,14 +6,14 @@
 #   RWB_INSPECT=1 RWB_PROJECT=... tools/itest.sh   the inspector on all its machines (or RWB_INSPECT=c64,cpc);
 #                      its core/main.c must be test/integration/inspect_core.c
 #   RWB_INSPECT=investigate tools/itest.sh   the Investigator on the Atari XL, with its own little game
-#   RWB_INSPECT=freeze tools/itest.sh        its freeze and restore (both also with _c64, _zx, _apple2, _st, _amiga and _ql, investigate with _cpc and _pc: investigate_c64, freeze_zx)
+#   RWB_INSPECT=freeze tools/itest.sh        its freeze and restore (both also with _c64, _zx, _apple2, _st, _amiga, _ql and _ti, investigate with _cpc and _pc: investigate_c64, freeze_zx)
 #   RWB_INSPECT=chips tools/itest.sh         the Chips panel and changed registers
 #   RWB_INSPECT=chips_amiga tools/itest.sh   the same panel on the Amiga: known values, the copper, who wrote what
 #   RWB_INSPECT=chips_c64 tools/itest.sh     and on the C64: the SID, a sprite, what only VICE knows
 #   RWB_INSPECT=chips_apple2 (chips_pc, chips_ql, chips_zx) tools/itest.sh   and on the other four, with one program for all
 #   RWB_INSPECT=chips_st tools/itest.sh      and on the Atari ST: colours, the sound chip, the timers' start values
 #   RWB_INSPECT=help tools/itest.sh         the (?) page and the explained instructions on the Atari XL, C64 and Apple II
-#   RWB_INSPECT=help RWB_HELP=z80 tools/itest.sh   the same on the CPC and the ZX Spectrum (RWB_HELP=68000: Atari ST, Amiga, QL; RWB_HELP=pc)
+#   RWB_INSPECT=help RWB_HELP=z80 tools/itest.sh   the same on the CPC and the ZX Spectrum (RWB_HELP=68000: Atari ST, Amiga, QL; RWB_HELP=ti: TI-99/4A; RWB_HELP=pc)
 #   RWB_INSPECT=updates tools/itest.sh      old kits and an old workbench go to their newest versions (needs the network)
 #   RWB_SERVER=highscore (chat, turns) tools/itest.sh   New project with that server on all machines (RWB_MACHINES=c64,cpc: only these)
 #   RWB_STEPS='New project' tools/itest.sh   only the steps whose name matches (a regular expression)
@@ -52,7 +52,7 @@ case "$RWB_INSPECT" in
 esac
 [ -n "$RWB_PROJECT" ] || rm -rf "$W/game/.retroworkbench"    # the freezes of a run before
 if [ -z "$RWB_PROJECT" ]; then case "$RWB_INSPECT" in
-    investigate_zx|freeze_zx|investigate_cpc|investigate_st|freeze_st|investigate_amiga|freeze_amiga|investigate_ql|freeze_ql|investigate_pc)
+    investigate_zx|freeze_zx|investigate_cpc|investigate_st|freeze_st|investigate_amiga|freeze_amiga|investigate_ql|freeze_ql|investigate_ti|freeze_ti|investigate_pc)
         # the same for the others: built as a project, then only the program is taken
         SRC=investigate_more.c D=
         case "$RWB_INSPECT" in
@@ -61,6 +61,7 @@ if [ -z "$RWB_PROJECT" ]; then case "$RWB_INSPECT" in
             *_st) M=atari-st; KIT=development-kit-atari-st-and-sting; P=GAME.TOS; D=build/ ;;
             *_amiga) M=amiga; KIT=development-kit-amiga-and-fujinet; P=game; D=build/ ;;
             *_ql) M=ql; KIT=development-kit-ql-and-fujinet; P=game; D=build/ql/ ;;
+            *_ti) M=ti99-4a; KIT=development-kit-ti99-4a-and-tipi; P=GAME1 ;;
             *_pc) M=pc; KIT=development-kit-pc-and-fujinet; P=game.img ;;
         esac
         RWB_PROJECT=$W/game
@@ -114,6 +115,7 @@ if [ "$RWB_INSPECT" = help ] && [ -z "$RWB_PROJECT" ]; then
     SET="atari-xl:atari-xl-and-fujinet:help.xex c64:c64-and-fujinet:help.prg apple2:apple2-and-fujinet:help.po"
     [ "$RWB_HELP" = z80 ] && SET="cpc:cpc-and-m4:HELP.BIN zx-spectrum:zx-spectrum-and-spectranet:help.tap"
     [ "$RWB_HELP" = 68000 ] && SET="atari-st:atari-st-and-sting:build/HELP.TOS amiga:amiga-and-fujinet:build/help ql:ql-and-fujinet:build/ql/help"
+    [ "$RWB_HELP" = ti ] && SET="ti99-4a:ti99-4a-and-tipi:HELP1"
     [ "$RWB_HELP" = pc ] && SET="pc:pc-and-fujinet:help.img"
     mkdir -p "$W/library/books" "$RWB_PROJECT/.vscode"
     printf '%%PDF-1.4\n' > "$W/library/books/Commodore 64 Programmer's Reference Guide.pdf"

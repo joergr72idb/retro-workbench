@@ -6,6 +6,8 @@
 //     "areas": [                                what it must fit into
 //       { "name": "RAM", "start": "0x2000", "end": "0xBC20", "note": "..." },   an address range
 //       { "name": "code", "size": 65536, "note": "..." }                         or a size
+//       { "name": "cartridge", "at": "0x6000", "sections": [".text", ".data"], "size": 8192 }   ld-map: what these
+//                                               sections need together; at: only for programs whose .text begins there
 //     ]
 //   }
 //
@@ -26,7 +28,7 @@ function num(v) {
 }
 
 // ---- readers: text or bytes -> { end } (first address after the program, stack included) or
-// ---- { sizes: { area: bytes } } or { total: bytes }
+// ---- { sizes: { area: bytes } }, { sections: { name: { start, size } } } or { total: bytes }
 
 /** cc65 (ld65 -m): the highest segment end, plus the C stack (__STACKSIZE__) above it. */
 function cc65Map(text) {
@@ -65,8 +67,24 @@ function z88dkSegments(text) {
   return start && end && parseInt(end[1], 16) > parseInt(start[1], 16) ? [{ name: 'program', start: parseInt(start[1], 16), end: parseInt(end[1], 16) - 1 }] : [];
 }
 
+/** GNU ld's map: the sections of the program itself, { name: { start, size } }; the lines of the single files are further in. */
+function ldSections(text) {
+  const out = {}, from = text.search(/^Linker script and memory map/m);
+  for (const m of (from < 0 ? text : text.slice(from)).matchAll(/^(\.(?:text|data|bss))\s+0x([0-9a-f]+)\s+0x([0-9a-f]+)/gm)) out[m[1]] = { start: parseInt(m[2], 16), size: parseInt(m[3], 16) };
+  return out;
+}
+
+function ldMap(text) {
+  const sections = ldSections(text);
+  if (!sections['.text']) throw new Error("no .text in the linker's map");
+  return { sections };
+}
+
+/** The same for GNU ld's map. */
+const ldSegments = (text) => Object.entries(ldSections(text)).filter(([, s]) => s.size > 0).map(([name, s]) => ({ name, start: s.start, end: s.start + s.size - 1 })).sort((a, b) => a.start - b.start);
+
 /** The segments by the kit's memory description (retrokit.json "memory"); [] for the machines without fixed places. */
-const SEGMENTS = { 'cc65-map': cc65Segments, 'sdcc-map': sdccSegments, 'z88dk-map': z88dkSegments };
+const SEGMENTS = { 'cc65-map': cc65Segments, 'sdcc-map': sdccSegments, 'z88dk-map': z88dkSegments, 'ld-map': ldSegments };
 function segments(mem, text) {
   const list = Object.hasOwn(SEGMENTS, mem.read) ? SEGMENTS[mem.read](text) : [], start = num(((mem.areas || [])[0] || {}).start);
   // the CPC kit's start-up code has its jump at the first address (.org &4000), SDCC's map does not name it
@@ -142,6 +160,7 @@ const READERS = {
   'sdcc-map': { map: true, read: sdccMap },
   'z88dk-map': { map: true, read: z88dkMap },
   'watcom-map': { map: true, read: watcomMap },
+  'ld-map': { map: true, read: ldMap },
   'tos-header': { map: false, read: tosHeader },
   'hunk-header': { map: false, read: hunkHeader },
   'qdos-xtcc': { map: false, read: qdosXtcc },
@@ -157,6 +176,7 @@ function validate(mem) {
     const range = a.end !== undefined;
     if (range && !(num(a.end) > num(a.start ?? 0))) p.push(`memory area ${a.name}: end must be above start`);
     if (!range && !(num(a.size) > 0)) p.push(`memory area ${a.name}: needs start/end or size`);
+    if (mem.read === 'ld-map' && !(Array.isArray(a.sections) && a.sections.length)) p.push(`memory area ${a.name}: needs the sections it counts`);
   }
   return p;
 }
@@ -204,7 +224,9 @@ function check(mem, file) {
   const r = READERS[mem.read];
   const data = r.map ? fs.readFileSync(file, 'utf8') : fs.readFileSync(file);
   const got = r.read(data);
-  return mem.areas.map((a) => {
+  const areas = got.sections ? mem.areas.filter((a) => a.at === undefined || num(a.at) === got.sections['.text'].start) : mem.areas;
+  if (!areas.some((a) => a.at !== undefined) && mem.areas.some((a) => a.at !== undefined)) throw new Error(`the program begins at ${fmtAddr(got.sections['.text'].start)}: the kit names no limit for that place`);
+  return areas.map((a) => {
     let used, avail, text;
     if (a.end !== undefined) {
       const start = num(a.start ?? 0), end = num(a.end);
@@ -212,7 +234,7 @@ function check(mem, file) {
       used = got.end - start; avail = end - start;
       text = `ends at ${fmtAddr(got.end)}${got.stack ? ` (with ${fmtKB(got.stack)} stack)` : ''}, limit ${fmtAddr(end)}: ${fmtKB(used)} of ${fmtKB(avail)}`;
     } else {
-      used = got.sizes ? got.sizes[a.name] : got.total;
+      used = got.sections ? a.sections.reduce((n, s) => n + (got.sections[s] || { size: 0 }).size, 0) : got.sizes ? got.sizes[a.name] : got.total;
       if (used === undefined) throw new Error(`${mem.read} gives no size for area ${a.name}`);
       avail = num(a.size);
       text = `${fmtKB(used)} of ${fmtKB(avail)}`;
@@ -258,4 +280,4 @@ function overviewText(rows) {
   })].map((l) => l.trimEnd());
 }
 
-module.exports = { overview, overviewText, COLUMNS, WARN, READERS, num, validate, locate, check, mapsUnder, cc65Map, cc65Segments, segments, sdccMap, z88dkMap, watcomMap, tosHeader, hunkHeader, qdosXtcc };
+module.exports = { overview, overviewText, COLUMNS, WARN, READERS, num, validate, locate, check, mapsUnder, cc65Map, cc65Segments, segments, sdccMap, z88dkMap, watcomMap, ldMap, ldSegments, tosHeader, hunkHeader, qdosXtcc };

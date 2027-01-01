@@ -1,5 +1,5 @@
 // RWB_INSPECT=help (tools/itest.sh): the (?) page without an emulator, then the listing's explanations against the running
-// machine, on the machines with a 6502, a Z80 (RWB_HELP=z80) or a 68000 (RWB_HELP=68000): the listing, stepped, does what the explanation says about the next address. RWB_HELP=pc: the PC, whose kit has no listing.
+// machine, on the machines with a 6502, a Z80 (RWB_HELP=z80) a 68000 (RWB_HELP=68000) or a TMS9900 (RWB_HELP=ti): the listing, stepped, does what the explanation says about the next address. RWB_HELP=pc: the PC, whose kit has no listing.
 'use strict';
 const assert = require('assert');
 const path = require('path');
@@ -10,6 +10,7 @@ const debugtext = require('../../src/debugtext');
 const z80 = require('../../src/cpuz80');
 const cpuhelp = require('../../src/cpuhelp');
 const m68 = require('../../src/cpu68000');
+const t99 = require('../../src/cpu9900');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -18,6 +19,7 @@ module.exports = async function help(api, step) {
   await cfg.update('libraryFolder', path.join(process.env.RWB_EXTENSIONS, '..', 'library'), vscode.ConfigurationTarget.Global);
   const two = process.env.RWB_HELP === 'z80' ? [['cpc', 628, /^\$4000/], ['zx-spectrum', 628, /^\$8000/]] : null;
   if (process.env.RWB_HELP === '68000') { for (const m of ['atari-st', 'amiga', 'ql']) await step(`help: ${m}`, () => wide(api, m)); return; }
+  if (process.env.RWB_HELP === 'ti') { await step('help: ti99-4a', () => ti(api)); return; }
   if (process.env.RWB_HELP === 'pc') { await step('help: pc', () => pc(api)); return; }
   await Promise.all((two || [['atari-xl', 151, /\$2000|\$2E00/], ['c64', 151, /^\$0801/], ['apple2', 178, /\$2000/]]).map(([m, opcodes, start]) => step(`help: ${m}`, async () => {
     const kit = api.kitOf(m), t = api.targetOf(m), log = [], ac = new AbortController();
@@ -180,6 +182,67 @@ async function wide(api, m) {
     log.push(`the program counter is in: ${here[0].name} ${here[0].pc}`);
     const w = dis.rows.find((r) => r.why && r.why.where) || dis.rows[0];
     log.push(`${w.text.trim()}: ${w.why.does} | ${w.why.facts} | ${w.why.where}`);
+    await insp.handle({ cmd: 'continue' });
+  } finally { ac.abort(); await emu; insp.panel.dispose(); }
+  return log.join('\n');
+}
+
+/** The TI-99/4A: 200 steps from rp_print on, through its slow and its fast memory; the next address is what the explanation allows, or the interrupt's. */
+async function ti(api) {
+  const kit = api.kitOf('ti99-4a'), t = api.targetOf('ti99-4a'), log = [], ac = new AbortController();
+  const insp = await api.openInspector('ti99-4a');
+  const last = (kind) => [...insp.posted].reverse().find((x) => x.kind === kind);
+  const ask = async (x, kind) => {
+    insp.posted.length = 0;
+    await insp.handle(x);
+    const r = last(kind);
+    assert.ok(r, `${x.cmd}: no ${kind}: ${JSON.stringify(insp.posted).slice(0, 300)}`);
+    return r;
+  };
+  let h = await ask({ cmd: 'help' }, 'help');
+  assert.ok(h.set.length === 70 && h.restarts.length === 4 && h.calls === 'Calls' && h.ports.length === 2 && !h.place);
+  const mine = h.map.filter((r) => r.yours);
+  if (kit.desc.memory) assert.deepStrictEqual(mine.map((r) => r.yours.slice(0, 5)), ['$2080', '$A000']);
+  log.push(`the program: ${mine.map((r) => `${r.name} ${r.yours}`).join(', ') || 'the kit does not describe it'}`);
+  const emu = sh(`make mcp MCP_HIDDEN=1 PROGRAM='${t.program}'`, kit.dir, { signal: ac.signal });
+  try {
+    let own = { rows: [] };                                     // the console's own title screen says "press" too: until the program is in the memory
+    for (let i = 0; i < 90 && !own.rows.some((r) => /; rp_/.test(r.text)); i++) {
+      if (!insp.tools.length) await insp.handle({ cmd: 'connect' });
+      else { const r = await ask({ cmd: 'disasm', addr: 'main' }, 'dis').catch(() => null); if (r && r.rows) own = r; }
+      await sleep(500);
+    }
+    await sleep(3000);
+    assert.ok(own.rows.length > 10 && own.rows.some((r) => /; rp_/.test(r.text)) && own.rows.every((r) => r.why && r.why.does), JSON.stringify(own.rows.find((r) => !r.why) || own).slice(0, 400));
+    log.push(own.rows.slice(0, 8).map((r) => `${r.text.trim()} -> ${r.why.name}: ${r.why.does}${r.why.where ? ` | ${r.why.where}` : ''}${r.disarm ? ` [${r.disarm}]` : ''}`).join('\n'));
+    await insp.handle({ cmd: 'pause' });
+    await insp.handle({ cmd: 'bpadd', addr: 'rp_print' });
+    insp.posted.length = 0;
+    await insp.handle({ cmd: 'continue' });
+    await insp.handle({ cmd: 'type', text: 'a' });
+    let dis = null, branches = 0, other = 0;
+    for (let i = 0; i < 40 && !dis; i++) { await sleep(500); dis = insp.stopped ? last('dis') : null; }
+    assert.ok(dis && dis.rows, `rp_print: ${JSON.stringify(insp.posted).slice(0, 300)}`);
+    const seen = new Set(), cl = api.state.mcp.get('ti99-4a');
+    const vector = debugtext.bytes((await ask({ cmd: 'memory', addr: '$0004', length: 4 }, 'memory')).text, 4), irq = vector[2] * 256 + vector[3];
+    for (let i = 0; i < 200; i++) {
+      const now = dis.rows.find((r) => r.pc), b = cpuhelp.lineBytes(now.text), op = t99.decode([...b, 0, 0, 0, 0], now.addr);
+      assert.ok(now.why && now.why.name.startsWith(op.name), JSON.stringify(now));
+      assert.strictEqual(b.length, op.size, now.text);
+      seen.add(op.name);
+      dis = await ask({ cmd: 'step' }, 'dis');
+      const pc = dis.rows.find((r) => r.pc).addr, can = [now.addr + op.size, op.jump === undefined ? -1 : now.addr + op.jump];
+      if (op.jump !== undefined) branches++;
+      if (can.includes(pc) || /^(B|BL|BLWP|RTWP|X|XOP)$/.test(op.name)) continue;
+      assert.strictEqual(pc, irq, `${now.text} at ${now.addr.toString(16)} went to ${pc.toString(16)}`);
+      other++;
+    }
+    assert.ok(cl && seen.size > 12);
+    log.push(`200 steps, ${branches} branches, ${other} interrupts: ${[...seen].sort().join(' ')}`);
+    h = await ask({ cmd: 'help' }, 'help');
+    const here = h.map.filter((r) => r.pc);
+    assert.strictEqual(here.length, 1);
+    log.push(`the program counter is in: ${here[0].name} ${here[0].pc}`);
     await insp.handle({ cmd: 'continue' });
   } finally { ac.abort(); await emu; insp.panel.dispose(); }
   return log.join('\n');

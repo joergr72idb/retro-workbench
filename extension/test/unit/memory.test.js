@@ -167,3 +167,17 @@ test('overview: a row per area, too big, not checked, failed; the text table and
   assert.match(h, /<tr class="error"[^>]*><td>C64 &lt;b&gt;<\/td>/);
   assert.doesNotMatch(html([]), /<table/);
 });
+
+// GNU ld for the TI-99/4A, 2027-01-01: Quest of the Four (disk) and the kit's hello (cartridge), the lines that count
+const LD = (text, size, data, bss) => `Linker script and memory map\n\n.text           0x0000${text}     0x${size}\n .text          0x0000${text}      0x17a x.o\n.data.rel.ro\n.data           0x00002080       0x${data}\n.data1\n.bss            0x0000${(0x2080 + parseInt(data, 16)).toString(16)}     0x${bss}\n`;
+test("GNU ld's map: each place of a program has its own limit", () => {
+  const mem = { read: 'ld-map', areas: [{ name: 'cartridge', at: '0x6000', sections: ['.text', '.data'], size: 8192 }, { name: 'program', at: '0xA000', sections: ['.text', '.data'], size: 24576 }, { name: 'data', sections: ['.data', '.bss'], size: 7040 }] };
+  assert.deepStrictEqual(M.validate(mem), []);
+  assert.match(M.validate({ read: 'ld-map', areas: [{ name: 'x', size: 5 }] })[0], /sections/);
+  const r = dir({ 'quest1.map': LD('a000', '2eb8', '8', '19fc'), 'hello.map': LD('6000', '11d0', '14', '124'), 'big.map': LD('6000', '2100', '14', '1f00'), 'else.map': LD('7000', '10', '0', '0') });
+  const use = (f) => M.check(mem, path.join(r, f)).map((x) => [x.area, x.used, x.level]);
+  assert.deepStrictEqual(use('quest1.map'), [['program', 11968, 'ok'], ['data', 6660, 'warning']]);
+  assert.deepStrictEqual(use('hello.map'), [['cartridge', 4580, 'ok'], ['data', 312, 'ok']]);
+  assert.deepStrictEqual(use('big.map'), [['cartridge', 8468, 'error'], ['data', 7956, 'error']]);
+  assert.throws(() => use('else.map'), /begins at \$7000/);
+});

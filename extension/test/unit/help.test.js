@@ -224,3 +224,49 @@ test('an EXE: what it takes in the memory, with BSS and stack', () => {
   assert.strictEqual(img.code.length, 0x230);
   assert.deepStrictEqual(relocate.segments(img, [0x12340]), [{ name: 'program', start: 0x12340, end: 0x12340 + 0x330 - 1 }]);
 });
+
+const t99 = require('../../src/cpu9900');
+const dt = (s, at = 0xA000) => cpuhelp.describe('TMS9900', words(s), 'ti99-4a', at);
+test('TMS9900: every word is an instruction of the book or none, the lengths and times of the data manual', () => {
+  let n = 0;
+  const size = new Map();
+  for (let op = 0; op < 65536; op++) {
+    const r = t99.decode([op >> 8, op & 255, 0x12, 0x34, 0x56, 0x78], 0xA000);
+    assert.ok(r && r.does && r.size >= 2 && r.size <= 6 && r.size % 2 === 0 && r.c > 0 && r.m > 0, op.toString(16));
+    if (!r.name) continue;
+    n++; size.set(r.size, (size.get(r.size) || 0) + 1);
+    assert.ok(t99.SET[r.name], r.name);
+  }
+  const l = cpuhelp.list('TMS9900', 'ti99-4a');
+  assert.deepStrictEqual([l.length, l.reduce((k, x) => k + x.forms[0].n, 0)], [70, n]);          // 69 instructions and NOP
+  for (const [w, c] of [['A0C1', '14 clocks + 4 for each slow one of 4'], ['8081', '14 clocks + 4 for each slow one of 3'], ['C820 2080 2082', '30 clocks + 4 for each slow one of 6'], ['D0B1', '20 clocks + 4 for each slow one of 6'], ['C0B1', '22 clocks + 4 for each slow one of 6'],
+    ['0A11', '14 clocks + 4 for each slow one of 3'], ['0A01', '22-52 clocks + 4 for each slow one of 4'], ['3441', '42 clocks + 4 for each slow one of 4'], ['3601', '44 clocks'], ['3641', '58 clocks'], ['3401', '60 clocks'], ['0300 0002', '16 clocks'], ['0420 A000', '34 clocks + 4 for each slow one of 7'],
+    ['1302', '8 clocks, 10 when it jumps; + 4 when its memory access is a slow one'], ['1000', '10 clocks'], ['0501', '12 clocks'], ['3C41', '92-124 clocks']]) assert.ok(dt(w).cycles.startsWith(c), `${w}: ${dt(w).cycles}`);
+});
+
+test('TMS9900: what an instruction does, its flags and addresses', () => {
+  for (const [w, name, form, does, flags] of [['C04B', 'MOV', 'R11,R1', 'copies R11 to R1', 'L> A> EQ'], ['C082', 'MOV', 'R2,R2', 'only sets the flags: how is R2 to 0?', 'L> A> EQ'], ['045B', 'B', '*R11', 'returns from the subroutine: jumps to the address in R11', ''],
+    ['D801 8C02', 'MOVB', 'R1,@>8C02', 'copies the high byte of R1 to the byte at >8C02', 'L> A> EQ OP'], ['6081', 'S', 'R1,R2', 'R2 = itself - R1', 'L> A> EQ C OV'], ['022A FFFE', 'AI', 'R10,>FFFE', 'takes 2 from R10', 'L> A> EQ C OV'],
+    ['C0A1 FFFC', 'MOV', '@>FFFC(R1),R2', 'copies the word at R1 - 4 to R2', 'L> A> EQ'], ['C0A1 0004', 'MOV', '@>0004(R1),R2', 'copies the word at R1 + 4 to R2', 'L> A> EQ'], ['DC72', 'MOVB', '*R2+,*R1+', 'copies the byte at R2 to the byte at R1; then R2 + 1; then R1 + 1', 'L> A> EQ OP'],
+    ['1F02', 'TB', '2', 'EQ = the CRU bit at R12 + 4', 'EQ'], ['1DFF', 'SBO', '-1', 'sets the CRU bit at R12 - 2 to 1', ''], ['3081', 'LDCR', 'R1,2', 'sends the lowest 2 bits of the high byte of R1 to the CRU, from the address in R12 on', 'L> A> EQ OP'], ['10FF', 'JMP', '>A000', 'jumps always', '']])
+    { const r = dt(w); assert.deepStrictEqual([r.name, r.form, r.does, r.flags], [name, form, does, flags], w); }
+  assert.deepStrictEqual([dt('C820 2080 2082').address, dt('C820 2080 2082').writes, dt('8820 2080 2082').writes], [0x2082, true, false]);
+  assert.match(dt('D801 8C00').note, /reads the place first/);
+  assert.match(dt('0340').note, /not for the TI-99/);
+  assert.deepStrictEqual([dt('0000').name, dt('0320').name, dt('C820 2080')], [null, null, null]);
+  for (const [n, s] of [['B', '04 5B              b *R11'], ['NOP', '10 00   jmp >0076'], ['MOVB', 'movb *R13,R9'], ['S', '60 81   s R1,R2']]) assert.ok(cpuhelp.same('TMS9900', n, s), s);
+  assert.ok(!cpuhelp.same('TMS9900', 'S', 'sb R1,R2') && !cpuhelp.same('TMS9900', 'MOV', 'D2 5D   movb *R13,R9'));
+  assert.ok(cpuhelp.longest('TMS9900') === 6 && !cpuhelp.fromMemory('TMS9900') && !cpuhelp.knows('TMS9995'));
+});
+
+test('the TI-99/4A page: calls of its ROM, CRU, the program from the map of GNU ld', () => {
+  assert.match(h.restart('ti99-4a', dt('06A0 000E').restart), /key routine/);
+  assert.strictEqual(h.restart('ti99-4a', dt('06A0 A100').restart), '');
+  assert.match(h.restart('ti99-4a', dt('2C41').restart), /free for a program/);
+  assert.strictEqual(h.where('ti99-4a', 0x8C02).name, 'Picture: write');
+  const seg = segments({ read: 'ld-map' }, '.text           0x0000a000     0x11ba\n .text          0x0000a000      0x100 x.o\n.data           0x00002080       0x14\n.bss            0x00002094      0x124\n');
+  assert.deepStrictEqual(seg, [{ name: '.data', start: 0x2080, end: 0x2093 }, { name: '.bss', start: 0x2094, end: 0x21B7 }, { name: '.text', start: 0xA000, end: 0xB1B9 }]);
+  const p = h.help('ti99-4a', { segments: seg, pc: 0x8300 });
+  assert.deepStrictEqual(p.map.filter((r) => r.yours || r.pc).map((r) => [r.name, r.yours, r.pc]), [['32K card, low part', '$2080-$21B7', ''], ['Small RAM', '', '$8300'], ['32K card, high part', '$A000-$B1B9', '']]);
+  assert.ok(p.calls === 'Calls' && p.restarts.length === 4 && p.ports.length === 2 && /Intern/.test(p.restarts[0].source.text));
+});

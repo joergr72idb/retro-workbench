@@ -28,7 +28,19 @@ works on its own, without the workbench.
   top of the workbench found a test gap in the newest-tag code and the `devkits/` link bug fixed in `v0.1.1`.
 - **Next:** the rest of the WSL test ([TEST-macos-windows.md](TEST-macos-windows.md)).
 
-## Newest: the Investigator (2026-12-29, release 0.1.11)
+## The TI-99/4A, the tenth machine (2027-01-01, not released yet)
+
+- **Inspector, (?) page, explained instructions, Investigator, Freeze and Restore** with the kit
+  [development-kit-ti99-4a-and-tipi](https://github.com/joergr72idb/development-kit-ti99-4a-and-tipi). In the emulator only; no real TI yet.
+- The help knows the TMS9900: all 65536 opcodes give the same name, length and operands as MAME's disassembler, the times are from TI's data manual of 1976, the
+  memory map from five books. Test: 200 steps, also through the console's ROM, each one going where the explanation says (`RWB_INSPECT=help RWB_HELP=ti tools/itest.sh`).
+- The Investigator found the test game's energy after three searches, disarmed the `MOV` that lowers it and brought it back; frozen in 0.05 s, restored in 0.1 s, also in an emulator
+  started later (`RWB_INSPECT=investigate_ti` and `freeze_ti tools/itest.sh`). **Disarm** works in programs from a disk or a TIPI; a cartridge is ROM.
+- The memory check reads the map of GNU ld (`ld-map`), with other limits for a cartridge and for a program from a disk. The kit does not describe its memory yet: a kit that does
+  cannot be used with release 0.1.28 or older.
+- Still missing: the kit in **Get kits**, its version tag, its setup on macOS.
+
+## The Investigator (2026-12-29, release 0.1.11)
 
 - For programs without a source, on the Atari XL first, as the Turbo Freezer XL did it on the real machine: find where a game
   keeps its lives, change them, find the instruction that takes them away, disarm it, and take everything back.
