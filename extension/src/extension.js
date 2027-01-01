@@ -1619,7 +1619,7 @@ async function openInspector(machine, goto) {
     const c = await mcpConnect(machine);
     return contentOf(await c.callTool(name, args, 30000));
   };
-  const bigEndian = /^68/.test(kit.desc.cpu || '');
+  const bigEndian = /^(68|TMS99)/.test(kit.desc.cpu || ''), intSize = /^68/.test(kit.desc.cpu || '') ? 4 : 2;
   insp.sign = /^80\d*86/.test(kit.desc.cpu || '') ? '0x' : '$';              // how the kit's server reads a hex address
   const placed = (auto) => placedNames(machine, insp, call, auto);
   /** The C line of an address: { file, line (from 0), code, name: "main.c:24" } or null. */
@@ -1910,7 +1910,7 @@ async function openInspector(machine, goto) {
       }
       if (m.cmd === 'watch') { await showWatch(m.auto); return; }
       if (m.cmd === 'watchadd' || m.cmd === 'watchdel') {
-        if (m.cmd === 'watchadd') insp.watch.push({ expr: m.expr, size: m.size === 'int' ? (bigEndian ? 4 : 2) : m.size }); else insp.watch.splice(m.index, 1);
+        if (m.cmd === 'watchadd') insp.watch.push({ expr: m.expr, size: m.size === 'int' ? intSize : m.size }); else insp.watch.splice(m.index, 1);
         await ctx.workspaceState.update(`watch:${machine}`, insp.watch.map((w) => ({ expr: w.expr, size: w.size })));
         await showWatch();
         return;

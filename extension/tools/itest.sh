@@ -18,9 +18,10 @@
 #   RWB_SERVER=highscore (chat, turns) tools/itest.sh   New project with that server on all machines (RWB_MACHINES=c64,cpc: only these)
 #   RWB_STEPS='New project' tools/itest.sh   only the steps whose name matches (a regular expression)
 #   RWB_VSIX=../dist/retro-workbench-0.1.12.vsix tools/itest.sh   the same tests on the installed package
+#   RWB_VISIBLE=1 tools/itest.sh             in a window on the desktop (else on a screen of its own nobody sees, with Xvnc or Xvfb)
 set -e
 case "$1" in
-    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,/^set -e/{/^#/p}' "$0"; exit 0 ;;
     -*) echo "itest: unknown option $1 (the only argument is a work folder)" >&2; exit 2 ;;
 esac
 EXT=$(cd "$(dirname "$0")/.." && pwd)
@@ -182,6 +183,22 @@ cat > "$W/project/retroworkbench.json" <<JSON
 }
 JSON
 printf '{ "retroWorkbench.kitFolders": ["%s"], "retroWorkbench.searchNearProject": false }\n' "$FAMILY" > "$W/project/.vscode/settings.json"
+fi
+# a screen of its own: the test's windows do not take the focus from whoever works here
+HIDDEN=
+if [ -z "$RWB_VISIBLE" ] && [ "$(uname)" = Linux ]; then
+    N=77
+    while [ -e "/tmp/.X11-unix/X$N" ] || [ -e "/tmp/.X$N-lock" ]; do N=$((N + 1)); done
+    if command -v Xvnc > /dev/null; then Xvnc ":$N" -geometry 1600x1000 -depth 24 -rfbport -1 -nolisten tcp > "$W/screen.log" 2>&1 & HIDDEN=$!
+    elif command -v Xvfb > /dev/null; then Xvfb ":$N" -screen 0 1600x1000x24 -nolisten tcp > "$W/screen.log" 2>&1 & HIDDEN=$!
+    else echo "itest: no Xvnc and no Xvfb: VS Code opens on the desktop"; fi
+fi
+if [ -n "$HIDDEN" ]; then
+    trap 'kill "$HIDDEN" 2> /dev/null || true' EXIT
+    for _ in 1 2 3 4 5 6 7 8 9 10; do [ -e "/tmp/.X11-unix/X$N" ] && break; sleep 0.3; done
+    kill -0 "$HIDDEN" 2> /dev/null || { echo "itest: the hidden screen did not start (RWB_VISIBLE=1: on the desktop)"; cat "$W/screen.log"; exit 1; }
+    export DISPLAY=":$N" XDG_SESSION_TYPE=x11
+    unset WAYLAND_DISPLAY
 fi
 # RWB_SCREENSHOT=file.png (with RWB_PROJECT): VS Code as an X11 window (Xwayland), the Retro
 # Workbench view + project file + shots panel, captured with ImageMagick's import

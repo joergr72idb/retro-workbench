@@ -75,7 +75,7 @@ async function one(api, m) {
     }
     if (caps.setRegister) {
       // one register to another value and back; the program counter stays
-      const set = last('regs').set, one = set.find((r) => /^(a|d3|bx)$/i.test(r.name)), pc = set.find((r) => /^pc$/i.test(r.name)).value;
+      const set = last('regs').set, one = set.find((r) => /^(a|d3|bx|r5)$/i.test(r.name)), pc = set.find((r) => /^pc$/i.test(r.name)).value;
       const now = (n) => last('regs').set.find((r) => r.name.toLowerCase() === n.toLowerCase()).value;
       const other = parseInt(one.value.slice(1), 16) === 0x5A ? 0x33 : 0x5A;
       await ask({ cmd: 'setreg', name: one.name, value: String(other) }, 'regs');
@@ -120,6 +120,14 @@ async function one(api, m) {
       await insp.handle({ cmd: 'continue' });
       hit = null;
       for (let i = 0; i < 40 && !hit; i++) { await sleep(250); hit = found(); }
+      // a compiler can spread a line over several places (GCC for the TI): on to the one where it begins
+      const begins = (/\$[0-9A-F]{4,}/.exec(lbp.text) || [''])[0];
+      for (let n = 0; n < 3 && hit && begins && !hit.text.includes(begins); n++) {
+        insp.posted.length = 0;
+        await insp.handle({ cmd: 'continue' });
+        hit = null;
+        for (let i = 0; i < 40 && !hit; i++) { await sleep(250); hit = found(); }
+      }
       assert.strictEqual(hit && hit.line && `${hit.line.name} ${hit.line.code}`, `main.c:${ADD} score += step;`, `breakpoint on a line: ${JSON.stringify(hit)}`);
       log.push(`on a line: ${lbp.text.split('\n')[0]}; ${hit.text}, ${hit.line.name}: ${hit.line.code}`);
       await insp.handle({ cmd: 'bpclear' });
