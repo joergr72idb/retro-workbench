@@ -1,4 +1,4 @@
-/* The program of the Chips tests on the Apple II, the PC, the QL and the ZX Spectrum (chips_four.js), a project's core/main.c:
+/* The program of the Chips tests on the Apple II, the PC, the QL, the ZX Spectrum and the TI-99/4A (chips_four.js), a project's core/main.c:
  * set_chips() writes known values, slide() changes something again and again. */
 #include "retro_platform.h"
 
@@ -42,6 +42,20 @@ void set_chips(void)
 void slide(void)
 {
     *(volatile unsigned char *)0x28037L = 1 + (v & 63);         /* the network station */
+}
+#elif defined(__TMS9900__) || defined(__tms9900__)
+#include <vdp.h>
+#include <sound.h>
+void set_chips(void)
+{
+    SOUND(0x8E); SOUND(0x0F); SOUND(0x9A);      /* tone 1: 111861 Hz / 254, 20 dB below the loudest */
+}
+void slide(void)
+{
+    VDP_INT_DISABLE;
+    VDP_SET_REGISTER(7, v & 15);                /* the border */
+    VDP_INT_ENABLE;
+    SOUND(0xBF);                                /* tone 2 stays silent */
 }
 #else                                           /* ZX Spectrum */
 #include <stdlib.h>

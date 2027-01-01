@@ -39,7 +39,7 @@ Prompt & Solder badge and four steps - kits, project, build and shot); later thr
 ![The Get Started page: four steps and the Prompt & Solder badge](../docs/images/workbench-get-started.png)
 
 **Get kits** (the view's `...` menu, the empty view, a target machine without a kit, or the
-command palette, 2026-12-22): a list of the nine public kits not found yet; the chosen ones are
+command palette, 2026-12-22): a list of the ten public kits not found yet; the chosen ones are
 cloned from GitHub (`git clone`, never asking for a password) next to the open folder, into a kit
 folder of the settings, or into a chosen folder, which is then added to
 `retroWorkbench.kitFolders`. A folder of that name that is there already is left alone.
@@ -114,9 +114,9 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
   themselves. **Watch** keeps a list of variables per machine (name or address, `int` or 1 to 16 bytes, hex and
   decimal in the machine's byte order), refreshed at every stop or every second, changes in colour.
   Names (`score`, `score+1`, `main`) come from the program's label file or map; they work on
-  all nine machines. The Amiga, Atari ST, QL and PC load a program anywhere in memory: the
+  all ten machines. The Amiga, Atari ST, QL and PC load a program anywhere in memory: the
   inspector looks it up in the system's own process list, compares the code with the program file and
-  counts from there. Static variables are known on the ZX Spectrum, and on the C64, Atari XL, Apple II, ST and PC (projects
+  counts from there. Static variables are known on the ZX Spectrum and the TI-99/4A, and on the C64, Atari XL, Apple II, ST and PC (projects
   made since 2026-12-28; older ones know the names used in more than one file, an older QL project
   none: it needs `-ms` in its `qcc` line), not on the Amiga, CPC and QL.
   **The C line** (2026-12-29) comes from `build/NAME.lines`, which the kits' `tools/clines.py` writes at every build of
@@ -125,7 +125,7 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
   builds into its caller has its lines there too. A breakpoint on a line is set at every separate piece of its code: in both places then, and
   for a loop in front of it and in every round (a `for` line can stop twice a round). No lines in the ROM,
   in libraries and with vbcc on the Amiga; the Amiga has breakpoints and steps with its kit from `v1.9` on (FS-UAE has to be built again: `tools/setup-linux.sh fs-uae`).
-  **The Investigator** (Atari XL 2026-12-29, C64 2026-12-30 with its kit from `v1.11` on, ZX Spectrum, CPC and Apple II the same day, Atari ST, Amiga, QL and PC 2026-12-31) is for programs without a source, as the Turbo Freezer once was. Search for a value
+  **The Investigator** (Atari XL 2026-12-29, C64 2026-12-30 with its kit from `v1.11` on, ZX Spectrum, CPC and Apple II the same day, Atari ST, Amiga, QL and PC 2026-12-31, TI-99/4A 2027-01-01) is for programs without a source, as the Turbo Freezer once was. Search for a value
   you see on the screen (3 lives), lose one, **Search on** for 2, until a few places are left; a value the screen does not show
   (an energy bar) begins with *unknown* and goes on with *went down*, *stayed the same* and so on. **Change** writes `=9` (a value) or `A9 00 EA`
   (bytes); if the screen does not follow, it was a copy: **Undo**, and try the next place. **Who writes?** stops the machine at the
@@ -147,6 +147,8 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
   `CLR`, which sets the flags as a 0 would; `MOVE` to an address register, jumps, returns and the stack have no **Disarm**. A program may lie somewhere else after the next start, and its values with it.
   A state of the QL with an open file or serial line comes back only while that is still open.
   On the **PC** (kit from `v1.12` on, nothing to build) addresses are linear, `0x27B76`, and the low byte comes first. `read:` works. There is no Freeze and Restore: 86Box cannot save its state.
+  On the **TI-99/4A** (kit from `v1.0` on) the high byte comes first, as on the 68000 machines: search with **2 bytes** too. `read:` works, and Freeze and Restore. **Disarm** works in programs from a disk or a TIPI;
+  a cartridge is ROM and cannot be changed.
   On the **ZX Spectrum** (kit from `v1.13` on, its Fuse built again) and the **CPC** (kit from `v1.9` on, nothing to build) the processor is a Z80: a load of one byte (`LD A,(HL)`) has no room for
   a 0, so it becomes `XOR A`, which changes the flags too, and the button says so; loads into other registers with one byte, `PUSH`/`POP`, `EX`, `RST`, `IN` and jumps have no **Disarm**. A subroutine that
   takes its parameters off the stack itself must not be disarmed at its `CALL`: **Freeze** before you try. The Spectrum's ROM is not searched. On the CPC the ROMs lie over RAM and the
@@ -171,7 +173,9 @@ The **Retro Workbench** icon in the activity bar (the robot of the badge) opens 
   picture; a tone's pitch cannot be read back, and **Who writes?** is only at the BIOS's variables, 86Box does not stop at ports. On the **QL** (from `v1.12` on): what QDOS notes of the two
   chips; not the sound and the serial speed, which sQLux does itself. On the **ZX Spectrum** (from `v1.12` on): border, speaker and MIC of port `$FE`, the Spectranet's paging and its
   network chip, some system variables. Nothing to build for the four.
-  **Registers can be changed** (Atari XL from `v1.12` on, Amiga from `v1.11` on, C64 from `v1.10` on, Atari ST from `v1.10` on, PC from `v1.11` on, Apple II, QL) while the machine stands still: pick one under the registers, type `$10`, `16`, or for the program
+  On the **TI-99/4A** (kit from `v1.0` on): the picture chip's eight registers, the sound chip with the pitch of each voice, and what the console's ROM notes in its small RAM (`R7 $F4: border dark blue`).
+  The registers have no addresses: **Who writes?** stops at `write:R7`.
+  **Registers can be changed** (Atari XL from `v1.12` on, Amiga from `v1.11` on, C64 from `v1.10` on, Atari ST from `v1.10` on, PC from `v1.11` on, Apple II, QL, TI-99/4A) while the machine stands still: pick one under the registers, type `$10`, `16`, or for the program
   counter also a name or `main.c:24`, **Set**. **Go here** beside an instruction sets the program counter to it: what is in between is
   left out once, where **Disarm** leaves it out for good. Go here does not repair the stack: stay inside the same function.
   The Investigator's program needs no source and no build: `"machines": { "atari-xl": { "program": "GAME.xex" } }` in a project file is enough; a disk image
@@ -290,7 +294,7 @@ GitHub repository.
 
 ```sh
 python3 -I tools/package.py
-code --install-extension ../dist/retro-workbench-0.1.28.vsix
+code --install-extension ../dist/retro-workbench-0.1.29.vsix
 ```
 
 Raise `version` in `package.json` for a new release: VS Code installs a .vsix over an older
@@ -436,10 +440,10 @@ New project, step by step: where it goes, the machines, the result (the project 
 ```sh
 tools/test.sh      # unit tests: kits, project file, command filling, runner, MCP client, panel
 tools/itest.sh     # in a real VS Code: 4 machines built and shot, MCP against a running C64 emulator
-RWB_INSPECT=chips tools/itest.sh   # the Chips panel and changed registers (also: chips_amiga, chips_c64, chips_st, chips_apple2, chips_pc, chips_ql, chips_zx, investigate, freeze, help)
+RWB_INSPECT=chips tools/itest.sh   # the Chips panel and changed registers (also: chips_amiga, chips_c64, chips_st, chips_apple2, chips_pc, chips_ql, chips_zx, chips_ti, investigate, freeze, help)
 RWB_INSPECT=updates tools/itest.sh # old kits and an old workbench go to newer versions (clones of its own; needs the network)
 RWB_PROJECT=../../my-game tools/itest.sh   # a real project: every target built and shot
-RWB_VSIX=../dist/retro-workbench-0.1.28.vsix tools/itest.sh   # the same on the installed package
+RWB_VSIX=../dist/retro-workbench-0.1.29.vsix tools/itest.sh   # the same on the installed package
 tools/tour.sh ../docs/images/new   # the docs' screenshots, from real runs (see below)
 ```
 
@@ -467,7 +471,7 @@ project, three hidden emulators at a time (about a minute); its `core/main.c` ha
 
 ## Status
 
-Version 0.1.28 (2026-12-31). Everything above works on Linux with all nine kits; macOS (Apple Silicon)
+Version 0.1.29 (2027-01-01). Everything above works on Linux with all ten kits, the TI-99/4A's in the emulator only; macOS (Apple Silicon)
 was tested with earlier versions, Windows (WSL2) in part: install, Get kits and the kits' setups. The upload to the
 M4 card runs on a real CPC 6128 (2026-12-29). What is new and what is still open:
 [docs/FEATURES.md](../docs/FEATURES.md).

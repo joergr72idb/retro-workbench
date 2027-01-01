@@ -9,7 +9,8 @@ format and the notes from writing it; the files themselves live in the kits.
 
 The 9th kit, **Commodore Amiga** (`development-kit-amiga-and-fujinet`, 2026-12-17, machine `amiga`),
 carries its file from the start: FujiNet on the serial port (FujiBus to FujiNet-PC's RS232 build),
-with the key core and an MCP server (`amiga`, `tools/amiga_mcp.py`).
+with the key core and an MCP server (`amiga`, `tools/amiga_mcp.py`). The 10th, the **TI-99/4A** (`development-kit-ti99-4a-and-tipi`,
+2027-01-01, machine `ti99-4a`), too: TIPI in MAME, and an MCP server (`tools/ti_mcp.py`).
 
 Every path in a file is relative to the kit folder.
 
@@ -17,7 +18,7 @@ Every path in a file is relative to the kit folder.
 
 **Required** (decision 3 in [CONCEPT.md](../CONCEPT.md), 2026-12-17): `retrokit`, `kit`, `machine`, `name`,
 `setup`, `program` (`formats`, `give_as`), `commands` (`check`, `build`, `run`, `shot`), `shot` (`outputs`,
-`shot_ms`). Everything else is optional. All nine kits' files have the required fields.
+`shot_ms`). Everything else is optional. All ten kits' files have the required fields.
 
 | Field | Meaning |
 |---|---|
@@ -58,7 +59,7 @@ An area is an address range (`start`, `end` = the first address the program may 
 | `sdcc-map` | the sdldz80 map | `s__STACK` + `l__STACK` | CPC |
 | `z88dk-map` | the z88dk map (`-m`) | `__BSS_END_tail` | ZX Spectrum |
 | `watcom-map` | the wlink map (`option map`) | `code` = CODE class segments, `data` = DGROUP | PC |
-| `ld-map` | the map of GNU ld (`-Map`), from the release after 0.1.28 on | the area's `sections` together; `at`: only for programs whose `.text` begins there | TI-99/4A |
+| `ld-map` | the map of GNU ld (`-Map`), from release 0.1.29 on | the area's `sections` together; `at`: only for programs whose `.text` begins there | TI-99/4A |
 | `tos-header` | the program | text + data + BSS from the TOS header | Atari ST |
 | `hunk-header` | the program | all hunks from the hunk header | Amiga |
 | `qdos-xtcc` | the program | code + the C68 dataspace (XTcc trailer) | QL |
@@ -137,8 +138,8 @@ decide before the format is fixed:
 
 10. **Setup for macOS in all nine kits** (since 2026-12-26: Atari ST, PC, QL, ZX and Amiga followed
     the first four). The Amiga kit builds GCC 6.5 from amiga-gcc on both systems since `v1.3`
-    (vbcc is optional on Linux and has no macOS build). `setup.macos` may still be `null` in a new kit.
-11. **ROMs:** only the PC kit cannot start without ROMs the user brings (IBM AT BIOS); the Atari
+    (vbcc is optional on Linux and has no macOS build). `setup.macos` may still be `null` in a new kit, as in the TI-99/4A's.
+11. **ROMs:** the PC kit (IBM AT BIOS) and the TI-99/4A kit (console ROM and GROMs) cannot start without ROMs the user brings; the Atari
     XL and Atari ST kits fall back to free ROMs (AltirraOS, EmuTOS).
 12. **Network:** the QL kit has none yet (`network.hardware` is `none yet`): an extension must not
     offer network features for it.
@@ -209,9 +210,10 @@ The kits keep their own copy so that each one works alone.
 | QL | `platforms/ql` | `build/ql/NAME` | a C68 console window, 60 x 25 |
 | ZX Spectrum | `platforms/zx-spectrum` | `NAME.tap` | text through the ROM's RST 16 (z88dk's `fputc_cons_rom_rst`: 32 columns, readable in `shot.txt`; z88dk's own console uses a 64-column font); EDIT = ESC (BREAK arrives as a space) |
 | Amiga | `platforms/amiga` | `build/NAME` | a screen of its own, 80 x 25 (Kickstart 2.0); `rp_exit` waits for a key (the screen goes away) |
+| TI-99/4A | `platforms/ti99-4a` | `NAME1` (an EA5 program file, capitals; `NAME2`, ... beside it when it is bigger than 8 KB) | 32 x 24; at most 128 different coloured or own characters on the screen at a time |
 
 Joystick (`rp_stick`, `rp_fire`): C64 port 2, CPC joystick 0, Atari XL port 1, Apple II paddles 0/1 +
-button 0, Atari ST joystick port, Amiga port 2, QL CTL1 (wired to the cursor keys and SPACE), PC game
+button 0, Atari ST joystick port, Amiga port 2, TI joystick 1, QL CTL1 (wired to the cursor keys and SPACE), PC game
 port or the cursor keys and SPACE held, ZX Spectrum Kempston or the keys 5 6 7 8 and 0. On the last
 three those keys are also typed.
 

@@ -35,10 +35,11 @@ Then get a **kit** for each machine you want. A kit is a folder with that machin
 1. Open a folder for your projects and click the robot in the bar on the left: the **Machines** view.
 2. In the view's `...` menu choose **Get kits**, tick the machines and say where the kits should go. Next to your
    projects is best.
-3. Say yes to the setup. It builds the tools in a terminal, once, from a minute to about half an hour per kit. If a
+3. Say yes to the setup. It builds the tools in a terminal, once, from a minute to about half an hour per kit, for the TI-99/4A more than an hour. If a
    system package is missing, it prints the command to install it.
 
-The kit is finished when its line in the view says **ready**. All nine kits take about 16 GB, so start with one or two.
+The kit is finished when its line in the view says **ready**. All ten kits take about 24 GB, so start with one or two.
+The TI-99/4A also needs the ROMs of a real console, from your own files; its kit's README says how.
 This handbook uses the **C64** and the **Atari ST**, because they disagree in an interesting way.
 
 ## 2. Your first program
@@ -213,11 +214,12 @@ For the other end, put a file `HELLO.TXT` into a new folder `server/` of your pr
 The server is now the first line under your project, with **Start** and **Stop**. Verify starts and stops it by itself.
 
 The emulators have the machine's network hardware built in, for example a FujiNet or the CPC's M4 board, so the same program
-runs on the real machine later. Four machines need something extra:
+runs on the real machine later. Five machines need something extra:
 
-- **CPC, ZX Spectrum, QL:** one more download. The build stops and says which one.
+- **CPC, ZX Spectrum, QL, TI-99/4A:** one more download. The build stops and says which one.
+- **TI-99/4A:** its emulated network card, a TIPI, has a setup of its own: `tools/setup-tipi.sh` in the kit.
 - **Atari ST:** it reaches your computer as `10.0.2.2` instead of `127.0.0.1`.
-- **Atari ST and QL:** they need their own commands for Run and Shot. **New project** writes them if you choose a server there.
+- **Atari ST, QL and TI-99/4A:** they need their own commands for Run and Shot. **New project** writes them if you choose a server there.
 
 ### Start with a finished server
 
@@ -274,7 +276,7 @@ Click the magnifying glass on the machine, then **Start emulator**. To get more 
 
 - **For a bar without a number**, begin with *unknown*, then go on with *went down* or *stayed the same*.
 - **Before you try something risky**, click **Freeze**. **Restore** brings the whole machine back, even tomorrow.
-- **On the Atari ST, Amiga, QL and PC**, also search with **2 bytes**.
+- **On the Atari ST, Amiga, QL, PC and TI-99/4A**, also search with **2 bytes**.
 
 All changes are in the emulator's memory only. The file is never changed.
 
@@ -312,17 +314,19 @@ and passwords. Nothing is sent: you decide who gets it.
 
 ## 10. What works where
 
-Building, Run, Verify, tests, the inspector with C lines, `rp_` calls and the network work on all nine machines. These parts
+Building, Run, Verify, tests, the inspector with C lines, `rp_` calls and the network work on all ten machines. These parts
 don't:
 
-| | Atari XL | C64 | Apple II | CPC | ZX Spectrum | Atari ST | Amiga | QL | PC |
-|---|---|---|---|---|---|---|---|---|---|
-| Names of `static` variables | yes | yes | yes | - | yes | yes | - | - | yes |
-| Instructions explained in the listing | yes | yes | yes | yes | yes | yes | yes | yes | - |
-| Change registers | yes | yes | yes | - | - | yes | yes | yes | yes |
-| Stop when something is read (`read:`) | yes | yes | yes | yes | yes | - | - | - | yes |
-| Chips | yes | yes | yes | - | yes | yes | yes | yes | yes |
-| Freeze and Restore | yes | yes | yes | - | yes | yes | yes | yes | - |
-| Network on real hardware | tested | tested | not yet | tested | not yet | not yet | not yet | emulator only | tested |
+| | Atari XL | C64 | Apple II | CPC | ZX Spectrum | Atari ST | Amiga | QL | PC | TI-99/4A |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Names of `static` variables | yes | yes | yes | - | yes | yes | - | - | yes | yes |
+| Instructions explained in the listing | yes | yes | yes | yes | yes | yes | yes | yes | - | yes |
+| Change registers | yes | yes | yes | - | - | yes | yes | yes | yes | yes |
+| Stop when something is read (`read:`) | yes | yes | yes | yes | yes | - | - | - | yes | yes |
+| Chips | yes | yes | yes | - | yes | yes | yes | yes | yes | yes |
+| Freeze and Restore | yes | yes | yes | - | yes | yes | yes | yes | - | yes |
+| Network on real hardware | tested | tested | not yet | tested | not yet | not yet | not yet | emulator only | tested | not yet |
 
-As of version 0.1.28. The [reference](../extension/README.md) has the details, and [FEATURES.md](FEATURES.md) says what is still open.
+The TI-99/4A's kit is the newest: it runs on Linux only and has not met a real TI yet.
+
+As of version 0.1.29. The [reference](../extension/README.md) has the details, and [FEATURES.md](FEATURES.md) says what is still open.

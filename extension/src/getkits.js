@@ -22,6 +22,7 @@ const CATALOG = [
   { machine: 'pc', name: 'IBM PC/AT with FujiNet', folder: 'development-kit-pc-and-fujinet' },
   { machine: 'ql', name: 'Sinclair QL', folder: 'development-kit-ql-and-fujinet' },
   { machine: 'zx-spectrum', name: 'ZX Spectrum with Spectranet', folder: 'development-kit-zx-spectrum-and-spectranet' },
+  { machine: 'ti99-4a', name: 'TI-99/4A with TIPI', folder: 'development-kit-ti99-4a-and-tipi' },
 ].map((e) => ({ ...e, url: `${BASE}${e.folder}.git` }));
 
 /**

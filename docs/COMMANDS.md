@@ -2,9 +2,9 @@
 
 Every kit has a small MCP server (`tools/*_mcp.py`) in front of its emulator. The workbench's inspector and AI agents
 such as Claude Code talk to these servers, never to an emulator directly. This page lists the names the servers
-share. It is for anyone who changes a kit's server or adds a tenth machine.
+share. It is for anyone who changes a kit's server or adds a machine.
 
-As of 2026-12-29, read from the nine running servers' own lists (`tools/list`). If this page and a server disagree, the server is right.
+As of 2027-01-01, read from the ten running servers' own lists (`tools/list`). If this page and a server disagree, the server is right.
 
 ## Rules
 
@@ -15,7 +15,7 @@ As of 2026-12-29, read from the nine running servers' own lists (`tools/list`). 
 4. **Addresses are text**: `$2000` or `0x2000`. Most servers also take names from the program's symbols.
 5. **A refusal is an error** (`isError`) that says what to do: "the Atari is running: pause first".
 
-## On all nine machines
+## On all ten machines
 
 | Command | Arguments | What it does |
 |---|---|---|
@@ -46,24 +46,24 @@ As of 2026-12-29, read from the nine running servers' own lists (`tools/list`). 
 
 | Command | Machines | Notes |
 |---|---|---|
-| step over a call | all | `step` with `mode: over` on Amiga, Apple II, Atari XL, C64; with `over: true` on ST, PC, QL, ZX; `step_over` on the CPC |
-| step out of a function | Amiga, Apple II, Atari XL, C64, CPC | `step` with `mode: out`; `step_out` on the CPC |
+| step over a call | all | `step` with `mode: over` on Amiga, Apple II, Atari XL, C64, TI; with `over: true` on ST, PC, QL, ZX; `step_over` on the CPC |
+| step out of a function | Amiga, Apple II, Atari XL, C64, CPC, TI | `step` with `mode: out`; `step_out` on the CPC |
 | `start_program` (`break_at`) | Apple II, ST, Atari XL, C64, QL | starts the program and stops at `main`. PC: `run_program`, CPC: `load_file` |
-| `load_labels` (`path`) | Apple II, Atari XL, C64 | the program's names. ST, QL, CPC: `load_symbols`; PC, ZX: `load_map` |
-| `joystick` (`direction`, `frames`) | Amiga, Apple II, Atari XL, C64 | fire: `fire: true` on Atari XL and C64 |
-| `set_register` (`name`, `value`) | Amiga, Apple II, Atari ST, Atari XL, C64, PC, QL | only while stopped. CPC: `set_registers` with `regs`, several at once |
+| `load_labels` (`path`) | Apple II, Atari XL, C64 | the program's names. ST, QL, CPC: `load_symbols`; PC, ZX, TI: `load_map` |
+| `joystick` (`direction`, `frames`) | Amiga, Apple II, Atari XL, C64, TI | fire: `fire: true` on Atari XL, C64 and TI |
+| `set_register` (`name`, `value`) | Amiga, Apple II, Atari ST, Atari XL, C64, PC, QL, TI | only while stopped. CPC: `set_registers` with `regs`, several at once |
 | stop when memory is written | all | `breakpoint` with `watch`, see below |
-| `history` | Atari XL, C64 | the last instructions. Apple II: `trace` |
+| `history` | Atari XL, C64, TI | the last instructions. Apple II: `trace` |
 | `monitor` (`command`) | Apple II, Atari XL, C64 | the emulator's own commands. ST: `debug`, CPC: `api_command` |
 | `wait_for_text` (`text`, `timeout_ms`) | Amiga, PC | waits until a text is on the screen |
-| `freeze`, `restore` (`path`) | Atari XL, C64 | the whole machine into a file and back |
+| `freeze`, `restore` (`path`) | all but the CPC and the PC | the whole machine into a file and back |
 | `chips` | all but the CPC | what was written into the hardware registers, with its meaning; the Amiga adds `by`: who wrote it last (`cpu` or `copper`), where, in which line, how often. A value in two registers has `address` and `last` (C64) |
 
-**Stopping at memory:** `breakpoint` with `watch: "write:$D000"`, on all nine machines (since 2026-12-29). What else it takes:
+**Stopping at memory:** `breakpoint` with `watch: "write:$D000"`, on all ten machines (since 2026-12-29). What else it takes:
 
 | Machine | |
 |---|---|
-| Atari XL, C64, PC, ZX, CPC | also `read:` and `access:`. ZX: also a port, `write:port $FE` |
+| Atari XL, C64, PC, ZX, CPC, TI | also `read:` and `access:`. TI: also a register of the picture chip, `write:R1`. ZX: also a port, `write:port $FE` |
 | Apple II | also `read:`. At a soft switch that a read switches too, `write:` stops at both |
 | Amiga, ST, QL | only `write:`. It stops *after* the value there has changed; `size` 1, 2 or 4 bytes, 4 without it (at an odd address 1), as a C `int` there has its low byte last. On the Amiga also a chip's register (`write:$DFF180`): every write counts, the copper's too. On the ST a register of the sound chip too, by its number (`write:R7`, `write:R0-R1`): it stops when the register is selected and when it is written |
 

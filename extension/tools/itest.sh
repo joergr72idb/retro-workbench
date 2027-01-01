@@ -10,7 +10,7 @@
 #   RWB_INSPECT=chips tools/itest.sh         the Chips panel and changed registers
 #   RWB_INSPECT=chips_amiga tools/itest.sh   the same panel on the Amiga: known values, the copper, who wrote what
 #   RWB_INSPECT=chips_c64 tools/itest.sh     and on the C64: the SID, a sprite, what only VICE knows
-#   RWB_INSPECT=chips_apple2 (chips_pc, chips_ql, chips_zx) tools/itest.sh   and on the other four, with one program for all
+#   RWB_INSPECT=chips_apple2 (chips_pc, chips_ql, chips_zx, chips_ti) tools/itest.sh   and on the other five, with one program for all
 #   RWB_INSPECT=chips_st tools/itest.sh      and on the Atari ST: colours, the sound chip, the timers' start values
 #   RWB_INSPECT=help tools/itest.sh         the (?) page and the explained instructions on the Atari XL, C64 and Apple II
 #   RWB_INSPECT=help RWB_HELP=z80 tools/itest.sh   the same on the CPC and the ZX Spectrum (RWB_HELP=68000: Atari ST, Amiga, QL; RWB_HELP=ti: TI-99/4A; RWB_HELP=pc)
@@ -19,6 +19,7 @@
 #   RWB_STEPS='New project' tools/itest.sh   only the steps whose name matches (a regular expression)
 #   RWB_VSIX=../dist/retro-workbench-0.1.12.vsix tools/itest.sh   the same tests on the installed package
 #   RWB_VISIBLE=1 tools/itest.sh             in a window on the desktop (else on a screen of its own nobody sees, with Xvnc or Xvfb)
+#                      The CPC needs it: its emulator hangs on TightVNC's Xvnc, which has no RANDR and no GLX
 set -e
 case "$1" in
     -h|--help) sed -n '2,/^set -e/{/^#/p}' "$0"; exit 0 ;;
@@ -95,6 +96,7 @@ case "$RWB_INSPECT" in
     chips_pc) M=pc; KIT=development-kit-pc-and-fujinet; P=chips.img ;;
     chips_ql) M=ql; KIT=development-kit-ql-and-fujinet; P=build/ql/chips ;;
     chips_zx) M=zx-spectrum; KIT=development-kit-zx-spectrum-and-spectranet; P=chips.tap ;;
+    chips_ti) M=ti99-4a; KIT=development-kit-ti99-4a-and-tipi; P=CHIPS1 ;;
     chips_st) M=atari-st; KIT=development-kit-atari-st-and-sting; P=build/CHIPS.TOS ;;
     *) M= ;;
 esac

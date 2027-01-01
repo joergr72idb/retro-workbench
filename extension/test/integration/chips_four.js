@@ -1,4 +1,4 @@
-// RWB_INSPECT=chips_apple2, chips_pc, chips_ql, chips_zx (tools/itest.sh): the Chips panel on the four machines whose panels show what is
+// RWB_INSPECT=chips_apple2, chips_pc, chips_ql, chips_zx, chips_ti (tools/itest.sh): the Chips panel on the five machines whose panels show what is
 // known of write-only registers, with one program for all (chips_four.c).
 'use strict';
 const assert = require('assert');
@@ -15,6 +15,7 @@ const SPEC = {
   ql: { machine: 'ql', wrote: { 'Repeat after': ['$0019', /= 500 ms/], 'Caps lock': ['$FF00', /^on$/] }, slides: 'Network', stop: /SV_NETNR \(\$028037\) has changed/, set: ['d3', '$12345678'], bad: ['pc', '$20001'], flag: 'C' },
   zx: { machine: 'zx-spectrum', wrote: { REPDEL: ['$14', /400 ms/], ATTR_P: ['$4E', /^new text: ink yellow, paper blue, bright/], 'Paged in': ['no', /Spectrum's ROM/] },
     slides: 'Port $FE', by: /in asm_outp/, stop: /port \$FE \(the ULA\) is written/ },
+  ti: { machine: 'ti99-4a', wrote: { 'Tone 1': ['$0FE', /^440 Hz \(A4\), 20 dB/], R3: ['$0E', /\$0380/], R4: ['$01', /\$0800/] }, slides: 'R7', stop: /VDP register 7 is written/, also: ['$8400', /8400|sound/], set: ['r1', '$1234'], bad: ['r1', '$12345'] },
 };
 
 module.exports = async function chipsFour(api, step, which) {

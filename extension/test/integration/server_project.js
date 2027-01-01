@@ -1,6 +1,6 @@
 // The project New project makes with a server, for tools/itest.sh (RWB_SERVER=highscore|chat|turns, RWB_MACHINES=c64,cpc for
 // only some): node server_project.js KIND FOLDER FAMILY. FAMILY has the kits, and for the network of the QL and the
-// ZX Spectrum also fujinet-ql and fujinet-network-zx-spectrum; without them these two are left out.
+// ZX Spectrum also fujinet-ql and fujinet-network-zx-spectrum, for the TI's fujinet-network-ti99-4a; without them these are left out.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -9,7 +9,7 @@ const kits = require('../../src/kits');
 const { run } = require('../../src/runner');
 
 const [, , kind, root, family] = process.argv;
-const NEEDS = { ql: 'fujinet-ql', 'zx-spectrum': 'fujinet-network-zx-spectrum' };
+const NEEDS = { ql: 'fujinet-ql', 'zx-spectrum': 'fujinet-network-zx-spectrum', 'ti99-4a': 'fujinet-network-ti99-4a' };
 (async () => {
   const only = (process.env.RWB_MACHINES || '').split(',').filter(Boolean);
   const list = np.newKits(fs.readdirSync(family).filter((d) => d.startsWith('development-kit-')).map((d) => kits.readKit(path.join(family, d))).filter(Boolean))

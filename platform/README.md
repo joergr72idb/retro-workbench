@@ -2,7 +2,7 @@
 
 **What is in use (2026-12-28):** the kits' `make new` gives every new project a part of this draft,
 the file [../template/core/retro_platform.h](../template/core/retro_platform.h), with a tested
-`platform.c` for all nine machines: `rp_init`, `rp_exit`, `rp_clear`, `rp_print`, `rp_key`,
+`platform.c` for all ten machines: `rp_init`, `rp_exit`, `rp_clear`, `rp_print`, `rp_key`,
 `rp_wait_key` (since 2026-12-22) and `rp_text`, `rp_clock` + `RP_HZ`, `rp_stick`, `rp_fire`, `rp_colour`,
 `rp_shape`, `rp_tone` (since 2026-12-28). Where that file and the draft differ, that file counts.
 [test/layer.c](test/layer.c) and [test/show.c](test/show.c) (colours, own characters, sound) check the

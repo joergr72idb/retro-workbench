@@ -28,6 +28,7 @@ behave the same way (a ninth, the Amiga, followed on 2026-12-17 with everything 
 | Sinclair QL | `development-kit-ql-and-fujinet` | C68 | FujiNet |
 | IBM PC/AT | `development-kit-pc-and-fujinet` | Open Watcom | FujiNet |
 | Commodore Amiga | `development-kit-amiga-and-fujinet` | GCC (or vbcc) | FujiNet (serial port) |
+| TI-99/4A (the tenth, 2027-01-01) | `development-kit-ti99-4a-and-tipi` | GCC 14 (TMS9900) | TIPI |
 
 What they have in common:
 

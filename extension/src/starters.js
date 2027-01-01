@@ -60,7 +60,7 @@ function usesNetwork(root) {
 }
 
 /**
- * Machines whose emulator needs something beside it for the network (Atari ST: a serial bridge, QL: a driver) have it in
+ * Machines whose emulator needs something beside it for the network (Atari ST: a serial bridge, QL: a driver, TI-99/4A: the TIPI) have it in
  * their project Makefile's run and shot, not in the kit's: DATA gets these commands. A Makefile of that sort is known by
  * its target "netdisk". Changes DATA.machines[...] and returns the machines.
  */

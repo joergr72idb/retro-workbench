@@ -10,10 +10,10 @@ works on its own, without the workbench.
 ## Where it stands (2026-12-26, evening)
 
 - **Public** since 2026-12-26, with [retro-getting-started](https://github.com/joergr72idb/retro-getting-started)
-  as the way in. **Release `v0.1.28`** is the newest; `get-workbench.sh` takes it with plain `curl`.
-- **Tested:** Linux and macOS (Apple Silicon) - the workbench and all nine kits. Windows (WSL2) in part:
+  as the way in. **Release `v0.1.29`** is the newest; `get-workbench.sh` takes it with plain `curl`.
+- **Tested:** Linux and macOS (Apple Silicon) - the workbench and nine kits; the tenth (TI-99/4A) on Linux only. Windows (WSL2) in part:
   install, Get kits and the setups of seven kits (on a Windows 11 Insider build); New project, Verify, Run and the web links still to do.
-- **Kits:** all nine tagged (the newest tag of each is what Get kits clones); every setup script and both get scripts refuse to run as root. Atari XL `v1.2`
+- **Kits:** all ten tagged (the newest tag of each is what Get kits clones); every setup script and both get scripts refuse to run as root. Atari XL `v1.2`
   (2026-12-27): its setup now asks for ffmpeg - on a fresh WSL it ended "ready" while `make check`
   said "NOT ready". ZX Spectrum `v1.4` (2026-12-27): a new project's make failed on macOS (`zcc` not found: make 3.81
   ignores the exported PATH); the template calls zcc by its full path.
@@ -28,17 +28,18 @@ works on its own, without the workbench.
   top of the workbench found a test gap in the newest-tag code and the `devkits/` link bug fixed in `v0.1.1`.
 - **Next:** the rest of the WSL test ([TEST-macos-windows.md](TEST-macos-windows.md)).
 
-## The TI-99/4A, the tenth machine (2027-01-01, not released yet)
+## The TI-99/4A, the tenth machine (2027-01-01, release 0.1.29)
 
 - **Inspector, (?) page, explained instructions, Investigator, Freeze and Restore** with the kit
-  [development-kit-ti99-4a-and-tipi](https://github.com/joergr72idb/development-kit-ti99-4a-and-tipi). In the emulator only; no real TI yet.
+  [development-kit-ti99-4a-and-tipi](https://github.com/joergr72idb/development-kit-ti99-4a-and-tipi) `v1.0`, which **Get kits** offers now. In the emulator only; no real TI yet.
+- **Chips:** the picture chip's registers, the sound chip and the ROM's own places; tested with known values (`RWB_INSPECT=chips_ti tools/itest.sh`).
 - The help knows the TMS9900: all 65536 opcodes give the same name, length and operands as MAME's disassembler, the times are from TI's data manual of 1976, the
   memory map from five books. Test: 200 steps, also through the console's ROM, each one going where the explanation says (`RWB_INSPECT=help RWB_HELP=ti tools/itest.sh`).
 - The Investigator found the test game's energy after three searches, disarmed the `MOV` that lowers it and brought it back; frozen in 0.05 s, restored in 0.1 s, also in an emulator
   started later (`RWB_INSPECT=investigate_ti` and `freeze_ti tools/itest.sh`). **Disarm** works in programs from a disk or a TIPI; a cartridge is ROM.
-- The memory check reads the map of GNU ld (`ld-map`), with other limits for a cartridge and for a program from a disk. The kit does not describe its memory yet: a kit that does
-  cannot be used with release 0.1.28 or older.
-- Still missing: the kit in **Get kits**, its version tag, its setup on macOS.
+- The memory check reads the map of GNU ld (`ld-map`), with other limits for a cartridge and for a program from a disk. The kit describes its memory since `v1.1`, which
+  needs the workbench 0.1.29 or newer.
+- Still missing: its setup on macOS, and a test on a real TI.
 
 ## The Investigator (2026-12-29, release 0.1.11)
 
@@ -277,6 +278,7 @@ on the C64 stopped only on the way into the loop. Found while writing the course
 - **The guide's first start** (2026-12-26): step 7 now says what a first-time VS Code user meets - the
   "Do you trust the authors" question, the robot head in the column of icons on the left, what the
   Retro Workbench view shows and which button helps when no kit is listed. A WSL tester asked where to click.
+- **Release `v0.1.29`** (2027-01-01): **the TI-99/4A is the tenth machine**, in Get kits, New project, the inspector with its (?) page, the Investigator, Freeze and Restore, and the Chips panel (kit `v1.0`, Linux only, in the emulator). The memory check reads the map of GNU ld. The tests run on a screen of their own, without windows on the desktop (Linux). No change in the other nine kits. 227 unit tests.
 - **Release `v0.1.28`** (2026-12-31): **New project works again.** From 0.1.25 to 0.1.27 it stopped with "starters is not defined" after the machines were chosen: a missing `require`; the tests had called the function below the command. A unit test now checks that every name in `src/` is declared. New: [the handbook](HANDBOOK.md), task by task; its programs and settings are taken from the page and run in VS Code (`TOUR_ONLY=handbook tools/tour.sh OUT_DIR`; `TOUR_ONLY=server` for New project with a server). No kit change. 222 unit tests, the VS Code round with the package.
 - **Release `v0.1.27`** (2026-12-31): the Investigator on the Apple II (kit `v1.9`), Atari ST (`v1.12`), Amiga (`v1.12`), QL (`v1.13`) and PC (`v1.12`): on all nine machines now, Freeze and Restore on all but the CPC and the PC. 221 unit tests.
 - **Release `v0.1.26`** (2026-12-30): the Investigator on the ZX Spectrum (with Freeze and Restore, kit `v1.13`) and the CPC (kit `v1.9`). 215 unit tests.
@@ -363,7 +365,7 @@ on the C64 stopped only on the way into the loop. Found while writing the course
 - The C64 kit's `hello.c` clears the screen first, so its shot no longer depends on VICE's boot
   lines (Quest and RGB have the updated kit).
 
-## From zero to nine machines
+## From zero to ten machines
 
 1. Install the package and open an empty folder; the Get Started page opens.
 2. **Get kits**: tick the machines, the kits are cloned next to the folder.
@@ -377,7 +379,7 @@ on the C64 stopped only on the way into the loop. Found while writing the course
 
 ## Machines
 
-Nine kits, one per machine:
+Ten kits, one per machine:
 
 | Machine | Compiler | Network |
 |---|---|---|
@@ -390,6 +392,7 @@ Nine kits, one per machine:
 | Sinclair QL | C68, GNU as | FujiNet, emulator only (fujinet-ql, unofficial) |
 | IBM PC/AT | Open Watcom | FujiNet |
 | Commodore Amiga | GCC 6.5 (amiga-gcc), vbcc optional | FujiNet (serial port) |
+| TI-99/4A with 32K | GCC 14 (TMS9900), libti99ALL | TIPI |
 
 A new machine joins with a new kit: the extension itself does not change.
 
@@ -399,7 +402,7 @@ A new machine joins with a new kit: the extension itself does not change.
   of the setting `retroWorkbench.kitFolders`. Links to kit folders count too (`ln -s` into
   `devkits/`; since release `v0.1.1`). The first kit for a machine wins; unused copies and
   broken `retrokit.json` files are listed under Problems.
-- **Get kits:** pick the kits you want from the nine public ones; the workbench clones them from
+- **Get kits:** pick the kits you want from the ten public ones; the workbench clones them from
   GitHub next to the project (or into a chosen folder, which it adds to the setting) and finds them.
   Also from the empty view, and from a target machine without a kit.
   Each kit comes at its newest version tag (`v1.0`: a tested set); a kit without tags at its

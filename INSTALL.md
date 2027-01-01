@@ -36,13 +36,13 @@ Some kits need files you bring yourself (e.g. ROMs) - each kit's README says whi
 [retro-getting-started](https://github.com/joergr72idb/retro-getting-started) gets an own,
 portable VS Code, installs the workbench from the newest release and starts it. Or take the
 `.vsix` from the [releases](https://github.com/joergr72idb/retro-workbench/releases) yourself and
-`code --install-extension retro-workbench-0.1.28.vsix`.
+`code --install-extension retro-workbench-0.1.29.vsix`.
 
 **From the source:** pack it as a `.vsix` (VS Code's installer format; Python only, no Node or npm) and install that:
 
 ```sh
-python3 -I retro-workbench/extension/tools/package.py      # -> retro-workbench/dist/retro-workbench-0.1.28.vsix
-code --install-extension retro-workbench/dist/retro-workbench-0.1.28.vsix
+python3 -I retro-workbench/extension/tools/package.py      # -> retro-workbench/dist/retro-workbench-0.1.29.vsix
+code --install-extension retro-workbench/dist/retro-workbench-0.1.29.vsix
 ```
 
 Or in VS Code: Extensions, the `...` menu, **Install from VSIX...**. Restart VS Code if it asks.
@@ -54,7 +54,7 @@ To uninstall: the Extensions view, or `code --uninstall-extension joergr72idb.re
 live after a window reload (Developer: Reload Window):
 
 ```sh
-ln -s "$PWD/retro-workbench/extension" ~/.vscode/extensions/joergr72idb.retro-workbench-0.1.28
+ln -s "$PWD/retro-workbench/extension" ~/.vscode/extensions/joergr72idb.retro-workbench-0.1.29
 ```
 
 To try it without installing anything: `code --extensionDevelopmentPath=$PWD/retro-workbench/extension quest-of-the-four`.

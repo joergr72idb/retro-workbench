@@ -56,7 +56,7 @@ async function run() {
     else if (process.env.RWB_INSPECT === 'help') await require('./help')(api, step);
     else if (inv) await require(`./${inv[1]}`)(api, step, { _c64: 'c64', _zx: 'zx-spectrum', _cpc: 'cpc', _apple2: 'apple2', _st: 'atari-st', _amiga: 'amiga', _ql: 'ql', _ti: 'ti99-4a', _pc: 'pc' }[inv[2]] || 'atari-xl');
     else if (['chips', 'chips_amiga', 'chips_c64', 'chips_st'].includes(process.env.RWB_INSPECT)) await require(`./${process.env.RWB_INSPECT}`)(api, step);
-    else if (/^chips_(apple2|pc|ql|zx)$/.test(process.env.RWB_INSPECT || '')) await require('./chips_four')(api, step, process.env.RWB_INSPECT.slice(6));
+    else if (/^chips_(apple2|pc|ql|zx|ti)$/.test(process.env.RWB_INSPECT || '')) await require('./chips_four')(api, step, process.env.RWB_INSPECT.slice(6));
     else if (process.env.RWB_INSPECT) await require('./inspect')(api, step, process.env.RWB_INSPECT);
     else await step('build and shot all', async () => {
       const r = await api.shotAll();

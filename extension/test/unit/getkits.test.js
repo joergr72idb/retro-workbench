@@ -10,9 +10,9 @@ const { run } = require('../../src/runner');
 
 const family = path.resolve(__dirname, '../../../..');
 
-test('catalogue: nine kits, each machine once, the URLs of the kits here', () => {
-  assert.strictEqual(g.CATALOG.length, 9);
-  assert.strictEqual(new Set(g.CATALOG.map((e) => e.machine)).size, 9);
+test('catalogue: ten kits, each machine once, the URLs of the kits here', () => {
+  assert.strictEqual(g.CATALOG.length, 10);
+  assert.strictEqual(new Set(g.CATALOG.map((e) => e.machine)).size, 10);
   for (const e of g.CATALOG) {
     const dir = path.join(family, e.folder);
     if (!fs.existsSync(dir)) continue;

@@ -8,7 +8,7 @@
 > fine - thanks for stopping by!
 
 A Visual Studio Code extension for writing software for retro computers: one project, built for
-up to nine machines, each one run in its emulator and screenshotted, all screens side by side.
+up to ten machines, each one run in its emulator and screenshotted, all screens side by side.
 The development kits do the work (compilers, emulators, network emulation, headless screenshots,
 MCP servers); the workbench drives them. A new machine joins a project by importing its kit.
 
@@ -44,7 +44,8 @@ Every button and setting: the [reference](extension/README.md).
   `code --install-extension retro-workbench-*.vsix`. Details, and how to build it yourself:
   [INSTALL.md](INSTALL.md).
 
-Tested on Linux and macOS (Apple Silicon): the workbench and all nine kits. Windows (WSL2) is partly
+Tested on Linux and macOS (Apple Silicon): the workbench and nine kits; the tenth, for the
+TI-99/4A, is new and runs on Linux only. Windows (WSL2) is partly
 tested (2026-12-26): `get-workbench.sh` installs the workbench into the Windows VS Code, which opens
 it on the Ubuntu side (**WSL: Ubuntu**); Get kits clones the kits at their newest tags, and the
 setups of seven kits ran through there (Atari XL, Atari ST, Amiga, Apple II, C64, CPC, ZX Spectrum), on
@@ -52,7 +53,7 @@ a Windows 11 Insider build. New project, Verify and Run in the workbench on WSL 
 
 Network in new projects (`rp_net.h`): tested on a real Atari XL, C64 and CPC (2026-12-29). A real PC (ThinkPad 390E,
 DOS) is on the network too, with a [self-built serial FujiNet](https://github.com/joergr72idb/poorman-fujinet-rs232) and
-Quest of the Four (2026-12-30). The other five machines: in the emulators only.
+Quest of the Four (2026-12-30). The other six machines: in the emulators only.
 
 ## More
 
@@ -67,7 +68,7 @@ Quest of the Four (2026-12-30). The other five machines: in the emulators only.
 
 ## The kits
 
-Nine development kits, one per machine, all with the same make targets (`make`, `make run`,
+Ten development kits, one per machine, all with the same make targets (`make`, `make run`,
 `make shot`, `make mcp`, `make check`) and a `retrokit.json` the extension reads:
 
 | Machine | Kit | Compiler | Network |
@@ -81,6 +82,7 @@ Nine development kits, one per machine, all with the same make targets (`make`, 
 | Sinclair QL | [development-kit-ql-and-fujinet](https://github.com/joergr72idb/development-kit-ql-and-fujinet) | C68, GNU as | FujiNet, emulator only ([fujinet-ql](https://github.com/joergr72idb/fujinet-ql), unofficial) |
 | IBM PC/AT | [development-kit-pc-and-fujinet](https://github.com/joergr72idb/development-kit-pc-and-fujinet) | Open Watcom | FujiNet |
 | Commodore Amiga | [development-kit-amiga-and-fujinet](https://github.com/joergr72idb/development-kit-amiga-and-fujinet) | GCC 6.5 from amiga-gcc (vbcc optional on Linux) | FujiNet (serial port) |
+| TI-99/4A with 32K | [development-kit-ti99-4a-and-tipi](https://github.com/joergr72idb/development-kit-ti99-4a-and-tipi) | GCC 14 (TMS9900) | TIPI; emulator only so far, Linux only |
 
 ## Thanks
 
@@ -93,9 +95,9 @@ The workbench is a thin layer; the work it shows is other people's:
   talk to AI agents and to the workbench's inspector.
 - [FujiNet](https://fujinet.online/) - Thomas Cherryhomes and the whole FujiNet community - and the other
   network cards the kits use: Duke's [M4 board](https://github.com/M4Duke/M4examples), Dylan Smith's
-  [Spectranet](https://github.com/spectrumero/spectranet) and [STinG](https://github.com/th-otto/STinG) by
-  Peter Rottengatter and Ronald Andersson.
-- Every compiler, emulator and tool inside the nine kits: each kit's README has a "Built on the work of
+  [Spectranet](https://github.com/spectrumero/spectranet), [STinG](https://github.com/th-otto/STinG) by
+  Peter Rottengatter and Ronald Andersson, and Matthew Splett's [TIPI](https://github.com/jedimatt42/tipi).
+- Every compiler, emulator and tool inside the ten kits: each kit's README has a "Built on the work of
   others" section, and the workbench shows the same list (`credits` in `retrokit.json`) on every machine's card.
 
 ## Example

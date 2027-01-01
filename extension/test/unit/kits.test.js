@@ -108,7 +108,7 @@ test('commands.disk needs disk.extension and {image}', () => {
   assert.match(kits.validate(d).join(), /must use \{image\}/);
 });
 
-test('the nine kits\' own retrokit.json files are valid, each with a disk image', () => {
+test('the kits\' own retrokit.json files are valid, each with a disk image', () => {
   const family = path.resolve(__dirname, '../../../..');
   const found = fs.readdirSync(family).filter((n) => n.startsWith('development-kit-') && fs.existsSync(path.join(family, n, 'retrokit.json')));
   if (!found.length) return;   // another computer without the kits next to the workbench
