@@ -214,9 +214,14 @@ For the other end, put a file `HELLO.TXT` into a new folder `server/` of your pr
 The server is now the first line under your project, with **Start** and **Stop**. Verify starts and stops it by itself.
 
 The emulators have the machine's network hardware built in, for example a FujiNet or the CPC's M4 board, so the same program
-runs on the real machine later. Five machines need something extra:
+runs on the real machine later. The kits' setups bring the network
+libraries. If the build stops because one is missing, your kit is older: update it and run its setup again.
 
-- **CPC, ZX Spectrum, QL, TI-99/4A:** one more download. The build stops and says which one.
+**The licence:** the network code is GPL-3. Your own games at home are not affected. If you pass a program with the network on,
+you have to do it under the GPL-3, with its source. A program without `rp_net.h` stays entirely yours.
+
+Three machines need something extra:
+
 - **TI-99/4A:** its emulated network card, a TIPI, has a setup of its own: `tools/setup-tipi.sh` in the kit.
 - **Atari ST:** it reaches your computer as `10.0.2.2` instead of `127.0.0.1`.
 - **Atari ST, QL and TI-99/4A:** they need their own commands for Run and Shot. **New project** writes them if you choose a server there.
