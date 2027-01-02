@@ -20,7 +20,7 @@ Every button and setting is described in the [reference](../extension/README.md)
 
 ## 1. Install it
 
-You need Linux, macOS, or Windows with WSL2 (only partly tested). The shortest way gets a separate VS Code with the
+You need Linux, macOS, or Windows with WSL2. The shortest way gets a separate VS Code with the
 workbench in it:
 
 ```sh

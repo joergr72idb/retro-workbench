@@ -11,8 +11,8 @@ works on its own, without the workbench.
 
 - **Public** since 2026-12-26, with [retro-getting-started](https://github.com/joergr72idb/retro-getting-started)
   as the way in. **Release `v0.1.29`** is the newest; `get-workbench.sh` takes it with plain `curl`.
-- **Tested:** Linux and macOS (Apple Silicon) - the workbench and all ten kits (the TI-99/4A on macOS from its kit's `v1.3` on, 2027-01-02). Windows (WSL2) in part:
-  install, Get kits and the setups of seven kits (on a Windows 11 Insider build); New project, Verify, Run and the web links still to do.
+- **Tested:** Linux and macOS (Apple Silicon) - the workbench and all ten kits (the TI-99/4A on macOS from its kit's `v1.3` on, 2027-01-02). Windows (WSL2), on a Windows 11 Insider build:
+  the setups of all ten kits, New project with a server and Verify on all ten machines, the inspector and the web links (2027-01-02).
 - **Kits:** all ten tagged (the newest tag of each is what Get kits clones); every setup script and both get scripts refuse to run as root. Atari XL `v1.2`
   (2026-12-27): its setup now asks for ffmpeg - on a fresh WSL it ended "ready" while `make check`
   said "NOT ready". ZX Spectrum `v1.4` (2026-12-27): a new project's make failed on macOS (`zcc` not found: make 3.81
@@ -26,7 +26,7 @@ works on its own, without the workbench.
 - **Found by people using it:** the WSL test (ZIP downloads, setups run with `sudo`, the trust dialog nobody
   explained) led to warnings in the guide, the root check and a first-start paragraph; writing course material on
   top of the workbench found a test gap in the newest-tag code and the `devkits/` link bug fixed in `v0.1.1`.
-- **Next:** the rest of the WSL test ([TEST-macos-windows.md](TEST-macos-windows.md)).
+- **Next:** a normal Windows 11, not a preview build ([TEST-macos-windows.md](TEST-macos-windows.md)).
 
 ## The TI-99/4A, the tenth machine (2027-01-01, release 0.1.29)
 
@@ -563,8 +563,7 @@ A new machine joins with a new kit: the extension itself does not change.
 
 ## Not yet
 
-- The workbench on Windows (WSL2) is only partly tested: install, Get kits and the setups of seven kits work;
-  New project, Verify, Run and the web links are next ([TEST-macos-windows.md](TEST-macos-windows.md)).
+- Windows (WSL2) was tested on a preview build of Windows 11 (Insider) only, not on a normal one yet ([TEST-macos-windows.md](TEST-macos-windows.md)).
 - Macs: Apple Silicon only; Intel Macs are not supported.
 - The full machine layer (`platform/`): the wire text calls, `rp_putc` and `rp_cursor` are only in the draft.
 - Next line does not go into a called function: set a breakpoint in it. Static variables have no names on the Amiga,

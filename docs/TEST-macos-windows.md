@@ -1,7 +1,8 @@
 # Test evening: the workbench and the kits on macOS and Windows (2026-12-22, second Mac round 2026-12-30)
 
 Linux is tested with every release. **macOS** was tested on 2026-12-26 with 0.1.1; what came after that is new there:
-start with [the second round](#macos-second-round-0129). Windows (WSL2) is still open.
+start with [the second round](#macos-second-round-0129). On Windows (WSL2) the kits, new projects and the
+inspector are tested (2027-01-02).
 Goal: install the `.vsix` and one or two kits the way a newcomer would, and write down every place
 where we get stuck.
 
@@ -12,10 +13,12 @@ where we get stuck.
   integration test (24/24) ran on the Mac; `get-workbench.sh` set up the portable VS Code. One bug
   found and fixed (New project's program path where `/var` and `/tmp` are links). Intel Macs
   are not supported.
-- **Windows (WSL2):** the kit setups of the Atari XL, Atari ST, Amiga, Apple II, C64, CPC and ZX
+- **Windows (WSL2), 2027-01-02, workbench 0.1.29:** all ten kits set up by one script (`build-all.sh` in
+  retro-getting-started), each with `make check`, `make shot` and a new project; in the workbench a new project with the
+  high score server, verified on all ten machines; the inspector and the web links work.
+- **Windows (WSL2), first round** (2026-12-26): the kit setups of the Atari XL, Atari ST, Amiga, Apple II, C64, CPC and ZX
   Spectrum ran through. Learned: kits downloaded as ZIP and setups run with `sudo` cause
-  trouble - the guide in retro-getting-started now warns about both. **Open:** the workbench itself
-  on WSL (the quick test Q6/Q7 and the steps under Both systems), and the QL and PC setups (no logs).
+  trouble - the guide in retro-getting-started now warns about both.
 - **The Windows computer of this test** (`wsl --version` and `wsl -l -v`, 2026-12-27): Windows
   10.0.26320.10270 (Windows 11, Insider), WSL 3.0.5.0, kernel 6.18.58.1-1, WSLg 1.0.79; Ubuntu is
   version 2 in `wsl -l -v`, so this is WSL2 (3.0.5 is the version of the WSL program). A preview
@@ -160,8 +163,8 @@ Bring back: the notes, the output of a failed test, and `make versions` of the k
 
 | Kit | macOS | Windows (WSL2) |
 |---|---|---|
-| all but the TI-99/4A | yes (`setup-macos.sh`, tested 2026-12-26) | yes (Linux setup) |
-| TI-99/4A | yes, from `v1.3` on (tested 2027-01-02) | yes (Linux setup) |
+| all but the TI-99/4A | yes (`setup-macos.sh`, tested 2026-12-26) | yes (Linux setup, tested 2027-01-02) |
+| TI-99/4A | yes, from `v1.3` on (tested 2027-01-02) | yes (Linux setup, tested 2027-01-02) |
 
 Suggestion: **C64** (FujiNet, web UI, the most features) and **CPC** (quick to build) on both;
 on Windows also the **ZX Spectrum**.

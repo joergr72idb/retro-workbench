@@ -45,11 +45,9 @@ Every button and setting: the [reference](extension/README.md).
   [INSTALL.md](INSTALL.md).
 
 Tested on Linux and macOS (Apple Silicon): the workbench and all ten kits.
-Windows (WSL2) is partly
-tested (2026-12-26): `get-workbench.sh` installs the workbench into the Windows VS Code, which opens
-it on the Ubuntu side (**WSL: Ubuntu**); Get kits clones the kits at their newest tags, and the
-setups of seven kits ran through there (Atari XL, Atari ST, Amiga, Apple II, C64, CPC, ZX Spectrum), on
-a Windows 11 Insider build. New project, Verify and Run in the workbench on WSL are next.
+Windows (WSL2) too, on one laptop with a Windows 11 Insider build (2027-01-02): all ten kits were set up, and a
+new project with a high score server was made and verified for all ten machines; the inspector and the web links work. `get-workbench.sh` installs the
+workbench into the Windows VS Code, which opens it on the Ubuntu side (**WSL: Ubuntu**).
 
 Network in new projects (`rp_net.h`): tested on a real Atari XL, C64 and CPC (2026-12-29). A real PC (ThinkPad 390E,
 DOS) is on the network too, with a [self-built serial FujiNet](https://github.com/joergr72idb/poorman-fujinet-rs232) and
