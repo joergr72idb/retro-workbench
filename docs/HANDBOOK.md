@@ -332,6 +332,6 @@ don't:
 | Freeze and Restore | yes | yes | yes | - | yes | yes | yes | yes | - | yes |
 | Network on real hardware | tested | tested | not yet | tested | not yet | not yet | not yet | emulator only | tested | not yet |
 
-The TI-99/4A's kit is the newest: it runs on Linux only and has not met a real TI yet.
+The TI-99/4A's kit is the newest: it has not met a real TI yet. On macOS it needs version `v1.3` or newer.
 
 As of version 0.1.29. The [reference](../extension/README.md) has the details, and [FEATURES.md](FEATURES.md) says what is still open.

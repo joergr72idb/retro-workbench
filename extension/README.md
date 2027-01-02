@@ -471,8 +471,8 @@ project, three hidden emulators at a time (about a minute); its `core/main.c` ha
 
 ## Status
 
-Version 0.1.29 (2027-01-01). Everything above works on Linux with all ten kits, the TI-99/4A's in the emulator only; macOS (Apple Silicon)
-was tested with earlier versions, Windows (WSL2) in part: install, Get kits and the kits' setups. The upload to the
+Version 0.1.29 (2027-01-01). Everything above works on Linux with all ten kits, the TI-99/4A's in the emulator only. On macOS (Apple Silicon)
+the ten kits were set up with this version (2027-01-02), the editor's features tested with earlier ones; Windows (WSL2) in part: install, Get kits and the kits' setups. The upload to the
 M4 card runs on a real CPC 6128 (2026-12-29). What is new and what is still open:
 [docs/FEATURES.md](../docs/FEATURES.md).
 

@@ -136,9 +136,9 @@ decide before the format is fixed:
    be changed, so only one run of each at a time; the Atari XL, C64 and CPC kits take their ports as
    make variables.
 
-10. **Setup for macOS in all nine kits** (since 2026-12-26: Atari ST, PC, QL, ZX and Amiga followed
-    the first four). The Amiga kit builds GCC 6.5 from amiga-gcc on both systems since `v1.3`
-    (vbcc is optional on Linux and has no macOS build). `setup.macos` may still be `null` in a new kit, as in the TI-99/4A's.
+10. **Setup for macOS in all ten kits** (since 2026-12-26: Atari ST, PC, QL, ZX and Amiga followed
+    the first four; TI-99/4A 2027-01-02). The Amiga kit builds GCC 6.5 from amiga-gcc on both systems since `v1.3`
+    (vbcc is optional on Linux and has no macOS build). `setup.macos` may be `null` in a new kit.
 11. **ROMs:** the PC kit (IBM AT BIOS) and the TI-99/4A kit (console ROM and GROMs) cannot start without ROMs the user brings; the Atari
     XL and Atari ST kits fall back to free ROMs (AltirraOS, EmuTOS).
 12. **Network:** the QL kit has none yet (`network.hardware` is `none yet`): an extension must not

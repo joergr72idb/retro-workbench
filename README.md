@@ -44,8 +44,8 @@ Every button and setting: the [reference](extension/README.md).
   `code --install-extension retro-workbench-*.vsix`. Details, and how to build it yourself:
   [INSTALL.md](INSTALL.md).
 
-Tested on Linux and macOS (Apple Silicon): the workbench and nine kits; the tenth, for the
-TI-99/4A, is new and runs on Linux only. Windows (WSL2) is partly
+Tested on Linux and macOS (Apple Silicon): the workbench and all ten kits.
+Windows (WSL2) is partly
 tested (2026-12-26): `get-workbench.sh` installs the workbench into the Windows VS Code, which opens
 it on the Ubuntu side (**WSL: Ubuntu**); Get kits clones the kits at their newest tags, and the
 setups of seven kits ran through there (Atari XL, Atari ST, Amiga, Apple II, C64, CPC, ZX Spectrum), on
@@ -82,7 +82,7 @@ Ten development kits, one per machine, all with the same make targets (`make`, `
 | Sinclair QL | [development-kit-ql-and-fujinet](https://github.com/joergr72idb/development-kit-ql-and-fujinet) | C68, GNU as | FujiNet, emulator only ([fujinet-ql](https://github.com/joergr72idb/fujinet-ql), unofficial) |
 | IBM PC/AT | [development-kit-pc-and-fujinet](https://github.com/joergr72idb/development-kit-pc-and-fujinet) | Open Watcom | FujiNet |
 | Commodore Amiga | [development-kit-amiga-and-fujinet](https://github.com/joergr72idb/development-kit-amiga-and-fujinet) | GCC 6.5 from amiga-gcc (vbcc optional on Linux) | FujiNet (serial port) |
-| TI-99/4A with 32K | [development-kit-ti99-4a-and-tipi](https://github.com/joergr72idb/development-kit-ti99-4a-and-tipi) | GCC 14 (TMS9900) | TIPI; emulator only so far, Linux only |
+| TI-99/4A with 32K | [development-kit-ti99-4a-and-tipi](https://github.com/joergr72idb/development-kit-ti99-4a-and-tipi) | GCC 14 (TMS9900) | TIPI; emulator only so far |
 
 ## Thanks
 

@@ -25,7 +25,8 @@ where we get stuck.
 
 For a Mac that has the kits from the first round. New since then: exact C lines and **Next line**, colours, sound and network in
 new projects, test scripts, the **Investigator** on all nine machines, with Freeze (CPC and PC without), the **Chips** panel (all but the CPC), changed registers and **Go here**, updates by a click, big pictures, the (?) page.
-The tenth kit, for the TI-99/4A, has no setup for macOS yet: on the Mac it stays "not ready", and this sheet leaves it out.
+The tenth kit, for the TI-99/4A, runs on macOS from `v1.3` on (2027-01-02: setup, a new project, TIPI and the network tried). The inspector was not
+tried with it on a Mac yet, and this sheet leaves it out.
 About an hour, most of it without you. Note for each step: OK / problem (exact message) / how long.
 
 Use one Terminal window for parts A to C. `R` is the folder with your kits:
@@ -105,7 +106,7 @@ RWB_INSPECT=1 RWB_PROJECT=$P tools/itest.sh ~/rwb-inspect
 | B4c | `RWB_INSPECT=help RWB_HELP=z80 tools/itest.sh ~/rwb-helpz80` (CPC, ZX Spectrum) | PASS, twice |
 | B4d | `RWB_INSPECT=help RWB_HELP=68000 tools/itest.sh ~/rwb-help68000` (Atari ST, Amiga, QL) | PASS, three times |
 | B4e | `RWB_INSPECT=help RWB_HELP=pc tools/itest.sh ~/rwb-helppc` (PC) | PASS |
-| B4f | `for k in highscore chat turns; do RWB_SERVER=$k tools/itest.sh ~/rwb-srv-$k; done` (New project with a server) | PASS, three times; `left out` for the QL, the ZX Spectrum and the TI-99/4A is fine when their network parts are not there |
+| B4f | `for k in highscore chat turns; do RWB_SERVER=$k tools/itest.sh ~/rwb-srv-$k; done` (New project with a server) | PASS, three times; the kits' setups bring the network libraries; the TI-99/4A also needs `tools/setup-tipi.sh` |
 | B5 | the inspector on nine machines | nine lines `PASS ... inspector: <machine>` |
 | B6 | the full test: `tools/itest.sh ~/rwb-full` (5 minutes) | only PASS lines |
 
@@ -160,7 +161,7 @@ Bring back: the notes, the output of a failed test, and `make versions` of the k
 | Kit | macOS | Windows (WSL2) |
 |---|---|---|
 | all but the TI-99/4A | yes (`setup-macos.sh`, tested 2026-12-26) | yes (Linux setup) |
-| TI-99/4A | no, Linux setup only | not tried |
+| TI-99/4A | yes, from `v1.3` on (tested 2027-01-02) | yes (Linux setup) |
 
 Suggestion: **C64** (FujiNet, web UI, the most features) and **CPC** (quick to build) on both;
 on Windows also the **ZX Spectrum**.

@@ -11,7 +11,7 @@ works on its own, without the workbench.
 
 - **Public** since 2026-12-26, with [retro-getting-started](https://github.com/joergr72idb/retro-getting-started)
   as the way in. **Release `v0.1.29`** is the newest; `get-workbench.sh` takes it with plain `curl`.
-- **Tested:** Linux and macOS (Apple Silicon) - the workbench and nine kits; the tenth (TI-99/4A) on Linux only. Windows (WSL2) in part:
+- **Tested:** Linux and macOS (Apple Silicon) - the workbench and all ten kits (the TI-99/4A on macOS from its kit's `v1.3` on, 2027-01-02). Windows (WSL2) in part:
   install, Get kits and the setups of seven kits (on a Windows 11 Insider build); New project, Verify, Run and the web links still to do.
 - **Kits:** all ten tagged (the newest tag of each is what Get kits clones); every setup script and both get scripts refuse to run as root. Atari XL `v1.2`
   (2026-12-27): its setup now asks for ffmpeg - on a fresh WSL it ended "ready" while `make check`

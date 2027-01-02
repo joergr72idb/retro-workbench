@@ -9,7 +9,7 @@
 #   PROJECTS=1 sh get-kits.sh            also the projects Quest of the Four and Retro Game Battle
 #
 # Afterwards, in each kit: tools/setup-linux.sh (it prints the apt packages it needs), make check.
-# On macOS every kit has tools/setup-macos.sh instead, except the TI-99/4A's: Linux only for now.
+# On macOS every kit has tools/setup-macos.sh instead.
 set -e
 # not as root (or with sudo): everything made here would belong to root, and every later run as
 # your own user fails with "Permission denied". RETRO_ALLOW_ROOT=1: a container with only root.
